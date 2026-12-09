@@ -193,6 +193,10 @@ const RTDB_URL = "https://allaith-erp-default-rtdb.firebaseio.com";
 const DB_PATH = "/allaith_erp_v1";
 const LOCAL_KEY = "allaith_erp_local_cache_v1";
 
+function cloneObj(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
 const DEFAULT_STATE = {
   brandName: "معمل الليث لتصنيع المفروشات — صالونات الليث الملكية",
   subTitle: "جرمانا - دمشق • تفصيل عند الطلب حصراً • 0936501473",
@@ -224,10 +228,10 @@ let lastRemoteHash = "";
 function loadLocal() {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
-    return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+    if (!raw) return cloneObj(DEFAULT_STATE);
+    return { ...cloneObj(DEFAULT_STATE), ...JSON.parse(raw) };
   } catch {
-    return structuredClone(DEFAULT_STATE);
+    return cloneObj(DEFAULT_STATE);
   }
 }
 
@@ -250,7 +254,7 @@ async function pullFromCloud(forceRender = false) {
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if (data && typeof data === "object") {
-      const merged = { ...structuredClone(DEFAULT_STATE), ...data };
+      const merged = { ...cloneObj(DEFAULT_STATE), ...data };
       const hash = JSON.stringify(merged);
       if (hash !== lastRemoteHash) {
         lastRemoteHash = hash;
@@ -456,7 +460,7 @@ async function addOrder() {
   const priceUsd = Number(document.getElementById("ordPrice").value || 0);
   const payMode = document.getElementById("ordPayMode").value;
   if (!client || !model) return alert("يرجى إدخال اسم الزبون والموديل");
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.orders.unshift({
     id: "ORD-" + Date.now().toString().slice(-5),
     client, model, priceUsd, payMode,
@@ -469,7 +473,7 @@ async function addOrder() {
 
 async function advanceOrderStage(id) {
   const stages = ["قيد التفصيل", "النجارة والخشب", "التنجيد والإسفنج", "جاهز للتسليم", "تم التسليم"];
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   const item = next.orders.find(o => o.id === id);
   if (!item) return;
   const idx = stages.indexOf(item.stage);
@@ -483,7 +487,7 @@ async function addWageItem() {
   const desc = document.getElementById("wageDesc").value.trim();
   const amountUsd = Number(document.getElementById("wageAmount").value || 0);
   if (!desc || amountUsd <= 0) return alert("يرجى إدخال وصف القطعة والمبلغ");
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.wages.unshift({
     id: "W-" + Date.now().toString().slice(-5),
     workerId, desc, amountUsd,
@@ -495,7 +499,7 @@ async function addWageItem() {
 
 async function approveWageStep(id) {
   if (sessionUser.role !== "admin") return alert("الاعتماد الثنائي متاح للإدارة فقط");
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   const w = next.wages.find(x => x.id === id);
   if (!w) return;
   if (w.status === "pending") w.status = "step1";
@@ -509,7 +513,7 @@ async function addAttendanceRow() {
   const date = document.getElementById("attDate").value || new Date().toISOString().slice(0, 10);
   const status = document.getElementById("attStatus").value;
   const note = document.getElementById("attNote").value.trim();
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.attendance.unshift({ id: "ATT-" + Date.now().toString().slice(-5), workerId, date, status, note });
   await pushToCloud(next);
   render();
@@ -520,7 +524,7 @@ async function addPaymentRow() {
   const amountUsd = Number(document.getElementById("payAmount").value || 0);
   const note = document.getElementById("payNote").value.trim();
   if (amountUsd <= 0) return alert("يرجى إدخال مبلغ صحيح");
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.payments.unshift({
     id: "PAY-" + Date.now().toString().slice(-5),
     workerId, amountUsd, note,
@@ -535,14 +539,14 @@ async function addMaterialRow() {
   const qty = Number(document.getElementById("matQty").value || 0);
   const unit = document.getElementById("matUnit").value.trim() || "وحدة";
   if (!name) return alert("يرجى إدخال اسم الخامة");
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.materials.unshift({ id: "MAT-" + Date.now().toString().slice(-5), name, qty, unit });
   await pushToCloud(next);
   render();
 }
 
 async function saveSettings() {
-  const next = structuredClone(state);
+  const next = cloneObj(state);
   next.brandName = document.getElementById("setBrand").value.trim() || DEFAULT_STATE.brandName;
   next.subTitle = document.getElementById("setSub").value.trim() || DEFAULT_STATE.subTitle;
   next.usdToSyp = Number(document.getElementById("setRate").value || 15000);
@@ -552,6 +556,251 @@ async function saveSettings() {
 }
 
 function onLogoPicked(input) {
-  const file = input.files?.[0];
+  const file = input.files && input.files[0];
   if (!file) return;
-  const reader = new FileR
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const next = cloneObj(state);
+    next.logoDataUrl = reader.result;
+    await pushToCloud(next);
+    render();
+  };
+  reader.readAsDataURL(file);
+}
+
+function exportJsonBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `allaith-erp-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+}
+
+function renderSectionPage() {
+  const root = document.getElementById("appRoot");
+  const workerOpts = state.users.filter(u => u.role === "worker")
+    .map(w => `<option value="${w.id}">${w.name}</option>`).join("");
+
+  if (activePage === "orders") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>📦 طلبيات التفصيل والمتابعة</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+          <div><label>اسم الزبون</label><input id="ordClient" placeholder="مثال: أبو محمد" /></div>
+          <div><label>الموديل / الصنف</label><input id="ordModel" placeholder="طقم زاوية / غرفة نوم / صالون ملكي" /></div>
+          <div><label>السعر ($)</label><input id="ordPrice" type="number" placeholder="1200" /></div>
+          <div><label>آلية الدفع</label><select id="ordPayMode"><option>تقسيط بدون فوائد (الشام وريفها)</option><option>كاش</option></select></div>
+        </div>
+        <button class="btn" onclick="addOrder()">إضافة طلبية ومزامنة فورية</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>الرقم</th><th>الزبون</th><th>الموديل</th><th>السعر</th><th>الدفع</th><th>المرحلة</th><th>إجراء</th></tr></thead>
+          <tbody>
+            ${state.orders.map(o => `
+              <tr>
+                <td>${o.id}</td>
+                <td>${o.client}</td>
+                <td>${o.model}</td>
+                <td>${fmtMoney(o.priceUsd)}</td>
+                <td>${o.payMode}</td>
+                <td><span class="badge b-step1">${o.stage}</span></td>
+                <td><button class="btn sm" onclick="advanceOrderStage('${o.id}')">نقل المرحلة</button></td>
+              </tr>
+            `).join("") || `<tr><td colspan="7" class="muted">لا توجد طلبيات حالياً</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (activePage === "wages") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>🛠️ أجور القطع والموافقات الثنائية</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+          <div><label>العامل</label><select id="wageWorker">${workerOpts}</select></div>
+          <div><label>وصف القطعة / العمل</label><input id="wageDesc" placeholder="تنجيد طقم زاوية 7 مقاعد" /></div>
+          <div><label>الأجرة ($)</label><input id="wageAmount" type="number" placeholder="85" /></div>
+        </div>
+        <button class="btn" onclick="addWageItem()">تسجيل أجرة</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>العامل</th><th>البيان</th><th>الأجرة</th><th>الحالة</th><th>اعتماد ثنائي</th></tr></thead>
+          <tbody>
+            ${state.wages.map(w => {
+              const wn = (state.users.find(u => u.id === w.workerId) || {}).name || w.workerId;
+              return `
+                <tr>
+                  <td>${wn}</td>
+                  <td>${w.desc}</td>
+                  <td>${fmtMoney(w.amountUsd)}</td>
+                  <td><span class="badge ${w.status === "approved" ? "b-approved" : w.status === "step1" ? "b-step1" : "b-pending"}">${w.status === "approved" ? "معتمدة (2/2)" : w.status === "step1" ? "اعتماد أول (1/2)" : "بانتظار الاعتماد"}</span></td>
+                  <td>${w.status !== "approved" && sessionUser.role === "admin" ? `<button class="btn ok sm" onclick="approveWageStep('${w.id}')">${w.status === "pending" ? "اعتماد أول" : "اعتماد نهائي"}</button>` : "-"}</td>
+                </tr>
+              `;
+            }).join("") || `<tr><td colspan="5" class="muted">لا توجد أجور مسجلة</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (activePage === "attendance") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>🕒 الحضور والانصراف</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+          <div><label>العامل</label><select id="attWorker">${workerOpts}</select></div>
+          <div><label>التاريخ</label><input id="attDate" type="date" value="${new Date().toISOString().slice(0, 10)}" /></div>
+          <div><label>الحالة</label><select id="attStatus"><option>حاضر</option><option>تأخير</option><option>إجازة</option><option>غياب</option></select></div>
+          <div><label>ملاحظة</label><input id="attNote" placeholder="دوام كامل / إضافي" /></div>
+        </div>
+        <button class="btn" onclick="addAttendanceRow()">حفظ الحضور</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>العامل</th><th>التاريخ</th><th>الحالة</th><th>ملاحظة</th></tr></thead>
+          <tbody>
+            ${state.attendance.map(a => {
+              const wn = (state.users.find(u => u.id === a.workerId) || {}).name || a.workerId;
+              return `<tr><td>${wn}</td><td>${a.date}</td><td>${a.status}</td><td>${a.note || "-"}</td></tr>`;
+            }).join("") || `<tr><td colspan="4" class="muted">لا توجد سجلات حضور</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (activePage === "payments") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>💵 الدفعات والسلف والصندوق</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+          <div><label>العامل</label><select id="payWorker">${workerOpts}</select></div>
+          <div><label>المبلغ ($)</label><input id="payAmount" type="number" placeholder="100" /></div>
+          <div><label>البيان</label><input id="payNote" placeholder="سلفة / دفعة أسبوعية" /></div>
+        </div>
+        <button class="btn" onclick="addPaymentRow()">تسجيل دفعة</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>التاريخ</th><th>العامل</th><th>المبلغ</th><th>البيان</th></tr></thead>
+          <tbody>
+            ${state.payments.map(p => {
+              const wn = (state.users.find(u => u.id === p.workerId) || {}).name || p.workerId;
+              return `<tr><td>${p.date}</td><td>${wn}</td><td>${fmtMoney(p.amountUsd)}</td><td>${p.note || "-"}</td></tr>`;
+            }).join("") || `<tr><td colspan="4" class="muted">لا توجد دفعات مسجلة</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (activePage === "materials") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>🪵 المستودع والخامات (خشب • إسفنج • أقمشة)</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+          <div><label>اسم المادة</label><input id="matName" placeholder="إسفنج سوبر / قماش أوروبي / خشب زان" /></div>
+          <div><label>الكمية</label><input id="matQty" type="number" placeholder="20" /></div>
+          <div><label>الواحدة</label><input id="matUnit" placeholder="لوح / متر / كيس" /></div>
+        </div>
+        <button class="btn" onclick="addMaterialRow()">إضافة مادة</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>الرقم</th><th>المادة</th><th>الكمية</th><th>الواحدة</th></tr></thead>
+          <tbody>
+            ${state.materials.map(m => `<tr><td>${m.id}</td><td>${m.name}</td><td>${m.qty}</td><td>${m.unit}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">لا توجد مواد مسجلة</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (activePage === "settings") {
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex-between"><h2>⚙️ إعدادات المعمل والنسخ الاحتياطي</h2><button class="btn secondary sm" onclick="goHome()">الصفحة الرئيسية</button></div>
+        <label>اسم المعمل / العلامة التجارية</label>
+        <input id="setBrand" value="${state.brandName}" />
+        <label>العنوان الفرعي / الهاتف</label>
+        <input id="setSub" value="${state.subTitle}" />
+        <label>سعر الصرف التقريبي (ل.س مقابل 1$)</label>
+        <input id="setRate" type="number" value="${state.usdToSyp || 15000}" />
+        <label>شعار المعمل (صورة)</label>
+        <input type="file" accept="image/*" onchange="onLogoPicked(this)" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="saveSettings()">حفظ ومزامنة الإعدادات</button>
+          <button class="btn secondary" onclick="exportJsonBackup()">تصدير نسخة JSON</button>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function renderHome() {
+  if (sessionUser.role !== "admin") {
+    renderMyAccount();
+    return;
+  }
+  const root = document.getElementById("appRoot");
+  const totalOrdersVal = state.orders.reduce((s, o) => s + Number(o.priceUsd || 0), 0);
+  const approvedWagesVal = state.wages.filter(w => w.status === "approved").reduce((s, w) => s + Number(w.amountUsd || 0), 0);
+  const totalPaidVal = state.payments.reduce((s, p) => s + Number(p.amountUsd || 0), 0);
+
+  const tiles = [
+    { key: "my_account", ico: "💰", lbl: "حسابي وأجرتي" },
+    { key: "orders", ico: "📦", lbl: "الطلبيات والتفصيل" },
+    { key: "wages", ico: "🛠️", lbl: "أجور القطع والاعتماد" },
+    { key: "attendance", ico: "🕒", lbl: "الحضور والدوام" },
+    { key: "payments", ico: "💵", lbl: "الدفعات والسلف" },
+    { key: "materials", ico: "🪵", lbl: "الخامات والمستودع" },
+    { key: "settings", ico: "⚙️", lbl: "الإعدادات والنسخ" }
+  ];
+
+  root.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="muted">عدد الطلبيات</div><div class="val">${state.orders.length}</div></div>
+      <div class="kpi"><div class="muted">قيمة الطلبيات</div><div class="val">${fmtMoney(totalOrdersVal)}</div></div>
+      <div class="kpi"><div class="muted">الأجور المعتمدة</div><div class="val">${fmtMoney(approvedWagesVal)}</div></div>
+      <div class="kpi"><div class="muted">الدفعات المنصرفة</div><div class="val">${fmtMoney(totalPaidVal)}</div></div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">الصفحة الرئيسية — مرحباً ${sessionUser.name}</h2>
+      <div class="grid">
+        ${tiles.map(t => `
+          <div class="tile" onclick="activePage='${t.key}';render()">
+            <div class="ico">${t.ico}</div>
+            <div class="lbl">${t.lbl}</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  try {
+    applyBranding();
+    if (!sessionUser) {
+      renderLogin();
+      return;
+    }
+    if (activePage === "home") renderHome();
+    else if (activePage === "my_account") renderMyAccount();
+    else renderSectionPage();
+  } catch (err) {
+    const root = document.getElementById("appRoot");
+    if (root) {
+      root.innerHTML = `<div class="card"><h3>تنبيه عرض</h3><p class="muted">${err.message || "حصل خطأ بسيط بالعرض"}</p><button class="btn" onclick="logout()">إعادة ضبط الجلسة</button></div>`;
+    }
+  }
+}
+
+try {
+  startLiveSync();
+  render();
+} catch {
+  render();
+}
+</script>
+</body>
+</html>
