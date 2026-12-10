@@ -96,3 +96,54 @@
   bindCanvasAndEraser();
   setInterval(bindCanvasAndEraser, 1000);
 })();
+(function () {
+  'use strict';
+
+  const VERSION_URL = './version.json';
+  const STORAGE_KEY = 'allaith_erp_app_version';
+  let bannerShown = false;
+
+  function showUpdateBanner(newVer, note) {
+    if (bannerShown) return;
+    bannerShown = true;
+
+    const bar = document.createElement('div');
+    bar.id = 'laithUpdateBar';
+    bar.style.cssText = 'position:fixed;bottom:16px;left:16px;right:16px;z-index:999999;background:#111827;color:#fff;border:1px solid #f59e0b;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 10px 25px rgba(0,0,0,0.45);font-family:inherit;direction:rtl;';
+    bar.innerHTML = `
+      <div style="font-size:14px;line-height:1.4;">
+        <strong style="color:#fbbf24;">🔄 يوجد تحديث جديد للبرنامج (${newVer})</strong>
+        ${note ? `<div style="font-size:12px;color:#d1d5db;margin-top:2px;">${note}</div>` : ''}
+      </div>
+      <button id="laithUpdateNowBtn" style="background:#f59e0b;color:#111827;border:none;border-radius:8px;padding:8px 14px;font-weight:bold;cursor:pointer;white-space:nowrap;">تحديث الآن</button>
+    `;
+    document.body.appendChild(bar);
+
+    document.getElementById('laithUpdateNowBtn').onclick = function () {
+      localStorage.setItem(STORAGE_KEY, newVer);
+      window.location.reload(true);
+    };
+  }
+
+  async function checkForAppUpdate() {
+    try {
+      const res = await fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const latestVer = String(data.version || '').trim();
+      if (!latestVer) return;
+
+      const currentVer = localStorage.getItem(STORAGE_KEY);
+      if (!currentVer) {
+        localStorage.setItem(STORAGE_KEY, latestVer);
+        return;
+      }
+      if (currentVer !== latestVer) {
+        showUpdateBanner(latestVer, data.note || '');
+      }
+    } catch (_) {}
+  }
+
+  setTimeout(checkForAppUpdate, 2000);
+  setInterval(checkForAppUpdate, 60000);
+})();
