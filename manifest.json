@@ -1,6 +1,7 @@
 {
   "name": "الليث لتصنيع المفروشات",
   "short_name": "الليث للمفروشات",
+  "description": "معمل الليث لتصنيع المفروشات في دمشق جرمانا بإدارة أبو ليث - تفصيل حسب الطلب وتقسيط مريح",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,7 +11,8 @@
     {
       "src": "./1796909838570.jpg",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
