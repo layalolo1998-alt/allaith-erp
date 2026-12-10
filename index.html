@@ -12,9 +12,6 @@
   <link id="pwaManifestLink" rel="manifest" href="" />
   <link id="pwaAppleIcon" rel="apple-touch-icon" href="" />
   <style>
-    /* =====================================================================
-       ZERO-CDN EMBEDDED DESIGN SYSTEM (CHARCOAL, GOLD, CRIMSON & ROYAL BLUE)
-       ===================================================================== */
     :root {
       --bg-void: #090b10;
       --bg-obsidian: #0f131c;
@@ -59,7 +56,6 @@
 
     .hidden { display: none !important; }
 
-    /* Centered Royal Emblem Watermark */
     #royalWatermarkLayer {
       position: fixed;
       inset: 0;
@@ -89,7 +85,6 @@
       object-fit: contain;
     }
 
-    /* Glass Panels & Cards */
     .panel {
       background: var(--bg-surface);
       backdrop-filter: blur(12px);
@@ -98,11 +93,8 @@
       border-radius: 22px;
       box-shadow: var(--shadow-xl);
     }
-    .panel-gold {
-      border-color: var(--border-gold);
-    }
+    .panel-gold { border-color: var(--border-gold); }
 
-    /* Buttons & Interactive Controls */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -152,7 +144,6 @@
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 11px; }
     .btn-xs { padding: 5px 8px; font-size: 11px; border-radius: 9px; }
 
-    /* Inputs & Selects */
     .inp, .sel, .txt {
       width: 100%;
       background: var(--bg-input);
@@ -165,9 +156,7 @@
       outline: none;
       transition: border-color 0.15s ease;
     }
-    .inp:focus, .sel:focus, .txt:focus {
-      border-color: var(--gold-400);
-    }
+    .inp:focus, .sel:focus, .txt:focus { border-color: var(--gold-400); }
     .lbl {
       display: block;
       font-size: 12px;
@@ -176,7 +165,6 @@
       margin-bottom: 5px;
     }
 
-    /* Top Header */
     #topHeader {
       position: sticky;
       top: 0;
@@ -238,7 +226,6 @@
       vertical-align: middle;
     }
 
-    /* Layout Containers */
     .app-main {
       position: relative;
       z-index: 10;
@@ -249,16 +236,13 @@
       padding: 16px;
     }
 
-    /* 2x6 Poster Grid for Main Launcher */
     .poster-grid-2x6 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
     }
     @media (min-width: 900px) {
-      .poster-grid-2x6 {
-        gap: 18px;
-      }
+      .poster-grid-2x6 { gap: 18px; }
     }
 
     .grid-2 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 14px; }
@@ -279,7 +263,6 @@
       .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
 
-    /* LARGE REALISTIC POSTER ICON CARDS (2x6 LAUNCHER) */
     .poster-card {
       position: relative;
       overflow: hidden;
@@ -296,21 +279,15 @@
       transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     @media (min-width: 768px) {
-      .poster-card {
-        min-height: 255px;
-      }
+      .poster-card { min-height: 255px; }
     }
     .poster-card:hover {
       transform: translateY(-4px);
       border-color: var(--gold-300);
       box-shadow: 0 24px 48px rgba(245, 158, 11, 0.24);
     }
-    .poster-card:active {
-      transform: scale(0.985);
-    }
-    .poster-card.tile-crimson {
-      border-color: var(--border-crimson);
-    }
+    .poster-card:active { transform: scale(0.985); }
+    .poster-card.tile-crimson { border-color: var(--border-crimson); }
     .poster-card.tile-admin {
       border-color: var(--gold-400);
       box-shadow: 0 20px 44px rgba(245, 158, 11, 0.22);
@@ -331,9 +308,7 @@
       transition: transform 0.35s ease;
     }
     .poster-card:hover .poster-art-bg img,
-    .poster-card:hover .poster-art-bg svg {
-      transform: scale(1.04);
-    }
+    .poster-card:hover .poster-art-bg svg { transform: scale(1.04); }
     .poster-vignette {
       position: absolute;
       inset: 0;
@@ -398,9 +373,7 @@
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
     }
     @media (min-width: 768px) {
-      .poster-title {
-        font-size: 20px;
-      }
+      .poster-title { font-size: 20px; }
     }
     .poster-subtitle {
       font-size: 12px;
@@ -423,7 +396,6 @@
       flex-shrink: 0;
     }
 
-    /* Login Keypad */
     .keypad-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -441,7 +413,6 @@
     }
     .key-btn:active { transform: scale(0.96); background: rgba(245, 158, 11, 0.22); }
 
-    /* Floating WhatsApp Button (Bottom-Left) */
     #floatingWhatsappFab {
       position: fixed;
       bottom: 18px;
@@ -463,7 +434,6 @@
     }
     #floatingWhatsappFab:hover { filter: brightness(1.08); }
 
-    /* Toast Stack */
     #toastStack {
       position: fixed;
       bottom: 72px;
@@ -487,7 +457,6 @@
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
     }
 
-    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -502,7 +471,7 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 780px;
+      max-width: 820px;
       max-height: 90vh;
       overflow-y: auto;
       padding: 20px;
@@ -538,11 +507,7 @@
     .badge-emerald { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
     .badge-sky { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
 
-    .tabs-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .tabs-bar { display: flex; flex-wrap: wrap; gap: 8px; }
     .muted { color: var(--text-muted); }
     .small { font-size: 12px; }
     .xs { font-size: 11px; }
@@ -552,28 +517,39 @@
     .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .stack-sm > * + * { margin-top: 8px; }
     .stack-md > * + * { margin-top: 14px; }
+
+    /* Blueprint Canvas Preview Box */
+    .blueprint-box {
+      background: #060a12;
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .blueprint-box svg {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+    }
   </style>
 </head>
 <body>
 
-  <!-- ROYAL EMBLEM WATERMARK (WHITE LAITH FURNITURE) -->
   <div id="royalWatermarkLayer" aria-hidden="true">
     <div id="royalWatermarkBox"></div>
   </div>
 
-  <!-- TOAST ALERTS -->
   <div id="toastStack"></div>
 
-  <!-- PERMANENT FLOATING WHATSAPP BUTTON (0936501473) -->
   <button id="floatingWhatsappFab" type="button" title="واتساب المعمل الرسمي 0936501473">
     <span>💬</span>
     <span>واتساب المعمل 0936501473</span>
   </button>
 
-  <!-- HIDDEN FILE INPUT FOR CUSTOMIZING ANY POSTER ICON PHOTO -->
   <input id="posterPhotoPickerInput" type="file" accept="image/*" class="hidden" />
 
-  <!-- TOP HEADER BAR -->
   <header id="topHeader" class="hidden">
     <div class="header-inner">
       <button id="headerBrandBtn" type="button" class="brand-trigger" title="العودة أو تغيير الشعار لأبو ليث">
@@ -590,9 +566,9 @@
       </button>
 
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="firebaseSyncPill" class="badge badge-emerald" title="مزامنة سحابية فورية">☁️ متزامن</span>
         <span id="sessionUserBadge" class="badge badge-gold" style="padding:6px 11px;font-size:12px;">👑 أبو ليث</span>
 
-        <!-- Currency Switcher & Rate (Visible ONLY for Abu Layth) -->
         <div id="adminCurrencyBar" class="hidden" style="display:flex;align-items:center;gap:6px;background:#090d16;border:1px solid var(--border-gold);border-radius:12px;padding:4px 8px;">
           <button id="currencyToggleBtn" type="button" class="btn btn-xs btn-gold">العملة: $ USD</button>
           <span class="xs muted">1$ =</span>
@@ -607,9 +583,7 @@
     </div>
   </header>
 
-  <!-- =====================================================================
-       VIEW 0: CLEAN UNIFIED LOGIN SCREEN (NO RAW MATERIAL SPECS ON FRONT)
-       ===================================================================== -->
+  <!-- VIEW 0: LOGIN SCREEN -->
   <section id="loginView" class="app-main" style="display:flex;align-items:center;justify-content:center;min-height:92vh;">
     <div class="panel panel-gold" style="width:100%;max-width:440px;padding:24px;">
       <div style="text-align:center;" class="stack-sm">
@@ -622,7 +596,6 @@
         </div>
       </div>
 
-      <!-- Instant One-Tap Remembered Session Card -->
       <div id="rememberedQuickBox" class="hidden" style="margin-top:14px;padding:10px 12px;border-radius:14px;background:rgba(245,158,11,0.12);border:1px solid var(--border-gold);">
         <div class="flex-between">
           <div>
@@ -650,7 +623,6 @@
           </div>
         </div>
 
-        <!-- Touch Numeric Keypad -->
         <div class="keypad-grid" style="margin-top:4px;">
           <button type="button" class="key-btn" data-kp="1">1</button>
           <button type="button" class="key-btn" data-kp="2">2</button>
@@ -692,16 +664,12 @@
     </div>
   </section>
 
-  <!-- =====================================================================
-       VIEW 1: 2x6 LARGE REALISTIC POSTER LAUNCHER (CLEAN FRONT)
-       ===================================================================== -->
+  <!-- VIEW 1: 2x6 LAUNCHER -->
   <section id="launcherView" class="app-main hidden">
     <div id="launcherGrid" class="poster-grid-2x6"></div>
   </section>
 
-  <!-- =====================================================================
-       VIEW 2: WORKSHOPS & WAREHOUSES / PURCHASES / MATERIAL PRICES
-       ===================================================================== -->
+  <!-- VIEW 2: WORKSHOPS, CALCULATORS, INVENTORIES, PURCHASES, MATERIAL PRICES -->
   <section id="workspaceView" class="app-main hidden stack-md">
     <div id="workspaceHeaderCard" class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -715,8 +683,179 @@
             <p id="wsSubtitle" class="small muted" style="margin:3px 0 0;"></p>
           </div>
         </div>
-        <div id="wsSearchWrap" style="min-width:230px;flex:1;max-width:320px;">
-          <input id="wsSearchInput" type="text" placeholder="بحث برقم الطلب، الموديل، الزبون..." class="inp" />
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="toggleSmartCalcBtn" type="button" class="btn btn-sm btn-sky hidden">📐 حاسبة التصنيع ومخطط القص والقياسات</button>
+          <button id="toggleQuickAddMatWsBtn" type="button" class="btn btn-sm btn-gold hidden">+ إضافة مادة جديدة للقسم</button>
+          <div id="wsSearchWrap" style="min-width:210px;flex:1;max-width:300px;">
+            <input id="wsSearchInput" type="text" placeholder="بحث برقم الطلب، الموديل، الزبون..." class="inp" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Add Material Directly Inside Any Manufacturing Workshop -->
+      <form id="wsQuickNewMatForm" class="hidden grid-4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);align-items:end;">
+        <div>
+          <label class="lbl">اسم المادة الجديدة *</label>
+          <input id="wsNewMatName" type="text" required placeholder="مثال: خشب زان / كبس لاتيه / غراء" class="inp" />
+        </div>
+        <div>
+          <label class="lbl">القسم التابع له *</label>
+          <select id="wsNewMatCat" class="sel">
+            <option value="wood">نجارة الطقومة (أخشاب)</option>
+            <option value="board">نجارة غرف ونجارة عامة (ألواح)</option>
+            <option value="upholstery">قسم التنجيد (إسفنج وأقمشة)</option>
+            <option value="hardware">إكسسوارات ومسامير ولوازم عامة</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">الوحدة والكمية الافتتاحية *</label>
+          <div style="display:flex;gap:6px;">
+            <input id="wsNewMatUnit" type="text" required placeholder="لوح / متر / قطعة" class="inp" />
+            <input id="wsNewMatQty" type="number" min="0" step="any" value="0" required class="inp ltr" />
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="submit" class="btn btn-emerald" style="flex:1;">✓ حفظ وإدراج بالقائمة</button>
+          <button type="button" id="cancelWsQuickMatBtn" class="btn btn-ghost">إلغاء</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ===================================================================
+         SMART MANUFACTURING CALCULATORS & VISUAL CUTTING/SIDE-PROFILE BLUEPRINTS
+         =================================================================== -->
+    <div id="smartCalcPanel" class="panel panel-gold hidden stack-md" style="padding:16px;border-color:var(--sky-400);">
+      <div class="flex-between">
+        <div>
+          <h3 id="smartCalcHeading" style="margin:0;font-size:16px;font-weight:900;color:var(--sky-400);">📐 حاسبة التصنيع ومخطط القص والقياسات</h3>
+          <p id="smartCalcDesc" class="xs muted" style="margin:2px 0 0;">أدخل القياسات ليتم حساب الكميات ورسم مخطط القص أو طبعة الجنب بدقة</p>
+        </div>
+        <button id="closeSmartCalcBtn" type="button" class="btn btn-xs btn-ghost">✕ إغلاق الحاسبة</button>
+      </div>
+
+      <!-- A) ROOM & WARDROBE BOARD CUTTING CALCULATOR -->
+      <div id="calcRoomSection" class="hidden stack-md">
+        <div class="grid-4">
+          <div>
+            <label class="lbl">نوع القطعة *</label>
+            <select id="rcPieceType" class="sel">
+              <option value="wardrobe">خزانة ملابس (سحاب أو درف)</option>
+              <option value="bed">سرير مزدوج + صندوق هيدروليك</option>
+              <option value="dresser">تسريحة / كومودينو</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">نوع اللوح الخام (المقاس القياسي) *</label>
+            <select id="rcBoardType" class="sel">
+              <option value="280x207">لوح لامايكا ألماني (280 × 207 سم)</option>
+              <option value="244x122">لوح كبس لاتيه / MDF (244 × 122 سم)</option>
+              <option value="366x183">لوح كبير (366 × 183 سم)</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">العرض الكلي (سم) *</label>
+            <input id="rcWidthInput" type="number" min="40" max="600" value="240" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">الارتفاع الكلي (سم) *</label>
+            <input id="rcHeightInput" type="number" min="40" max="350" value="220" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">العمق (سم) *</label>
+            <input id="rcDepthInput" type="number" min="30" max="250" value="60" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">عدد الدرف / القواطع الداخلية</label>
+            <input id="rcDoorsInput" type="number" min="1" max="8" value="3" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">عدد الرفوف الداخلية</label>
+            <input id="rcShelvesInput" type="number" min="0" max="16" value="6" class="inp ltr" />
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button id="runRoomCalcBtn" type="button" class="btn btn-gold" style="width:100%;">⚡ احسب الألواح وارسم مخطط القص</button>
+          </div>
+        </div>
+
+        <div id="roomCalcOutputBox" class="grid-2" style="align-items:start;">
+          <div class="panel stack-sm" style="padding:14px;background:#080b11;">
+            <div class="flex-between">
+              <strong class="small" style="color:var(--gold-300);">📋 جدول تفصيل المقاسات والألواح المطلوبة:</strong>
+              <span id="rcTotalBoardsBadge" class="badge badge-emerald">0 لوح</span>
+            </div>
+            <div id="rcCutListTable" class="xs stack-sm" style="line-height:1.7;"></div>
+          </div>
+
+          <div class="blueprint-box stack-sm">
+            <div class="flex-between">
+              <strong class="xs" style="color:var(--sky-400);">📐 مخطط قص الألواح وتوزيع القطع بالقياسات (سم):</strong>
+              <button type="button" id="downloadRoomBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ المخطط كصورة</button>
+            </div>
+            <div id="roomBlueprintSvgWrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- B) SOFA & UPHOLSTERY SIDE-PROFILE + FOAM/FABRIC CALCULATOR -->
+      <div id="calcSofaSection" class="hidden stack-md">
+        <div class="grid-4">
+          <div>
+            <label class="lbl">نوع الطقم / الموديل *</label>
+            <select id="scModelType" class="sel">
+              <option value="sport_set">طقم سبور (كنبة ثلاثية + ثنائية + 2 مفرد)</option>
+              <option value="corner_l">طقم زاوية حرف L</option>
+              <option value="royal_salon">صالون ملكي محفور / كابيتونيه</option>
+            </select>
+          </div>
+          <div>
+            <label class="lbl">طول الكنبة الرئيسية (سم) *</label>
+            <input id="scLengthInput" type="number" min="120" max="450" value="220" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">عمق الجلسة الكلي (سم) *</label>
+            <input id="scDepthInput" type="number" min="65" max="130" value="90" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">ارتفاع الظهر الكلي (سم) *</label>
+            <input id="scBackHeightInput" type="number" min="65" max="130" value="85" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">عرض يد/جنب الكنبة (سم) *</label>
+            <input id="scArmWidthInput" type="number" min="8" max="45" value="22" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">ارتفاع اليد/الجنب عن الأرض (سم) *</label>
+            <input id="scArmHeightInput" type="number" min="45" max="90" value="64" class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">شكل طبعة الجنب (المعتمدة للزبون) *</label>
+            <select id="scArmProfileStyle" class="sel">
+              <option value="modern_square">جنب مودرن مربع عريض مع شطفة</option>
+              <option value="curved_royal">جنب ملكي منحني (رول / ملفوف)</option>
+              <option value="sloped_sport">جنب سبور مائل مريح</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button id="runSofaCalcBtn" type="button" class="btn btn-gold" style="width:100%;">⚡ احسب المواد وارسم طبعة الجنب</button>
+          </div>
+        </div>
+
+        <div id="sofaCalcOutputBox" class="grid-2" style="align-items:start;">
+          <div class="panel stack-sm" style="padding:14px;background:#080b11;">
+            <div class="flex-between">
+              <strong class="small" style="color:var(--gold-300);">📋 حاسبة الخشب والإسفنج والقماش للطقم:</strong>
+              <span id="scSummaryBadge" class="badge badge-gold">تفصيل ثقيل</span>
+            </div>
+            <div id="scMaterialsBreakdown" class="xs stack-sm" style="line-height:1.75;"></div>
+          </div>
+
+          <div class="blueprint-box stack-sm">
+            <div class="flex-between">
+              <strong class="xs" style="color:var(--sky-400);">📐 مخطط طبعة الجنب والهيكل بالقياسات (مرجع النجار والمنجد):</strong>
+              <button type="button" id="downloadSofaBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ طبعة الجنب كصورة</button>
+            </div>
+            <div id="sofaBlueprintSvgWrap"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -726,7 +865,7 @@
       <div class="flex-between">
         <div>
           <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">📦 جرد مستودع بضاعة للتصنيع</h3>
-          <p class="xs muted" style="margin:2px 0 0;">أعداد وكميات المواد والخامات والإكسسوارات (يُخصم آلياً بالورشات ويُزاد من المشتريات)</p>
+          <p class="xs muted" style="margin:2px 0 0;">أعداد وكميات المواد والخامات والإكسسوارات (اضغط ✏️ لتعديل اسم أو وحدة أو رصيد أي مادة مباشرة)</p>
         </div>
         <button id="toggleNewInvItemBtn" type="button" class="btn btn-sm btn-gold">+ إضافة مادة للمستودع</button>
       </div>
@@ -786,7 +925,7 @@
       <div class="flex-between" style="margin-bottom:12px;">
         <div>
           <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">💲 قسم أسعار المواد وحاسبة التكلفة</h3>
-          <p class="xs muted" style="margin:2px 0 0;">تحديد أسعار الوحدات وإضافة مواد جديدة لاحتساب تكلفة الطلبيات وبضاعة الصالة تلقائياً</p>
+          <p class="xs muted" style="margin:2px 0 0;">عدّل اسم أي مادة أو وحدتها أو سعرها مباشرة عبر زر ✏️ دون الحاجة لإنشاء مادة جديدة</p>
         </div>
       </div>
 
@@ -806,19 +945,16 @@
           <label class="lbl">سعر الوحدة ($) *</label>
           <input id="pmPrice" type="number" min="0" step="any" required placeholder="السعر بالدولار" class="inp ltr" />
         </div>
-        <button type="submit" class="btn btn-gold">+ إضافة وتحديث السعر</button>
+        <button type="submit" class="btn btn-gold">+ إضافة مادة جديدة</button>
       </form>
 
       <div id="materialPricesGrid" class="grid-4" style="margin-top:14px;"></div>
     </div>
 
-    <!-- Orders / Stock Cards Grid -->
     <div id="workspaceOrdersGrid" class="grid-3"></div>
   </section>
 
-  <!-- =====================================================================
-       VIEW 3: WORKERS PAYROLL, ATTENDANCE, HOLIDAYS & ABSENCES
-       ===================================================================== -->
+  <!-- VIEW 3: WORKERS PAYROLL -->
   <section id="payrollView" class="app-main hidden stack-md">
     <div class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -872,9 +1008,7 @@
     <div id="workersPayrollCardsGrid" class="grid-3"></div>
   </section>
 
-  <!-- =====================================================================
-       VIEW 4: ADMIN GENERAL MANAGEMENT (ORDERS, DUAL APPROVAL, COSTING, RBAC)
-       ===================================================================== -->
+  <!-- VIEW 4: ADMIN GENERAL MANAGEMENT -->
   <section id="adminHubView" class="app-main hidden stack-md">
     <div class="panel panel-gold" style="padding:14px;">
       <div class="flex-between">
@@ -887,7 +1021,6 @@
       </div>
     </div>
 
-    <!-- TAB A: ORDERS, DUAL APPROVAL & FINANCIAL COSTING -->
     <div id="adminTabOrders" class="stack-md">
       <div class="grid-stats">
         <div class="panel" style="padding:14px;">
@@ -910,7 +1043,6 @@
         </div>
       </div>
 
-      <!-- Dual-Approval Queue -->
       <div class="panel" style="padding:16px;border-color:var(--border-crimson);">
         <div class="flex-between" style="margin-bottom:10px;">
           <div>
@@ -922,13 +1054,11 @@
         <div id="dualApprovalGrid" class="grid-3"></div>
       </div>
 
-      <!-- Showroom Stock Cost Summary -->
       <div class="panel" style="padding:16px;border-color:rgba(52,211,153,0.45);">
         <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;color:var(--emerald-400);">🏛️ تكلفة قطع صالة المبيع (لمعرفة تكلفتها الدقيقة قبل البيع وتنزيلها على حساب عميل)</h3>
         <div id="adminShowroomCostsGrid" class="grid-3"></div>
       </div>
 
-      <!-- Filter & Search Bar -->
       <div class="flex-between">
         <div id="adminStageFilterBar" class="tabs-bar"></div>
         <input id="adminOrdersSearch" type="text" placeholder="بحث باسم العميل، الهاتف، الموديل، الرقم..." class="inp" style="max-width:300px;" />
@@ -937,7 +1067,6 @@
       <div id="adminAllOrdersGrid" class="grid-3"></div>
     </div>
 
-    <!-- TAB B: WORKERS & RBAC + PASSWORD RESET REQUESTS -->
     <div id="adminTabRbac" class="hidden stack-md">
       <div id="passwordResetRequestsCard" class="panel panel-gold hidden" style="padding:16px;">
         <h3 style="margin:0 0 10px;font-size:14px;font-weight:900;color:var(--gold-300);">🔑 طلبات استعادة كلمة المرور الواردة من العمال</h3>
@@ -1002,7 +1131,6 @@
       </div>
     </div>
 
-    <!-- TAB C: SETTINGS, EMBLEM UPLOAD, WHATSAPP 0936501473, BACKUP & CONTACT -->
     <div id="adminTabSettings" class="hidden stack-md">
       <div class="grid-2">
         <div class="panel panel-gold stack-md" style="padding:16px;">
@@ -1034,7 +1162,7 @@
         <div class="panel panel-gold stack-md" style="padding:16px;">
           <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--emerald-400);">💬 ربط الواتساب برقم المعمل (0936501473)</h3>
           <p class="xs muted" style="margin:0;line-height:1.6;">
-            يجهز النظام رسائل واتساب فورية من رقم المعمل <strong>0936501473</strong> عند اعتماد أجرة العامل أو تصفية الحساب أو صرف دفعة. ويمكنك أيضاً إدخال رابط بوابة API وتوكن للإرسال الخلفي التلقائي:
+            يجهز النظام رسائل واتساب فورية من رقم المعمل <strong>0936501473</strong> عند اعتماد أجرة العامل أو تصفية الحساب أو صرف دفعة.
           </p>
           <form id="waSettingsForm" class="stack-sm">
             <div>
@@ -1051,6 +1179,17 @@
             </div>
             <button type="submit" class="btn btn-emerald">حفظ إعدادات الواتساب</button>
           </form>
+        </div>
+      </div>
+
+      <!-- FACTORY RESET & ZERO ALL COUNTERS CARD -->
+      <div class="panel stack-sm" style="padding:16px;border-color:var(--border-crimson);background:rgba(104,9,34,0.18);">
+        <div class="flex-between">
+          <div>
+            <h3 style="margin:0;font-size:15px;font-weight:900;color:#fda4af;">🧹 تصفير كافة العدادات والأرقام والبيانات التجريبية (البدء من الصفر)</h3>
+            <p class="xs muted" style="margin:3px 0 0;">يمسح كافة الطلبيات التجريبية، الفواتير، أرصدة المستودع، وحركات الأجور ويرجع العدادات إلى (0) مع الإبقاء على أسماء المواد والعمال.</p>
+          </div>
+          <button id="openFactoryZeroBtn" type="button" class="btn btn-sm btn-crimson">🗑️ تصفير العدادات والبدء من 0</button>
         </div>
       </div>
 
@@ -1075,9 +1214,7 @@
     </div>
   </section>
 
-  <!-- =====================================================================
-       MODALS: ORDER EDITOR, ORDER DETAILS, LIGHTBOX, FORGOT PASS, INSTALL
-       ===================================================================== -->
+  <!-- MODALS -->
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
@@ -1134,7 +1271,7 @@
         <div class="grid-2">
           <div>
             <label class="lbl">مواصفات المواد (خشب سويد، زان، قشر سنديان، إسفنج، قماش)</label>
-            <input id="ordSpecsInput" type="text" value="خشب سويد، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم، قماش أوروبي" class="inp" />
+            <input id="ordSpecsInput" type="text" value="خشب سويد، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي" class="inp" />
           </div>
           <div>
             <label class="lbl">الفني / النجار المسؤول *</label>
@@ -1159,7 +1296,7 @@
 
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
           <div class="flex-between">
-            <span class="xs bold" style="color:var(--sky-400);">📸 صور وفيديوهات الطلبية (متعددة)</span>
+            <span class="xs bold" style="color:var(--sky-400);">📸 صور وفيديوهات الطلبية وطبعة الجنب (متعددة)</span>
             <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ اختيار صور / فيديو</label>
             <input id="ordMediaFileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
           </div>
@@ -1223,12 +1360,75 @@
     </div>
   </div>
 
-  <!-- Order Details & Installments Modal -->
+  <!-- Universal Material Editor Modal (Edit Any Material Name/Unit/Qty/Price In-Place) -->
+  <div id="editMaterialBackdrop" class="modal-backdrop hidden">
+    <div class="panel panel-gold modal-card stack-sm" style="max-width:440px;">
+      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
+        <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">✏️ تعديل بيانات المادة مباشرة</h3>
+        <button id="closeEditMaterialBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
+      </div>
+      <form id="editMaterialForm" class="stack-sm">
+        <input id="emMatIdHidden" type="hidden" value="" />
+        <div>
+          <label class="lbl">اسم المادة (يُحدّث تلقائياً في كل الأقسام) *</label>
+          <input id="emMatNameInput" type="text" required class="inp" />
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="lbl">وحدة القياس *</label>
+            <input id="emMatUnitInput" type="text" required class="inp" />
+          </div>
+          <div>
+            <label class="lbl">القسم *</label>
+            <select id="emMatCatInput" class="sel">
+              <option value="wood">نجارة الطقومة</option>
+              <option value="board">نجارة الغرف</option>
+              <option value="upholstery">قسم التنجيد</option>
+              <option value="hardware">إكسسوارات</option>
+              <option value="general">عام</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="lbl">الرصيد بالمستودع</label>
+            <input id="emMatQtyInput" type="number" min="0" step="any" required class="inp ltr" />
+          </div>
+          <div>
+            <label class="lbl">سعر الوحدة ($)</label>
+            <input id="emMatPriceInput" type="number" min="0" step="any" required class="inp ltr" />
+          </div>
+        </div>
+        <div class="flex-between" style="margin-top:8px;">
+          <button type="button" id="deleteMatInModalBtn" class="btn btn-xs btn-crimson">حذف المادة</button>
+          <button type="submit" class="btn btn-sm btn-gold">💾 حفظ التعديل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Factory Zero Confirmation Modal -->
+  <div id="factoryZeroBackdrop" class="modal-backdrop hidden">
+    <div class="panel panel-gold modal-card stack-sm" style="max-width:420px;border-color:var(--border-crimson);">
+      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
+        <h3 style="margin:0;font-size:15px;font-weight:900;color:#fda4af;">⚠️ تأكيد تصفير كافة العدادات (البدء من 0)</h3>
+        <button id="closeFactoryZeroBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
+      </div>
+      <p class="xs" style="color:#e2e8f0;line-height:1.6;margin:0;">
+        سيتم تصفير جميع الطلبيات والمشتريات وأرصدة المستودعات وسجلات الأجور لتعود كافة العدادات إلى <strong>0</strong>. أدخل كلمة سر المدير للتأكيد:
+      </p>
+      <input id="factoryZeroPassInput" type="password" placeholder="أدخل كلمة سر أبو ليث (1234)" class="inp ltr" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" id="cancelFactoryZeroBtn" class="btn btn-xs btn-ghost">إلغاء</button>
+        <button type="button" id="confirmFactoryZeroBtn" class="btn btn-xs btn-crimson">🗑️ تأكيد التصفير الكامل الآن</button>
+      </div>
+    </div>
+  </div>
+
   <div id="detailModalBackdrop" class="modal-backdrop hidden">
     <div id="detailModalCard" class="panel panel-gold modal-card"></div>
   </div>
 
-  <!-- Media Lightbox Modal -->
   <div id="lightboxBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card stack-sm" style="max-width:860px;">
       <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
@@ -1251,7 +1451,6 @@
     </div>
   </div>
 
-  <!-- Forgot Password Modal -->
   <div id="forgotPassBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card stack-sm" style="max-width:430px;">
       <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
@@ -1272,7 +1471,6 @@
     </div>
   </div>
 
-  <!-- Install App Guide Modal -->
   <div id="installGuideBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card stack-sm" style="max-width:450px;">
       <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
@@ -1281,18 +1479,17 @@
       </div>
       <div class="small stack-sm" style="color:#e2e8f0;line-height:1.65;">
         <div><strong>أندرويد / تابلت (Chrome):</strong> افتح قائمة المتصفح (⋮) واختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong>.</div>
-        <div><strong>العمل دون إنترنت / بدون VPN:</strong> التطبيق مدمج بالكامل في ملف واحد ويعمل فوراً على جهازك.</div>
+        <div><strong>العمل الفوري والمزامنة:</strong> التطبيق متزامن مع قاعدة بيانات المعمل السحابية ويعمل على أجهزتك فوراً.</div>
       </div>
       <button id="downloadHtmlCopyBtn" type="button" class="btn btn-gold" style="width:100%;">⬇️ تحميل نسخة التطبيق (HTML)</button>
     </div>
   </div>
-
   <script>
     (function () {
       'use strict';
 
       // =====================================================================
-      // 1. MULTI-LAYER SAFE STORAGE (localStorage + Cookies + Session Memory)
+      // 1. MULTI-LAYER SAFE STORAGE + REALTIME FIREBASE SYNC ENGINE
       // =====================================================================
       const memoryStore = {};
       const safeStorage = {
@@ -1315,9 +1512,7 @@
         setItem(key, val) {
           const strVal = String(val);
           memoryStore[key] = strVal;
-          try {
-            window.localStorage.setItem(key, strVal);
-          } catch (e) {}
+          try { window.localStorage.setItem(key, strVal); } catch (e) {}
           try {
             if (strVal.length < 2800) {
               document.cookie = encodeURIComponent(key) + '=' + encodeURIComponent(strVal) + ';path=/;max-age=2592000;SameSite=Lax';
@@ -1331,16 +1526,81 @@
         }
       };
 
-      const DB_KEY = 'al_laith_royal_erp_v2_db';
-      const REMEMBER_KEY = 'al_laith_royal_erp_v2_remember';
-      const CUSTOM_LOGO_KEY = 'al_laith_royal_erp_v2_logo';
-      const POSTER_PHOTOS_KEY = 'al_laith_royal_erp_v2_posters';
+      const FIREBASE_DB_URL = 'https://allaith-erp-default-rtdb.firebaseio.com';
+      const FIREBASE_NODE_PATH = '/allaith_royal_erp_v3.json';
+      const DB_KEY = 'al_laith_royal_erp_v3_db';
+      const REMEMBER_KEY = 'al_laith_royal_erp_v3_remember';
+      const CUSTOM_LOGO_KEY = 'al_laith_royal_erp_v3_logo';
+      const POSTER_PHOTOS_KEY = 'al_laith_royal_erp_v3_posters';
       const WORKSHOP_WHATSAPP = '0936501473';
+
       let deferredPwaPrompt = null;
       let pendingPosterPhotoKey = null;
+      let firebasePushTimer = null;
+      let suppressNextFirebasePull = false;
+
+      function setSyncPillState(mode, label) {
+        const pill = document.getElementById('firebaseSyncPill');
+        if (!pill) return;
+        pill.className = 'badge ' + (mode === 'ok' ? 'badge-emerald' : mode === 'syncing' ? 'badge-gold' : 'badge-crimson');
+        pill.textContent = label;
+      }
+
+      function pushDbToFirebase() {
+        if (!db || suppressNextFirebasePull) return;
+        setSyncPillState('syncing', '🔄 جاري المزامنة...');
+        try {
+          fetch(FIREBASE_DB_URL + FIREBASE_NODE_PATH, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(db)
+          })
+            .then(res => {
+              if (res.ok) setSyncPillState('ok', '☁️ متزامن مع Firebase');
+              else setSyncPillState('warn', '💾 حفظ محلي (Firebase مقيد)');
+            })
+            .catch(() => {
+              setSyncPillState('warn', '💾 حفظ محلي');
+            });
+        } catch (e) {
+          setSyncPillState('warn', '💾 حفظ محلي');
+        }
+      }
+
+      function scheduleFirebaseSync() {
+        if (firebasePushTimer) clearTimeout(firebasePushTimer);
+        firebasePushTimer = setTimeout(pushDbToFirebase, 350);
+      }
+
+      function pullDbFromFirebaseOnce() {
+        try {
+          fetch(FIREBASE_DB_URL + FIREBASE_NODE_PATH + '?t=' + Date.now())
+            .then(res => res.ok ? res.json() : null)
+            .then(remote => {
+              if (remote && typeof remote === 'object' && Array.isArray(remote.orders) && Array.isArray(remote.workers)) {
+                const localRaw = safeStorage.getItem(DB_KEY) || '';
+                const remoteRaw = JSON.stringify(remote);
+                if (remoteRaw !== localRaw) {
+                  db = remote;
+                  normalizeDbShape();
+                  safeStorage.setItem(DB_KEY, JSON.stringify(db));
+                  if (session && activeView !== 'login') {
+                    navigateTo(activeView);
+                  }
+                }
+                setSyncPillState('ok', '☁️ متزامن مع Firebase');
+              } else {
+                pushDbToFirebase();
+              }
+            })
+            .catch(() => {
+              setSyncPillState('warn', '💾 حفظ محلي');
+            });
+        } catch (e) {}
+      }
 
       // =====================================================================
-      // 2. ROYAL EMBLEM SVG (WHITE LION, BURGUNDY SOFA, GOLD/SILVER WINGS, BADGE)
+      // 2. ROYAL EMBLEM SVG & 12 POSTER SCENES
       // =====================================================================
       function getRoyalEmblemSvgMarkup() {
         return `<svg viewBox="0 0 800 800" width="800" height="800" xmlns="http://www.w3.org/2000/svg">
@@ -1372,50 +1632,29 @@
               <stop offset="100%" stop-color="#64748b"/>
             </radialGradient>
           </defs>
-
           <circle cx="400" cy="400" r="380" fill="url(#rlBg)" stroke="url(#rlGold)" stroke-width="18"/>
           <circle cx="400" cy="400" r="354" fill="none" stroke="#78350f" stroke-width="4"/>
           <circle cx="400" cy="392" r="272" fill="#0f141f" fill-opacity="0.72" stroke="url(#rlGold)" stroke-width="9"/>
-
           <polygon points="400,34 413,63 445,66 420,86 427,117 400,101 373,117 380,86 355,66 387,63" fill="url(#rlGold)" stroke="#fef9c3" stroke-width="2"/>
           <polygon points="308,56 318,78 342,80 324,95 329,118 308,106 287,118 292,95 274,80 298,78" fill="url(#rlSilver)" stroke="#fde047" stroke-width="2"/>
           <polygon points="492,56 502,78 526,80 508,95 513,118 492,106 471,118 476,95 458,80 482,78" fill="url(#rlSilver)" stroke="#fde047" stroke-width="2"/>
-
           <path d="M312,306 C240,185 142,130 66,112 C96,162 140,196 192,220 C130,210 84,202 48,202 C92,240 142,260 196,274 C136,274 90,276 58,284 C106,314 156,326 208,328 C150,340 106,350 76,364 C128,384 176,386 226,378 C174,398 136,414 112,434 C166,438 212,430 256,414 C210,442 178,462 158,484 C212,476 256,456 294,428 Z" fill="url(#rlSilver)" stroke="#1e293b" stroke-width="2.5"/>
-
           <path d="M545,595 C642,516 698,412 690,270 C682,216 665,172 638,136" fill="none" stroke="url(#rlGold)" stroke-width="8" stroke-linecap="round"/>
-          <g fill="url(#rlGold)" stroke="#78350f" stroke-width="1.5">
-            <path d="M655,170 C676,156 692,164 686,188 C674,196 658,188 655,170 Z"/>
-            <path d="M678,218 C702,208 716,220 706,244 C692,248 678,238 678,218 Z"/>
-            <path d="M690,272 C715,268 726,284 712,306 C696,306 686,292 690,272 Z"/>
-            <path d="M691,328 C715,330 722,348 704,366 C690,362 684,346 691,328 Z"/>
-            <path d="M681,382 C702,390 704,408 684,422 C672,414 670,398 681,382 Z"/>
-            <path d="M660,434 C678,446 676,464 654,474 C644,462 646,446 660,434 Z"/>
-            <path d="M620,204 C598,196 588,210 598,230 C612,230 622,220 620,204 Z"/>
-            <path d="M640,254 C618,248 608,264 620,284 C634,282 644,270 640,254 Z"/>
-            <path d="M648,308 C626,306 618,324 632,342 C646,338 654,324 648,308 Z"/>
-            <path d="M644,362 C622,364 616,382 632,398 C646,392 652,378 644,362 Z"/>
-          </g>
-
           <path d="M232,392 C232,334 288,306 400,306 C512,306 568,334 568,392 L584,534 L216,534 Z" fill="url(#rlSofa)" stroke="url(#rlGold)" stroke-width="9"/>
           <rect x="186" y="400" width="70" height="136" rx="32" fill="url(#rlSofa)" stroke="url(#rlGold)" stroke-width="8"/>
           <rect x="544" y="400" width="70" height="136" rx="32" fill="url(#rlSofa)" stroke="url(#rlGold)" stroke-width="8"/>
           <rect x="242" y="474" width="316" height="50" rx="16" fill="#881337" stroke="url(#rlGold)" stroke-width="4"/>
           <rect x="214" y="522" width="372" height="24" rx="10" fill="url(#rlGold)"/>
-
           <path d="M400,188 C322,188 265,248 265,336 C265,422 320,492 400,506 C480,492 535,422 535,336 C535,248 478,188 400,188 Z" fill="url(#rlMane)" stroke="#475569" stroke-width="3"/>
           <ellipse cx="310" cy="246" rx="22" ry="26" transform="rotate(-22 310 246)" fill="#e2e8f0" stroke="#64748b" stroke-width="2.5"/>
           <ellipse cx="490" cy="246" rx="22" ry="26" transform="rotate(22 490 246)" fill="#e2e8f0" stroke="#64748b" stroke-width="2.5"/>
           <path d="M326,278 C326,242 474,242 474,278 L464,386 C450,424 426,444 400,444 C374,444 350,424 336,386 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
           <ellipse cx="362" cy="322" rx="16" ry="10" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
           <circle cx="362" cy="322" r="5" fill="#090d16"/>
-          <circle cx="358" cy="319" r="2" fill="#ffffff"/>
           <ellipse cx="438" cy="322" rx="16" ry="10" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
           <circle cx="438" cy="322" r="5" fill="#090d16"/>
-          <circle cx="434" cy="319" r="2" fill="#ffffff"/>
           <path d="M380,362 L420,362 L406,386 L394,386 Z" fill="#334155"/>
           <path d="M400,386 L400,410 M372,414 Q386,402 400,410 Q414,402 428,414" stroke="#334155" stroke-width="4" stroke-linecap="round" fill="none"/>
-
           <path d="M156,556 Q400,604 644,556 L662,648 Q400,698 138,648 Z" fill="url(#rlSilver)" stroke="url(#rlGold)" stroke-width="6"/>
           <text x="376" y="616" text-anchor="middle" fill="#b45309" stroke="#451a03" stroke-width="1.2" font-family="Georgia, serif" font-size="35" font-weight="bold" letter-spacing="2">WHITE LAITH</text>
           <text x="376" y="656" text-anchor="middle" fill="#b45309" stroke="#451a03" stroke-width="1.2" font-family="Georgia, serif" font-size="32" font-weight="bold" letter-spacing="2">FURNITURE</text>
@@ -1424,253 +1663,20 @@
         </svg>`;
       }
 
-      // =====================================================================
-      // 2B. SPECIALIZED REALISTIC HIGH-DETAIL POSTER SCENES FOR ALL 12 SECTIONS
-      // =====================================================================
       function getSectionPosterArtwork(sectionKey) {
         const scenes = {
-          // 1. الإدارة العامة (أبو ليث) — Royal Command Suite, Golden Crown & Analytics
-          admin: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pAdmBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b2306"/><stop offset="55%" stop-color="#1c1208"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-              <linearGradient id="pAdmGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#92400e"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pAdmBg)"/>
-            <circle cx="320" cy="145" r="130" fill="#f59e0b" fill-opacity="0.12"/>
-            <!-- Royal Desk & Financial Ledger -->
-            <rect x="90" y="210" width="460" height="120" rx="18" fill="#291509" stroke="url(#pAdmGold)" stroke-width="4"/>
-            <rect x="120" y="232" width="180" height="75" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
-            <rect x="138" y="275" width="22" height="22" rx="4" fill="#34d399"/>
-            <rect x="170" y="260" width="22" height="37" rx="4" fill="#fbbf24"/>
-            <rect x="202" y="246" width="22" height="51" rx="4" fill="#38bdf8"/>
-            <rect x="234" y="240" width="22" height="57" rx="4" fill="#f59e0b"/>
-            <!-- Golden Crown -->
-            <path d="M235,168 L252,92 L292,132 L320,76 L348,132 L388,92 L405,168 Z" fill="url(#pAdmGold)" stroke="#fef9c3" stroke-width="3" stroke-linejoin="round"/>
-            <rect x="232" y="168" width="176" height="22" rx="8" fill="#78350f" stroke="#fde68a" stroke-width="2.5"/>
-            <circle cx="320" cy="64" r="9" fill="#fef08a"/>
-            <circle cx="250" cy="82" r="7" fill="#fde047"/>
-            <circle cx="390" cy="82" r="7" fill="#fde047"/>
-          </svg>`,
-
-          // 2. نجارة الطقومة — Solid Timber Sofa Frame Construction & Carpenter Tools
-          sofa_carpentry: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pSofaWoodBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a2110"/><stop offset="60%" stop-color="#1a120d"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-              <linearGradient id="timberBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eab308"/><stop offset="45%" stop-color="#b45309"/><stop offset="100%" stop-color="#78350f"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pSofaWoodBg)"/>
-            <!-- Workshop Wooden Sofa Skeleton Frame -->
-            <rect x="130" y="96" width="380" height="24" rx="6" fill="url(#timberBeam)" stroke="#fef08a" stroke-width="1.5"/>
-            <rect x="130" y="185" width="380" height="26" rx="6" fill="url(#timberBeam)" stroke="#fef08a" stroke-width="1.5"/>
-            <!-- Vertical Timber Ribs -->
-            <rect x="144" y="114" width="22" height="138" rx="4" fill="#92400e" stroke="#fbbf24" stroke-width="1.5"/>
-            <rect x="215" y="118" width="18" height="72" rx="3" fill="#b45309"/>
-            <rect x="280" y="118" width="18" height="72" rx="3" fill="#b45309"/>
-            <rect x="345" y="118" width="18" height="72" rx="3" fill="#b45309"/>
-            <rect x="410" y="118" width="18" height="72" rx="3" fill="#b45309"/>
-            <rect x="474" y="114" width="22" height="138" rx="4" fill="#92400e" stroke="#fbbf24" stroke-width="1.5"/>
-            <!-- Armrest Timber Frames -->
-            <rect x="96" y="142" width="54" height="110" rx="10" fill="none" stroke="url(#timberBeam)" stroke-width="12"/>
-            <rect x="490" y="142" width="54" height="110" rx="10" fill="none" stroke="url(#timberBeam)" stroke-width="12"/>
-            <!-- Hand Saw & Carpenter Square -->
-            <path d="M440,68 L565,120 L552,146 L432,88 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
-            <rect x="412" y="60" width="34" height="32" rx="7" fill="#dc2626" stroke="#fef08a" stroke-width="2"/>
-          </svg>`,
-
-          // 3. نجارة غرف ونجارة عامة — Modern Wardrobe & Bedroom Panels with Hinges/Rails
-          room_carpentry: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pRoomBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#271c19"/><stop offset="60%" stop-color="#141824"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-              <linearGradient id="lamPanel" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pRoomBg)"/>
-            <!-- Luxury Wardrobe Cabinet -->
-            <rect x="115" y="54" width="240" height="215" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/>
-            <rect x="128" y="68" width="102" height="186" rx="6" fill="url(#lamPanel)" stroke="#fef08a" stroke-width="1.5"/>
-            <rect x="240" y="68" width="102" height="186" rx="6" fill="url(#lamPanel)" stroke="#fef08a" stroke-width="1.5"/>
-            <!-- Metallic Handles & Mirror Strip -->
-            <rect x="218" y="135" width="6" height="52" rx="3" fill="#f8fafc"/>
-            <rect x="246" y="135" width="6" height="52" rx="3" fill="#f8fafc"/>
-            <rect x="275" y="76" width="32" height="170" rx="4" fill="#38bdf8" fill-opacity="0.28" stroke="#bae6fd" stroke-width="1.5"/>
-            <!-- Double Bed Frame Beside Wardrobe -->
-            <rect x="372" y="140" width="165" height="128" rx="12" fill="#451a03" stroke="#f59e0b" stroke-width="3"/>
-            <rect x="384" y="182" width="140" height="68" rx="10" fill="#e2e8f0"/>
-            <rect x="394" y="156" width="54" height="24" rx="7" fill="#fbbf24"/>
-            <rect x="458" y="156" width="54" height="24" rx="7" fill="#fbbf24"/>
-          </svg>`,
-
-          // 4. قسم التنجيد — High-Density Foam Layers, Fabric Rolls & Sewing Machine
-          upholstery: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pUphBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b0d22"/><stop offset="60%" stop-color="#171626"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-              <linearGradient id="velvetRoll" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pUphBg)"/>
-            <!-- Stacked Foam Blocks (Soft & Super) -->
-            <rect x="92" y="182" width="210" height="44" rx="10" fill="#fde047" stroke="#ca8a04" stroke-width="3"/>
-            <rect x="92" y="132" width="210" height="44" rx="10" fill="#38bdf8" stroke="#0284c7" stroke-width="3"/>
-            <rect x="92" y="96" width="210" height="30" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
-            <!-- Luxury Fabric Rolls -->
-            <rect x="336" y="92" width="212" height="54" rx="27" fill="url(#velvetRoll)" stroke="#fda4af" stroke-width="2.5"/>
-            <circle cx="522" cy="119" r="22" fill="#4c0519" stroke="#fbbf24" stroke-width="3"/>
-            <rect x="356" y="158" width="192" height="52" rx="26" fill="#0f766e" stroke="#5eead4" stroke-width="2.5"/>
-            <circle cx="522" cy="184" r="21" fill="#134e4a" stroke="#fbbf24" stroke-width="3"/>
-            <!-- Upholstery Tufted Cushion -->
-            <rect x="170" y="236" width="300" height="36" rx="14" fill="#9f1239" stroke="#fbbf24" stroke-width="2.5"/>
-          </svg>`,
-
-          // 5. مستودع بضاعة للتصنيع — Stacked Timber Boards, Foam Sheets & Hardware Boxes
-          inv_mfg: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pInvMfgBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#172554"/><stop offset="60%" stop-color="#0f172a"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pInvMfgBg)"/>
-            <!-- Industrial Warehouse Racks -->
-            <rect x="85" y="64" width="14" height="205" fill="#64748b"/>
-            <rect x="541" y="64" width="14" height="205" fill="#64748b"/>
-            <rect x="85" y="135" width="470" height="12" fill="#f59e0b"/>
-            <rect x="85" y="212" width="470" height="12" fill="#f59e0b"/>
-            <!-- Stacked Boards on Top Shelf -->
-            <rect x="115" y="84" width="195" height="14" rx="3" fill="#d97706"/>
-            <rect x="115" y="101" width="195" height="14" rx="3" fill="#b45309"/>
-            <rect x="115" y="118" width="195" height="14" rx="3" fill="#92400e"/>
-            <!-- Foam & Hardware Crates -->
-            <rect x="335" y="78" width="185" height="54" rx="8" fill="#fef08a" stroke="#ca8a04" stroke-width="2.5"/>
-            <rect x="118" y="156" width="130" height="52" rx="8" fill="#0284c7" stroke="#7dd3fc" stroke-width="2"/>
-            <rect x="262" y="156" width="130" height="52" rx="8" fill="#0d9488" stroke="#5eead4" stroke-width="2"/>
-            <rect x="406" y="156" width="115" height="52" rx="8" fill="#b45309" stroke="#fde68a" stroke-width="2"/>
-          </svg>`,
-
-          // 6. مستودع بضاعة للتجهيز والتسليم — Wrapped Furniture & Delivery Truck
-          inv_ready: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pReadyBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#064e3b"/><stop offset="60%" stop-color="#0f172a"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pReadyBg)"/>
-            <!-- Delivery Box Truck -->
-            <rect x="110" y="96" width="275" height="142" rx="16" fill="#1e293b" stroke="#fbbf24" stroke-width="3.5"/>
-            <rect x="132" y="118" width="230" height="96" rx="10" fill="#065f46" stroke="#34d399" stroke-width="2"/>
-            <path d="M385,134 L478,134 L518,182 L518,238 L385,238 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M402,148 L468,148 L496,182 L402,182 Z" fill="#0f172a"/>
-            <!-- Truck Wheels -->
-            <circle cx="185" cy="242" r="28" fill="#090d16" stroke="#cbd5e1" stroke-width="5"/>
-            <circle cx="185" cy="242" r="11" fill="#fbbf24"/>
-            <circle cx="458" cy="242" r="28" fill="#090d16" stroke="#cbd5e1" stroke-width="5"/>
-            <circle cx="458" cy="242" r="11" fill="#fbbf24"/>
-          </svg>`,
-
-          // 7. صالة المبيع — Royal Burgundy Showroom Salon & Golden Chandelier
-          showroom: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pShowBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#580a23"/><stop offset="55%" stop-color="#220915"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-              <linearGradient id="royalSofaSh" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#be123c"/><stop offset="100%" stop-color="#4c0519"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pShowBg)"/>
-            <ellipse cx="320" cy="145" rx="220" ry="100" fill="#fbbf24" fill-opacity="0.14"/>
-            <!-- Showroom Chandelier Glow -->
-            <line x1="320" y1="20" x2="320" y2="62" stroke="#fbbf24" stroke-width="4"/>
-            <path d="M265,78 Q320,52 375,78" fill="none" stroke="#fde047" stroke-width="4"/>
-            <circle cx="265" cy="84" r="8" fill="#fef08a"/>
-            <circle cx="320" cy="70" r="10" fill="#fef08a"/>
-            <circle cx="375" cy="84" r="8" fill="#fef08a"/>
-            <!-- Royal Tufted Showroom Sofa -->
-            <path d="M155,155 C155,112 215,96 320,96 C425,96 485,112 485,155 L500,248 L140,248 Z" fill="url(#royalSofaSh)" stroke="#fbbf24" stroke-width="4.5"/>
-            <rect x="115" y="164" width="52" height="86" rx="22" fill="url(#royalSofaSh)" stroke="#fde047" stroke-width="4"/>
-            <rect x="473" y="164" width="52" height="86" rx="22" fill="url(#royalSofaSh)" stroke="#fde047" stroke-width="4"/>
-            <rect x="165" y="205" width="310" height="36" rx="12" fill="#881337" stroke="#fbbf24" stroke-width="2.5"/>
-            <rect x="136" y="244" width="368" height="14" rx="7" fill="#f59e0b"/>
-          </svg>`,
-
-          // 8. قسم المشتريات — Supply Invoices, Cargo Cart & Restock Check
-          purchases: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pPurBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="60%" stop-color="#0f172a"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pPurBg)"/>
-            <!-- Supply Invoice Document -->
-            <rect x="150" y="58" width="215" height="205" rx="16" fill="#f8fafc" stroke="#fbbf24" stroke-width="4"/>
-            <rect x="176" y="84" width="120" height="14" rx="7" fill="#0f172a"/>
-            <rect x="176" y="114" width="160" height="10" rx="5" fill="#94a3b8"/>
-            <rect x="176" y="138" width="145" height="10" rx="5" fill="#94a3b8"/>
-            <rect x="176" y="162" width="160" height="10" rx="5" fill="#94a3b8"/>
-            <rect x="176" y="196" width="160" height="36" rx="9" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
-            <!-- Incoming Stock Boxes -->
-            <rect x="392" y="132" width="125" height="115" rx="14" fill="#b45309" stroke="#fde68a" stroke-width="3"/>
-            <circle cx="455" cy="116" r="28" fill="#10b981" stroke="#ffffff" stroke-width="3"/>
-            <path d="M442,116 L451,125 L469,107" stroke="#ffffff" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-          </svg>`,
-
-          // 9. قسم أسعار المواد — Golden Price Tags, Dollar & SYP Calculator
-          material_prices: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pPriceBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#422006"/><stop offset="60%" stop-color="#17171c"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pPriceBg)"/>
-            <!-- Golden Price Tag -->
-            <path d="M140,95 L295,95 L360,160 L295,225 L140,225 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="4" stroke-linejoin="round"/>
-            <circle cx="322" cy="160" r="12" fill="#090b10"/>
-            <text x="225" y="176" text-anchor="middle" fill="#090b10" font-family="Arial, sans-serif" font-size="54" font-weight="900">$</text>
-            <!-- Costing Calculator Panel -->
-            <rect x="382" y="78" width="145" height="185" rx="16" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
-            <rect x="400" y="96" width="109" height="36" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
-            <rect x="400" y="146" width="30" height="24" rx="5" fill="#334155"/>
-            <rect x="439" y="146" width="30" height="24" rx="5" fill="#334155"/>
-            <rect x="478" y="146" width="30" height="24" rx="5" fill="#f59e0b"/>
-            <rect x="400" y="180" width="30" height="24" rx="5" fill="#334155"/>
-            <rect x="439" y="180" width="30" height="24" rx="5" fill="#334155"/>
-            <rect x="478" y="180" width="30" height="24" rx="5" fill="#10b981"/>
-          </svg>`,
-
-          // 10. بوابة العمال + العطل والغيابات — Timeclock, Attendance Calendar & Weekly Pay
-          payroll_holidays: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pPayBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0c4a6e"/><stop offset="60%" stop-color="#0f172a"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pPayBg)"/>
-            <!-- Timeclock Dial -->
-            <circle cx="220" cy="160" r="88" fill="#0f172a" stroke="#fbbf24" stroke-width="6"/>
-            <circle cx="220" cy="160" r="74" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 6"/>
-            <path d="M220,104 L220,160 L262,178" stroke="#fef08a" stroke-width="6" stroke-linecap="round" fill="none"/>
-            <circle cx="220" cy="160" r="8" fill="#f59e0b"/>
-            <!-- Attendance & Weekly Calendar -->
-            <rect x="342" y="76" width="190" height="170" rx="16" fill="#1e293b" stroke="#34d399" stroke-width="3"/>
-            <rect x="342" y="76" width="190" height="38" rx="14" fill="#059669"/>
-            <rect x="364" y="132" width="38" height="32" rx="7" fill="#10b981"/>
-            <rect x="418" y="132" width="38" height="32" rx="7" fill="#10b981"/>
-            <rect x="472" y="132" width="38" height="32" rx="7" fill="#e11d48"/>
-            <rect x="364" y="178" width="38" height="32" rx="7" fill="#10b981"/>
-            <rect x="418" y="178" width="92" height="32" rx="7" fill="#f59e0b"/>
-          </svg>`,
-
-          // 11. العمال والصلاحيات — Team Badges, Access Shield & Key
-          rbac_workers: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pRbacBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#311042"/><stop offset="60%" stop-color="#131726"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pRbacBg)"/>
-            <!-- Craftsman Team Silhouettes -->
-            <circle cx="215" cy="126" r="34" fill="#cbd5e1"/>
-            <path d="M155,228 C155,184 275,184 275,228 Z" fill="#64748b"/>
-            <circle cx="320" cy="112" r="40" fill="#fde047" stroke="#b45309" stroke-width="3"/>
-            <path d="M248,236 C248,182 392,182 392,236 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="2.5"/>
-            <!-- Security Access Shield -->
-            <path d="M445,86 L515,112 L515,172 C515,212 482,238 445,250 C408,238 375,212 375,172 L375,112 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
-            <path d="M424,168 L440,184 L470,152" stroke="#34d399" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>`,
-
-          // 12. الإعدادات والنسخ الاحتياطي + تواصل معنا — Precision Gears, Cloud Backup & WhatsApp
-          settings_contact: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pSetBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#064e3b"/><stop offset="50%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
-            </defs>
-            <rect width="640" height="380" fill="url(#pSetBg)"/>
-            <!-- Precision Golden Gear -->
-            <circle cx="235" cy="160" r="64" fill="none" stroke="#fbbf24" stroke-width="18" stroke-dasharray="22 14"/>
-            <circle cx="235" cy="160" r="36" fill="#0f172a" stroke="#fde047" stroke-width="5"/>
-            <!-- WhatsApp & Location Badge -->
-            <circle cx="425" cy="158" r="68" fill="#16a34a" stroke="#86efac" stroke-width="5"/>
-            <path d="M398,136 C398,168 424,190 452,190 L460,176 L444,168 L436,174 C424,168 416,160 412,148 L418,140 L410,126 Z" fill="#ffffff"/>
-          </svg>`
+          admin: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#1c1208"/><circle cx="320" cy="145" r="130" fill="#f59e0b" fill-opacity="0.14"/><rect x="90" y="210" width="460" height="120" rx="18" fill="#291509" stroke="#fbbf24" stroke-width="4"/><path d="M235,168 L252,92 L292,132 L320,76 L348,132 L388,92 L405,168 Z" fill="#f59e0b" stroke="#fef9c3" stroke-width="3"/></svg>`,
+          sofa_carpentry: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#1a120d"/><rect x="130" y="96" width="380" height="24" rx="6" fill="#b45309" stroke="#fef08a" stroke-width="1.5"/><rect x="130" y="185" width="380" height="26" rx="6" fill="#d97706" stroke="#fef08a" stroke-width="1.5"/><rect x="144" y="114" width="22" height="138" rx="4" fill="#92400e"/><rect x="474" y="114" width="22" height="138" rx="4" fill="#92400e"/></svg>`,
+          room_carpentry: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#141824"/><rect x="115" y="54" width="240" height="215" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="128" y="68" width="102" height="186" rx="6" fill="#b45309"/><rect x="240" y="68" width="102" height="186" rx="6" fill="#d97706"/></svg>`,
+          upholstery: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#171626"/><rect x="92" y="182" width="210" height="44" rx="10" fill="#fde047"/><rect x="92" y="132" width="210" height="44" rx="10" fill="#38bdf8"/><rect x="336" y="92" width="212" height="54" rx="27" fill="#be123c" stroke="#fda4af" stroke-width="2.5"/></svg>`,
+          inv_mfg: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#0f172a"/><rect x="85" y="135" width="470" height="12" fill="#f59e0b"/><rect x="85" y="212" width="470" height="12" fill="#f59e0b"/><rect x="115" y="84" width="195" height="14" rx="3" fill="#d97706"/></svg>`,
+          inv_ready: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#0f172a"/><rect x="110" y="96" width="275" height="142" rx="16" fill="#1e293b" stroke="#fbbf24" stroke-width="3.5"/><path d="M385,134 L478,134 L518,182 L518,238 L385,238 Z" fill="#f59e0b"/></svg>`,
+          showroom: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#220915"/><path d="M155,155 C155,112 215,96 320,96 C425,96 485,112 485,155 L500,248 L140,248 Z" fill="#be123c" stroke="#fbbf24" stroke-width="4.5"/></svg>`,
+          purchases: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#0f172a"/><rect x="150" y="58" width="215" height="205" rx="16" fill="#f8fafc" stroke="#fbbf24" stroke-width="4"/></svg>`,
+          material_prices: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#17171c"/><path d="M140,95 L295,95 L360,160 L295,225 L140,225 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="4"/><text x="225" y="176" text-anchor="middle" fill="#090b10" font-family="Arial, sans-serif" font-size="54" font-weight="900">$</text></svg>`,
+          payroll_holidays: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#0f172a"/><circle cx="220" cy="160" r="88" fill="#0f172a" stroke="#fbbf24" stroke-width="6"/><rect x="342" y="76" width="190" height="170" rx="16" fill="#1e293b" stroke="#34d399" stroke-width="3"/></svg>`,
+          rbac_workers: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#131726"/><circle cx="320" cy="112" r="40" fill="#fde047" stroke="#b45309" stroke-width="3"/><path d="M445,86 L515,112 L515,172 C515,212 482,238 445,250 C408,238 375,212 375,172 L375,112 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/></svg>`,
+          settings_contact: `<svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="380" fill="#0f172a"/><circle cx="235" cy="160" r="64" fill="none" stroke="#fbbf24" stroke-width="18" stroke-dasharray="22 14"/><circle cx="425" cy="158" r="68" fill="#16a34a" stroke="#86efac" stroke-width="5"/></svg>`
         };
         return scenes[sectionKey] || scenes.admin;
       }
@@ -1743,17 +1749,17 @@
       // =====================================================================
       const SECTIONS_META = [
         { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والحسابات', icon: '👑', cls: 'tile-admin' },
-        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم والزوايا والصالونات', icon: '🛋️', cls: '' },
-        { key: 'room_carpentry', title: 'نجارة غرف ونجارة عامة', subtitle: 'غرف النوم والتخوت والخزائن', icon: '🛏️', cls: '' },
-        { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش', icon: '🧵', cls: '' },
-        { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد الخامات والألواح والإكسسوارات', icon: '📦', cls: '' },
+        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والصالونات', icon: '🛋️', cls: '' },
+        { key: 'room_carpentry', title: 'نجارة غرف ونجارة عامة', subtitle: 'غرف النوم والخزائن ومخطط قص الألواح', icon: '🛏️', cls: '' },
+        { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش وطبعة الجنب', icon: '🧵', cls: '' },
+        { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد وتعديل الخامات والألواح والإكسسوارات', icon: '📦', cls: '' },
         { key: 'inv_ready', title: 'مستودع بضاعة للتجهيز والتسليم', subtitle: 'تغليف وتجهيز القطع للتسليم', icon: '🚚', cls: '' },
         { key: 'showroom', title: 'صالة المبيع', subtitle: 'القطع الجاهزة للعرض والتسليم', icon: '🏛️', cls: 'tile-crimson' },
         { key: 'purchases', title: 'قسم المشتريات', subtitle: 'فواتير التوريد وتغذية المستودع', icon: '🧾', cls: '' },
-        { key: 'material_prices', title: 'قسم أسعار المواد', subtitle: 'تسعير الوحدات وحاسبة التكلفة', icon: '💲', cls: '' },
+        { key: 'material_prices', title: 'قسم أسعار المواد', subtitle: 'تعديل وتسعير الوحدات وحاسبة التكلفة', icon: '💲', cls: '' },
         { key: 'payroll_holidays', title: 'بوابة العمال + العطل والغيابات', subtitle: 'الدوام والخصم الآلي وتسكير الحساب', icon: '💰', cls: '' },
         { key: 'rbac_workers', title: 'العمال والصلاحيات', subtitle: 'الحسابات وأرقام الواتساب وكلمات السر', icon: '👥', cls: '' },
-        { key: 'settings_contact', title: 'الإعدادات والنسخ الاحتياطي + تواصل معنا', subtitle: 'الشعار والربط الآلي والنسخ الاحتياطي', icon: '⚙️', cls: '' }
+        { key: 'settings_contact', title: 'الإعدادات والنسخ الاحتياطي + تواصل معنا', subtitle: 'الشعار والتصفير والربط والنسخ الاحتياطي', icon: '⚙️', cls: '' }
       ];
 
       const WORKER_ASSIGNABLE_SCOPES = [
@@ -1791,7 +1797,7 @@
       };
 
       // =====================================================================
-      // 4. INITIAL SAMPLE DATA & STATE MANAGEMENT
+      // 4. INITIAL SAMPLE DATA, ZERO-START & STATE MANAGEMENT
       // =====================================================================
       function dateOffset(days) {
         const d = new Date();
@@ -1839,13 +1845,12 @@
             { id: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 26, unitPrice: 38, category: 'board' },
             { id: 'M-5', name: 'ألواح كبس لاتيه', unit: 'لوح', qty: 18, unitPrice: 28, category: 'board' },
             { id: 'M-6', name: 'مفرش MDF للأسرة المزدوجة', unit: 'لوح', qty: 16, unitPrice: 13, category: 'board' },
-            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم', unit: 'طقم ألواح', qty: 22, unitPrice: 48, category: 'upholstery' },
+            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر + داكرون', unit: 'طقم ألواح', qty: 22, unitPrice: 48, category: 'upholstery' },
             { id: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 160, unitPrice: 7, category: 'upholstery' },
             { id: 'M-9', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, category: 'hardware' }
           ],
           purchases: [
-            { id: 'P-101', matId: 'M-1', matName: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 30, unitPrice: 5.5, totalUsd: 165, supplier: 'مستودع جرمانا للأخشاب', date: dateOffset(-2) },
-            { id: 'P-102', matId: 'M-7', matName: 'إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم', unit: 'طقم ألواح', qty: 10, unitPrice: 48, totalUsd: 480, supplier: 'مورد الإسفنج والأقمشة', date: dateOffset(-1) }
+            { id: 'P-101', matId: 'M-1', matName: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 30, unitPrice: 5.5, totalUsd: 165, supplier: 'مستودع جرمانا للأخشاب', date: dateOffset(-2) }
           ],
           orders: [
             {
@@ -1856,7 +1861,7 @@
               area: 'دمشق - جرمانا',
               category: 'طقم سبور',
               model: 'طقم سبور ملكي موديل 40 (تفصيل عند الطلب)',
-              specs: 'خشب سويد متين، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم، قماش أوروبي',
+              specs: 'خشب سويد متين، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي',
               artisan: 'أبو عبده',
               pickupDate: dateOffset(1),
               deliveryDate: dateOffset(4),
@@ -1907,9 +1912,7 @@
               progressPct: 70,
               upholsteryStageIdx: 0,
               consumed: [
-                { matId: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 9, section: 'نجارة غرف ونجارة عامة' },
-                { matId: 'M-6', name: 'مفرش MDF للأسرة المزدوجة', unit: 'لوح', qty: 2, section: 'نجارة غرف ونجارة عامة' },
-                { matId: 'M-9', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 2, section: 'نجارة غرف ونجارة عامة' }
+                { matId: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 9, section: 'نجارة غرف ونجارة عامة' }
               ],
               approvalStatus: 'in_progress',
               media: [
@@ -1923,89 +1926,9 @@
                 extraCostUsd: 0,
                 amanatStatus: 'سندات أمانة محفوظة',
                 payNote: 'شام كاش + سندات أمانة',
-                installments: [
-                  { num: 1, dueDate: dateOffset(30), amountUsd: 200, paid: false },
-                  { num: 2, dueDate: dateOffset(60), amountUsd: 200, paid: false },
-                  { num: 3, dueDate: dateOffset(90), amountUsd: 200, paid: false }
-                ]
+                installments: []
               },
               history: [{ text: 'توجيه غرفة النوم إلى قسم نجارة غرف ونجارة عامة', time: nowStamp() }]
-            },
-            {
-              id: 'ORD-703',
-              destinationType: 'customer',
-              customerName: 'وائل النجار',
-              phone: '0955-204-881',
-              area: 'دمشق - الميدان',
-              category: 'طقم زاوية',
-              model: 'زاوية عائلية موديل 18 (تفصيل عند الطلب)',
-              specs: 'خشب سويد، إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم، قماش أوروبي',
-              artisan: 'أبو عبده',
-              pickupDate: dateOffset(-2),
-              deliveryDate: dateOffset(2),
-              duration: '3 أيام',
-              stage: 'upholstery',
-              started: true,
-              progressPct: 50,
-              upholsteryStageIdx: 2,
-              consumed: [
-                { matId: 'M-1', name: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 14, section: 'نجارة الطقومة' },
-                { matId: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم', unit: 'طقم ألواح', qty: 2, section: 'قسم التنجيد' },
-                { matId: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 18, section: 'قسم التنجيد' }
-              ],
-              approvalStatus: 'pending_admin',
-              media: [
-                { type: 'image', name: 'صورة الهيكل الخشبي قبل التنجيد', url: createSampleIllustration('هيكل زاوية موديل 18', 'بانتظار اعتماد أبو ليث للأجرة', '#450a0a', '#090d16') }
-              ],
-              financials: {
-                totalPriceUsd: 780,
-                paidUsd: 780,
-                installmentMonths: 0,
-                wageUsd: 140,
-                extraCostUsd: 0,
-                amanatStatus: 'نقدي بدون سندات',
-                payNote: 'نقدي كامل',
-                installments: []
-              },
-              history: [{ text: 'تم الضغط على «تم التسليم» وإرفاق صورة الهيكل — بانتظار اعتماد أبو ليث', time: nowStamp() }]
-            },
-            {
-              id: 'ORD-704',
-              destinationType: 'showroom_stock',
-              customerName: 'قطعة جاهزة بصالة المبيع',
-              phone: '0936501473',
-              area: 'صالة العرض — جرمانا',
-              category: 'صالون ملكي',
-              model: 'صالون ملكي موديل 60 (جاهز بالصالة)',
-              specs: 'خشب سويد وزان، قشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم، قماش أوروبي',
-              artisan: 'أبو عبده',
-              pickupDate: dateOffset(-4),
-              deliveryDate: dateOffset(0),
-              duration: 'جاهز بالصالة',
-              stage: 'showroom',
-              started: true,
-              progressPct: 100,
-              upholsteryStageIdx: 4,
-              consumed: [
-                { matId: 'M-1', name: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 18, section: 'نجارة الطقومة' },
-                { matId: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر + ديكروم', unit: 'طقم ألواح', qty: 3, section: 'قسم التنجيد' },
-                { matId: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 24, section: 'قسم التنجيد' }
-              ],
-              approvalStatus: 'approved',
-              media: [
-                { type: 'image', name: 'صالون ملكي موديل 60 بالصالة', url: createSampleIllustration('صالون ملكي موديل 60', 'معروض في صالة المبيع بجرمانا', '#064e3b', '#090d16') }
-              ],
-              financials: {
-                totalPriceUsd: 0,
-                paidUsd: 0,
-                installmentMonths: 0,
-                wageUsd: 160,
-                extraCostUsd: 0,
-                amanatStatus: 'نقدي بدون سندات',
-                payNote: 'جاهز للبيع في صالة المبيع',
-                installments: []
-              },
-              history: [{ text: 'تم نقل القطعة إلى صالة المبيع', time: nowStamp() }]
             }
           ],
           workers: [
@@ -2040,11 +1963,7 @@
               daysPerWeek: 6,
               hoursPerDay: 8,
               allowedScopes: ['upholstery', 'payroll_holidays'],
-              logs: [
-                { id: 'WL-1', date: dateOffset(-2), type: 'full_day', hours: 8, amountUsd: 20, note: 'دوام يوم كامل' },
-                { id: 'WL-2', date: dateOffset(-1), type: 'hours', hours: 3, amountUsd: 7.5, note: 'دوام إضافي 3 ساعات' },
-                { id: 'WL-3', date: dateOffset(0), type: 'advance', hours: 0, amountUsd: 10, note: 'سلفة نقدية' }
-              ]
+              logs: []
             },
             {
               id: 'W-4',
@@ -2055,23 +1974,20 @@
               daysPerWeek: 6,
               hoursPerDay: 8,
               allowedScopes: ['payroll_holidays'],
-              logs: [
-                { id: 'WL-4', date: dateOffset(-1), type: 'full_day', hours: 8, amountUsd: 16, note: 'دوام يوم كامل' },
-                { id: 'WL-5', date: dateOffset(0), type: 'absence_day', hours: 8, amountUsd: 16, note: 'غياب يوم كامل (خصم آلي)' }
-              ]
+              logs: []
             }
           ],
-          resetRequests: [
-            {
-              id: 'RR-1',
-              identifier: '0933666777',
-              workerName: 'رامي الخياط',
-              note: 'نسيت كلمة السر الخاصة بي',
-              time: nowStamp(),
-              resolved: false
-            }
-          ]
+          resetRequests: []
         };
+      }
+
+      function zeroAllCountersAndData() {
+        db.orders = [];
+        db.purchases = [];
+        db.resetRequests = [];
+        db.inventory = (db.inventory || []).map(m => ({ ...m, qty: 0 }));
+        db.workers = (db.workers || []).map(w => ({ ...w, logs: [] }));
+        saveDb();
       }
 
       let db = null;
@@ -2083,6 +1999,16 @@
       let draftOrderMedia = [];
       let lightboxContext = { orderId: null, index: 0 };
 
+      function normalizeDbShape() {
+        db.admin = { name: 'أبو ليث', password: '1234', currency: 'USD', fxRate: 15000, ...(db.admin || {}) };
+        db.whatsapp = { phone: WORKSHOP_WHATSAPP, apiUrl: '', apiToken: '', ...(db.whatsapp || {}) };
+        if (!Array.isArray(db.inventory)) db.inventory = [];
+        if (!Array.isArray(db.purchases)) db.purchases = [];
+        if (!Array.isArray(db.orders)) db.orders = [];
+        if (!Array.isArray(db.workers)) db.workers = [];
+        if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
+      }
+
       function loadDb() {
         try {
           const raw = safeStorage.getItem(DB_KEY);
@@ -2090,16 +2016,13 @@
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.orders) && Array.isArray(parsed.workers)) {
               db = parsed;
-              db.admin = { name: 'أبو ليث', password: '1234', currency: 'USD', fxRate: 15000, ...(db.admin || {}) };
-              db.whatsapp = { phone: WORKSHOP_WHATSAPP, apiUrl: '', apiToken: '', ...(db.whatsapp || {}) };
-              if (!Array.isArray(db.inventory)) db.inventory = [];
-              if (!Array.isArray(db.purchases)) db.purchases = [];
-              if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
+              normalizeDbShape();
               return;
             }
           }
         } catch (e) {}
         db = buildDefaultDb();
+        normalizeDbShape();
         saveDb();
       }
 
@@ -2107,10 +2030,11 @@
         try {
           safeStorage.setItem(DB_KEY, JSON.stringify(db));
         } catch (e) {}
+        scheduleFirebaseSync();
       }
 
       // =====================================================================
-      // 5. CURRENCY FORMATTING ($ USD <-> ل.س SYP) & AUTOMATIC CALCULATIONS
+      // 5. CURRENCY & AUTOMATIC CALCULATIONS
       // =====================================================================
       function isAdminUser() {
         return !!(session && session.type === 'admin');
@@ -2134,7 +2058,7 @@
           const qty = Number(item.qty || 0);
           const lineUsd = Number((qty * unitPrice).toFixed(2));
           itemsUsd += lineUsd;
-          return { ...item, unitPrice, lineUsd };
+          return { ...item, name: inv ? inv.name : item.name, unit: inv ? inv.unit : item.unit, unitPrice, lineUsd };
         });
         const extra = Number((order.financials && order.financials.extraCostUsd) || 0);
         const materialsUsd = Number((itemsUsd + extra).toFixed(2));
@@ -2234,7 +2158,234 @@
       }
 
       // =====================================================================
-      // 6. WHATSAPP DISPATCH (0936501473 DIRECT + OPTIONAL API WEBHOOK)
+      // 6. SMART CALCULATORS & VISUAL BLUEPRINTS (ROOM CUTTING + SOFA SIDE)
+      // =====================================================================
+      function generateRoomCuttingPlan() {
+        const pieceType = document.getElementById('rcPieceType').value;
+        const boardSpec = document.getElementById('rcBoardType').value;
+        const [boardL, boardW] = boardSpec.split('x').map(Number);
+        const W = Math.max(40, Number(document.getElementById('rcWidthInput').value || 240));
+        const H = Math.max(40, Number(document.getElementById('rcHeightInput').value || 220));
+        const D = Math.max(30, Number(document.getElementById('rcDepthInput').value || 60));
+        const doors = Math.max(1, Number(document.getElementById('rcDoorsInput').value || 3));
+        const shelves = Math.max(0, Number(document.getElementById('rcShelvesInput').value || 6));
+
+        const pieces = [];
+        if (pieceType === 'wardrobe') {
+          const sideH = H - 3.6;
+          const innerW = W - 7.2;
+          const doorW = Number(((W - (doors - 1) * 0.4) / doors).toFixed(1));
+          const doorH = Number((H - 2).toFixed(1));
+          const shelfW = Number((innerW / Math.max(1, Math.ceil(doors / 2))).toFixed(1));
+          const shelfD = Number((D - 4).toFixed(1));
+
+          pieces.push({ name: 'جنب خزانة يمين ويسار', count: 2, w: D, h: sideH, color: '#d97706' });
+          pieces.push({ name: 'سقف وأرضية الخزانة', count: 2, w: W, h: D, color: '#b45309' });
+          pieces.push({ name: 'درف / أبواب الخزانة', count: doors, w: doorW, h: doorH, color: '#f59e0b' });
+          if (shelves > 0) {
+            pieces.push({ name: 'رفوف وتقسيمات داخلية', count: shelves, w: shelfW, h: shelfD, color: '#0284c7' });
+          }
+          pieces.push({ name: 'ظهر الخزانة (لاتيه/MDF)', count: 2, w: Number((W / 2).toFixed(1)), h: H, color: '#0d9488' });
+        } else if (pieceType === 'bed') {
+          pieces.push({ name: 'رأس السرير الخلفي', count: 1, w: W, h: Math.max(95, Math.round(H * 0.55)), color: '#d97706' });
+          pieces.push({ name: 'جوانب السرير الطولية', count: 2, w: D, h: 28, color: '#b45309' });
+          pieces.push({ name: 'اللوحة الأمامية / القدم', count: 1, w: W, h: 36, color: '#f59e0b' });
+          pieces.push({ name: 'مفرش MDF داعم للمرتبة', count: 2, w: Number((W / 2).toFixed(1)), h: Math.max(120, D - 8), color: '#0284c7' });
+        } else {
+          pieces.push({ name: 'سطح التسريحة العلوي', count: 1, w: W, h: D, color: '#d97706' });
+          pieces.push({ name: 'جوانب وقواطع الأدراج', count: 3, w: D, h: Math.max(55, H - 10), color: '#b45309' });
+          pieces.push({ name: 'واجهات الأدراج', count: Math.max(2, doors), w: Number((W - 4).toFixed(1)), h: 18, color: '#f59e0b' });
+        }
+
+        const boardAreaCm2 = boardL * boardW;
+        let totalAreaCm2 = 0;
+        pieces.forEach(p => { totalAreaCm2 += (p.w * p.h * p.count); });
+        const boardsNeeded = Math.max(1, Math.ceil((totalAreaCm2 * 1.12) / boardAreaCm2));
+
+        document.getElementById('rcTotalBoardsBadge').textContent = `يلزم: ${boardsNeeded} لوح (${boardSpec} سم)`;
+
+        const cutHtml = pieces.map(p => `
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <span style="width:10px;height:10px;border-radius:3px;background:${p.color};display:inline-block;"></span>
+              <strong>${p.name}</strong> (عدد: <strong style="color:var(--emerald-400);">${p.count}</strong>)
+            </span>
+            <span class="ltr bold" style="color:var(--gold-300);">${p.w} × ${p.h} سم</span>
+          </div>
+        `).join('') + `
+          <div class="xs muted" style="padding-top:4px;">
+            * يشمل الحساب نسبة هدر قص وتشطيب 12%. لوح القياس: <strong>${boardSpec} سم</strong>.
+          </div>
+        `;
+        document.getElementById('rcCutListTable').innerHTML = cutHtml;
+
+        // Render SVG Cutting Blueprint
+        const svgW = 540;
+        const svgH = 260;
+        const padX = 20;
+        const padY = 34;
+        const drawW = svgW - padX * 2;
+        const drawH = svgH - padY - 18;
+
+        let cursorX = 0;
+        let cursorY = 0;
+        let rowH = 0;
+        const rectsSvg = [];
+
+        pieces.forEach(p => {
+          for (let i = 0; i < p.count; i++) {
+            const rw = Math.max(46, Math.min(drawW * 0.48, (p.w / Math.max(boardL, W)) * drawW * 0.85));
+            const rh = Math.max(28, Math.min(drawH * 0.45, (p.h / Math.max(boardW, H)) * drawH * 0.85));
+            if (cursorX + rw > drawW) {
+              cursorX = 0;
+              cursorY += rowH + 8;
+              rowH = 0;
+            }
+            if (cursorY + rh <= drawH) {
+              rectsSvg.push(`
+                <g transform="translate(${padX + cursorX}, ${padY + cursorY})">
+                  <rect width="${rw}" height="${rh}" rx="5" fill="${p.color}" fill-opacity="0.28" stroke="${p.color}" stroke-width="2"/>
+                  <text x="${rw / 2}" y="${rh / 2 - 2}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="bold">${p.w}×${p.h}</text>
+                  <text x="${rw / 2}" y="${rh / 2 + 11}" text-anchor="middle" fill="#fde68a" font-size="8.5">${p.name.slice(0, 14)}</text>
+                </g>
+              `);
+            }
+            cursorX += rw + 8;
+            rowH = Math.max(rowH, rh);
+          }
+        });
+
+        const blueprintSvg = `<svg id="roomBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+          <rect width="${svgW}" height="${svgH}" fill="#070c16"/>
+          <rect x="12" y="10" width="${svgW - 24}" height="${svgH - 20}" rx="12" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="${svgW - 22}" y="25" text-anchor="end" fill="#7dd3fc" font-size="11" font-weight="bold">مخطط قص اللوح (${boardSpec} سم) — إجمالي ${boardsNeeded} لوح</text>
+          ${rectsSvg.join('')}
+        </svg>`;
+
+        document.getElementById('roomBlueprintSvgWrap').innerHTML = blueprintSvg;
+      }
+
+      function generateSofaSideProfilePlan() {
+        const modelType = document.getElementById('scModelType').value;
+        const lengthCm = Math.max(120, Number(document.getElementById('scLengthInput').value || 220));
+        const depthCm = Math.max(65, Number(document.getElementById('scDepthInput').value || 90));
+        const backHCm = Math.max(65, Number(document.getElementById('scBackHeightInput').value || 85));
+        const armWCm = Math.max(8, Number(document.getElementById('scArmWidthInput').value || 22));
+        const armHCm = Math.max(45, Number(document.getElementById('scArmHeightInput').value || 64));
+        const armStyle = document.getElementById('scArmProfileStyle').value;
+
+        const mult = modelType === 'sport_set' ? 1.85 : modelType === 'corner_l' ? 1.55 : 1.7;
+        const woodPieces = Math.max(12, Math.round((lengthCm / 220) * 16 * mult));
+        const foamSets = Math.max(2, Math.ceil((lengthCm / 210) * mult));
+        const fabricMeters = Math.max(14, Math.ceil((lengthCm * depthCm) / 950 * mult));
+
+        const styleLabel = armStyle === 'curved_royal'
+          ? 'جنب ملكي منحني (رول / ملفوف)'
+          : armStyle === 'sloped_sport'
+          ? 'جنب سبور مائل مريح'
+          : 'جنب مودرن مربع عريض مع شطفة';
+
+        document.getElementById('scSummaryBadge').textContent = `${lengthCm}×${depthCm} سم • ${styleLabel.split(' (')[0]}`;
+
+        document.getElementById('scMaterialsBreakdown').innerHTML = `
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>🪵 خشب سويد وزان للهيكل:</span>
+            <strong style="color:var(--gold-300);">~${woodPieces} قطعة</strong>
+          </div>
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>🟨 إسفنج (4 سم سوفت + 6 سم سوبر + داكرون):</span>
+            <strong style="color:var(--emerald-400);">~${foamSets} طقم ألواح</strong>
+          </div>
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>🧵 قماش التنجيد التقديري:</span>
+            <strong style="color:var(--sky-400);">~${fabricMeters} متر</strong>
+          </div>
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>📐 مقاسات طبعة الجنب:</span>
+            <strong class="ltr" style="color:#fef08a;">عرض ${armWCm} سم × ارتفاع ${armHCm} سم × عمق ${depthCm} سم</strong>
+          </div>
+          <div class="xs muted">* يضمن هذا المخطط ثبات شكل طبعة الجنب وقياسات الطقم بين الفحص مع الزبون والتسليم النهائي.</div>
+        `;
+
+        // Draw Side-Profile & Arm Print Blueprint SVG
+        const svgW = 540;
+        const svgH = 260;
+        const baseY = 212;
+        const leftX = 95;
+        const scaleD = Math.min(260, Math.max(150, depthCm * 2.2));
+        const scaleBackH = Math.min(145, Math.max(85, backHCm * 1.45));
+        const scaleArmH = Math.min(130, Math.max(70, armHCm * 1.45));
+        const scaleArmW = Math.min(95, Math.max(32, armWCm * 2.4));
+
+        const backTopY = baseY - scaleBackH;
+        const armTopY = baseY - scaleArmH;
+        const seatY = baseY - Math.round(scaleArmH * 0.62);
+
+        let armPath = '';
+        if (armStyle === 'curved_royal') {
+          armPath = `M ${leftX},${baseY} L ${leftX},${armTopY + 18} C ${leftX},${armTopY - 8} ${leftX + scaleArmW},${armTopY - 8} ${leftX + scaleArmW},${armTopY + 16} L ${leftX + scaleArmW},${seatY} L ${leftX + scaleD - 20},${seatY} L ${leftX + scaleD - 20},${backTopY} L ${leftX + scaleD},${backTopY} L ${leftX + scaleD},${baseY} Z`;
+        } else if (armStyle === 'sloped_sport') {
+          armPath = `M ${leftX},${baseY} L ${leftX + 12},${armTopY + 6} L ${leftX + scaleArmW},${armTopY + 14} L ${leftX + scaleArmW},${seatY} L ${leftX + scaleD - 22},${seatY} L ${leftX + scaleD - 34},${backTopY} L ${leftX + scaleD},${backTopY} L ${leftX + scaleD},${baseY} Z`;
+        } else {
+          armPath = `M ${leftX},${baseY} L ${leftX},${armTopY} L ${leftX + scaleArmW - 8},${armTopY} L ${leftX + scaleArmW},${armTopY + 10} L ${leftX + scaleArmW},${seatY} L ${leftX + scaleD - 22},${seatY} L ${leftX + scaleD - 22},${backTopY} L ${leftX + scaleD},${backTopY} L ${leftX + scaleD},${baseY} Z`;
+        }
+
+        const sofaSvg = `<svg id="sofaBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+          <rect width="${svgW}" height="${svgH}" fill="#070c16"/>
+          <rect x="12" y="10" width="${svgW - 24}" height="${svgH - 20}" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="${svgW - 22}" y="26" text-anchor="end" fill="#fcd34d" font-size="11" font-weight="bold">طبعة الجنب الجانبية — ${styleLabel}</text>
+          <line x1="${leftX - 24}" y1="${baseY}" x2="${leftX + scaleD + 30}" y2="${baseY}" stroke="#475569" stroke-width="2"/>
+          <path d="${armPath}" fill="#9f1239" fill-opacity="0.45" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- Side Arm Dimension Callout -->
+          <rect x="${leftX}" y="${armTopY}" width="${scaleArmW}" height="${baseY - armTopY}" fill="#38bdf8" fill-opacity="0.16" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="${leftX + scaleArmW / 2}" y="${armTopY - 8}" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="bold">جنب ${armWCm}×${armHCm} سم</text>
+          <text x="${leftX + scaleD / 2}" y="${baseY + 16}" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="bold">عمق الجلسة: ${depthCm} سم • طول الكنبة: ${lengthCm} سم</text>
+          <text x="${leftX + scaleD - 10}" y="${backTopY - 8}" text-anchor="middle" fill="#fcd34d" font-size="10" font-weight="bold">ظهر ${backHCm} سم</text>
+        </svg>`;
+
+        document.getElementById('sofaBlueprintSvgWrap').innerHTML = sofaSvg;
+      }
+
+      function exportSvgElementAsPng(svgElementId, filename) {
+        const svgEl = document.getElementById(svgElementId);
+        if (!svgEl) {
+          showToast('قم بتوليد المخطط أولاً');
+          return;
+        }
+        try {
+          const serializer = new XMLSerializer();
+          const svgStr = serializer.serializeToString(svgEl);
+          const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = (svgEl.viewBox.baseVal.width || 540) * 2;
+            canvas.height = (svgEl.viewBox.baseVal.height || 260) * 2;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            canvas.toBlob(blob => {
+              if (!blob) return;
+              const pngUrl = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = pngUrl;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(pngUrl);
+              showToast('تم حفظ المخطط كصورة PNG');
+            }, 'image/png');
+          };
+          img.src = url;
+        } catch (e) {
+          showToast('تعذر تصدير الصورة');
+        }
+      }
+
+      // =====================================================================
+      // 7. WHATSAPP DISPATCH
       // =====================================================================
       function normalizeSyriaWa(phone) {
         let d = String(phone || '').replace(/\D/g, '');
@@ -2273,7 +2424,7 @@
       }
 
       // =====================================================================
-      // 7. LOGIN, REMEMBER ME & FORGOT PASSWORD FLOWS
+      // 8. LOGIN, REMEMBER ME & FORGOT PASSWORD
       // =====================================================================
       function syncRememberedUi() {
         const box = document.getElementById('rememberedQuickBox');
@@ -2362,7 +2513,7 @@
       }
 
       // =====================================================================
-      // 8. NAVIGATION & STRICT RBAC VIEW ROUTER
+      // 9. NAVIGATION & STRICT RBAC VIEW ROUTER
       // =====================================================================
       function navigateTo(viewKey) {
         const header = document.getElementById('topHeader');
@@ -2431,7 +2582,7 @@
       }
 
       // =====================================================================
-      // 9. LAUNCHER GRID RENDERING (2x6 LARGE REALISTIC POSTERS + CAMERA UPLOAD)
+      // 10. LAUNCHER GRID RENDERING
       // =====================================================================
       function renderLauncherGrid() {
         const grid = document.getElementById('launcherGrid');
@@ -2481,15 +2632,30 @@
       }
 
       // =====================================================================
-      // 10. WORKSPACE VIEW (WORKSHOPS, INVENTORIES, PURCHASES, PRICES)
+      // 11. WORKSPACE VIEW & IN-PLACE MATERIAL EDITING
       // =====================================================================
+      function openMaterialEditorModal(matId) {
+        const m = db.inventory.find(x => x.id === matId);
+        if (!m) return;
+        document.getElementById('emMatIdHidden').value = m.id;
+        document.getElementById('emMatNameInput').value = m.name;
+        document.getElementById('emMatUnitInput').value = m.unit;
+        document.getElementById('emMatCatInput').value = m.category || 'general';
+        document.getElementById('emMatQtyInput').value = m.qty ?? 0;
+        document.getElementById('emMatPriceInput').value = m.unitPrice ?? 0;
+        document.getElementById('editMaterialBackdrop').classList.remove('hidden');
+      }
+
       function isAllowedInWorkshop(mat, wsKey) {
         const txt = `${mat.name || ''} ${mat.unit || ''} ${mat.category || ''}`;
         if (wsKey === 'sofa_carpentry') {
-          return mat.category === 'wood' || txt.includes('سويد') || txt.includes('زان') || txt.includes('سنديان') || txt.includes('خشب');
+          return mat.category === 'wood' || mat.category === 'general' || txt.includes('سويد') || txt.includes('زان') || txt.includes('سنديان') || txt.includes('خشب');
+        }
+        if (wsKey === 'room_carpentry') {
+          return mat.category === 'board' || mat.category === 'wood' || mat.category === 'hardware' || mat.category === 'general' || txt.includes('لامايكا') || txt.includes('لاتيه') || txt.includes('mdf') || txt.includes('سويد');
         }
         if (wsKey === 'upholstery') {
-          return mat.category === 'upholstery' || txt.includes('إسفنج') || txt.includes('اسفنج') || txt.includes('قماش') || txt.includes('ديكروم') || txt.includes('سوفت') || txt.includes('سوبر');
+          return mat.category === 'upholstery' || mat.category === 'general' || txt.includes('إسفنج') || txt.includes('اسفنج') || txt.includes('قماش') || txt.includes('داكرون') || txt.includes('سوفت') || txt.includes('سوبر');
         }
         return true;
       }
@@ -2530,17 +2696,23 @@
         const mpBox = document.getElementById('materialPricesBox');
         const ordersGrid = document.getElementById('workspaceOrdersGrid');
         const searchWrap = document.getElementById('wsSearchWrap');
+        const calcBtn = document.getElementById('toggleSmartCalcBtn');
+        const quickAddMatBtn = document.getElementById('toggleQuickAddMatWsBtn');
+        const calcPanel = document.getElementById('smartCalcPanel');
 
         mfgBox.classList.add('hidden');
         purBox.classList.add('hidden');
         mpBox.classList.add('hidden');
         ordersGrid.classList.add('hidden');
         searchWrap.classList.add('hidden');
+        calcBtn.classList.add('hidden');
+        quickAddMatBtn.classList.add('hidden');
+        calcPanel.classList.add('hidden');
 
         if (wsKey === 'inv_mfg') {
           mfgBox.classList.remove('hidden');
           document.getElementById('wsCountPill').textContent = db.inventory.length + ' صنف';
-          document.getElementById('wsSubtitle').textContent = 'جرد المواد والخامات والإكسسوارات (أعداد وكميات فقط)';
+          document.getElementById('wsSubtitle').textContent = 'جرد وتعديل الخامات والألواح والإكسسوارات (اضغط ✏️ لتعديل اسم أي مادة مباشرة)';
           renderMfgInventoryGrid();
           return;
         }
@@ -2556,9 +2728,17 @@
         if (wsKey === 'material_prices' && isAdminUser()) {
           mpBox.classList.remove('hidden');
           document.getElementById('wsCountPill').textContent = db.inventory.length + ' مادة';
-          document.getElementById('wsSubtitle').textContent = 'إدارة أسعار المواد وحساب التكلفة الفعلية للطلبيات والصالة';
+          document.getElementById('wsSubtitle').textContent = 'تعديل وتسعير الوحدات وحساب التكلفة الفعلية للطلبيات والصالة';
           renderMaterialPricesSection();
           return;
+        }
+
+        const isWorkshop = ['sofa_carpentry', 'room_carpentry', 'upholstery'].includes(wsKey);
+        if (isWorkshop) {
+          calcBtn.classList.remove('hidden');
+          quickAddMatBtn.classList.remove('hidden');
+          document.getElementById('calcRoomSection').classList.toggle('hidden', wsKey !== 'room_carpentry');
+          document.getElementById('calcSofaSection').classList.toggle('hidden', wsKey === 'room_carpentry');
         }
 
         searchWrap.classList.remove('hidden');
@@ -2579,9 +2759,7 @@
         }
 
         ordersGrid.innerHTML = items.map(order => {
-          const isWorkshop = ['sofa_carpentry', 'room_carpentry', 'upholstery'].includes(wsKey);
           const pct = Number(order.progressPct || 0);
-
           const allowedMats = db.inventory.filter(m => isAllowedInWorkshop(m, wsKey));
           const matOptions = allowedMats.map(m => `<option value="${m.id}">${m.name} (${m.qty} ${m.unit})</option>`).join('');
 
@@ -2657,7 +2835,7 @@
 
                   <div style="margin-top:10px;padding:10px;border-radius:14px;background:#080b11;border:1px solid rgba(245,158,11,0.28);">
                     <div class="xs bold" style="color:var(--gold-300);margin-bottom:6px;">
-                      ${wsKey === 'sofa_carpentry' ? '🪵 خصم خشب الطقم (بدون أسعار):' : wsKey === 'upholstery' ? '🧵 خصم قماش وإسفنج (بدون أسعار):' : '🔩 خصم مواد وإكسسوارات (بدون أسعار):'}
+                      ${wsKey === 'sofa_carpentry' ? '🪵 خصم أخشاب الطقم:' : wsKey === 'upholstery' ? '🧵 خصم قماش وإسفنج وداكرون:' : '🔩 خصم ألواح ومواد وإكسسوارات:'}
                     </div>
                     <div style="display:flex;gap:5px;">
                       <select id="consumeMatSel-${order.id}" class="sel" style="padding:6px 8px;font-size:11px;">${matOptions}</select>
@@ -2691,9 +2869,12 @@
           <div class="panel stack-sm" style="padding:12px;background:#080b11;">
             <div class="flex-between">
               <strong class="small" style="color:#fff;">${m.name}</strong>
+              <button type="button" data-edit-mat="${m.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+            </div>
+            <div class="flex-between">
               ${isAdminUser() ? `<span class="badge badge-gold">${formatCurrency(m.unitPrice)} / ${m.unit}</span>` : `<span class="badge badge-sky">${m.unit}</span>`}
             </div>
-            <div class="flex-between" style="margin-top:8px;">
+            <div class="flex-between" style="margin-top:6px;">
               <button type="button" data-inv-adj="${m.id}" data-delta="-1" class="btn btn-xs btn-crimson">-1</button>
               <strong style="font-size:18px;color:var(--gold-300);">${m.qty} <span class="xs muted">${m.unit}</span></strong>
               <button type="button" data-inv-adj="${m.id}" data-delta="1" class="btn btn-xs btn-emerald">+1</button>
@@ -2709,24 +2890,29 @@
         document.getElementById('purDateInput').value = dateOffset(0);
 
         const hist = document.getElementById('purchasesHistoryGrid');
-        hist.innerHTML = db.purchases.map(p => `
-          <div class="panel stack-sm" style="padding:12px;background:#080b11;">
-            <div class="flex-between">
-              <span class="xs bold" style="color:var(--gold-300);">#${p.id}</span>
-              <span class="xs muted">${p.date}</span>
-            </div>
-            <strong class="small" style="display:block;margin-top:4px;">${p.matName}</strong>
-            <div class="xs" style="margin-top:4px;">الكمية المضافة: <strong style="color:var(--emerald-400);">+${p.qty} ${p.unit}</strong></div>
-            ${isAdminUser() ? `<div class="xs" style="color:var(--gold-300);margin-top:2px;">الإجمالي: <strong>${formatCurrency(p.totalUsd)}</strong> • المورد: ${p.supplier || '—'}</div>` : ''}
-          </div>
-        `).join('');
+        hist.innerHTML = db.purchases.length === 0
+          ? `<div class="xs muted" style="grid-column:1/-1;">لا توجد فواتير شراء مسجلة بعد.</div>`
+          : db.purchases.map(p => `
+              <div class="panel stack-sm" style="padding:12px;background:#080b11;">
+                <div class="flex-between">
+                  <span class="xs bold" style="color:var(--gold-300);">#${p.id}</span>
+                  <span class="xs muted">${p.date}</span>
+                </div>
+                <strong class="small" style="display:block;margin-top:4px;">${p.matName}</strong>
+                <div class="xs" style="margin-top:4px;">الكمية المضافة: <strong style="color:var(--emerald-400);">+${p.qty} ${p.unit}</strong></div>
+                ${isAdminUser() ? `<div class="xs" style="color:var(--gold-300);margin-top:2px;">الإجمالي: <strong>${formatCurrency(p.totalUsd)}</strong> • المورد: ${p.supplier || '—'}</div>` : ''}
+              </div>
+            `).join('');
       }
 
       function renderMaterialPricesSection() {
         const grid = document.getElementById('materialPricesGrid');
         grid.innerHTML = db.inventory.map(m => `
           <div class="panel stack-sm" style="padding:12px;background:#080b11;">
-            <strong class="small" style="display:block;">${m.name}</strong>
+            <div class="flex-between">
+              <strong class="small" style="color:#fff;">${m.name}</strong>
+              <button type="button" data-edit-mat="${m.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+            </div>
             <div class="xs muted">الرصيد بالمستودع: ${m.qty} ${m.unit}</div>
             <div class="flex-between" style="margin-top:8px;">
               <label class="xs bold" style="color:var(--gold-300);">السعر ($):</label>
@@ -2737,7 +2923,7 @@
       }
 
       // =====================================================================
-      // 11. PAYROLL, ATTENDANCE, HOLIDAYS & AUTO-DEDUCT ABSENCES VIEW
+      // 12. PAYROLL VIEW
       // =====================================================================
       function renderPayrollView() {
         const adminFormCard = document.getElementById('adminPayrollFormCard');
@@ -2861,7 +3047,7 @@
       }
 
       // =====================================================================
-      // 12. ADMIN GENERAL MANAGEMENT (ORDERS, DUAL APPROVAL, RBAC, SETTINGS)
+      // 13. ADMIN HUB
       // =====================================================================
       function renderAdminHub() {
         const unresolvedResets = db.resetRequests.filter(r => !r.resolved).length;
@@ -2974,35 +3160,37 @@
         });
 
         const allGrid = document.getElementById('adminAllOrdersGrid');
-        allGrid.innerHTML = filtered.map(o => {
-          const f = o.financials || {};
-          const c = computeOrderCostUsd(o);
-          const due = Math.max(0, Number(f.totalPriceUsd || 0) - Number(f.paidUsd || 0));
-          const profit = Number((Number(f.totalPriceUsd || 0) - c.totalCostUsd).toFixed(2));
-          return `
-            <article class="panel panel-gold stack-sm" style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
-              <div>
-                <div class="flex-between">
-                  <span class="xs black" style="color:var(--gold-300);">#${o.id} • ${STAGE_LABELS[o.stage] || o.stage}</span>
-                  <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
-                </div>
-                <h4 style="margin:6px 0 2px;font-size:15px;font-weight:900;">${o.model}</h4>
-                <div class="xs muted">${o.customerName} • <span class="ltr">${o.phone}</span> • ${o.area}</div>
-                <div class="xs" style="margin-top:6px;color:#cbd5e1;">${o.specs}</div>
+        allGrid.innerHTML = filtered.length === 0
+          ? `<div class="panel small muted" style="grid-column:1/-1;padding:24px;text-align:center;">لا توجد طلبيات مسجلة حالياً (العداد 0).</div>`
+          : filtered.map(o => {
+              const f = o.financials || {};
+              const c = computeOrderCostUsd(o);
+              const due = Math.max(0, Number(f.totalPriceUsd || 0) - Number(f.paidUsd || 0));
+              const profit = Number((Number(f.totalPriceUsd || 0) - c.totalCostUsd).toFixed(2));
+              return `
+                <article class="panel panel-gold stack-sm" style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div class="flex-between">
+                      <span class="xs black" style="color:var(--gold-300);">#${o.id} • ${STAGE_LABELS[o.stage] || o.stage}</span>
+                      <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+                    </div>
+                    <h4 style="margin:6px 0 2px;font-size:15px;font-weight:900;">${o.model}</h4>
+                    <div class="xs muted">${o.customerName} • <span class="ltr">${o.phone}</span> • ${o.area}</div>
+                    <div class="xs" style="margin-top:6px;color:#cbd5e1;">${o.specs}</div>
 
-                <div style="margin-top:10px;padding:9px;border-radius:12px;background:#080b11;border:1px solid var(--border-subtle);" class="xs stack-sm">
-                  <div class="flex-between"><span>سعر البيع: <strong>${formatCurrency(f.totalPriceUsd)}</strong></span><span style="color:var(--emerald-400);">مدفوع: <strong>${formatCurrency(f.paidUsd)}</strong></span></div>
-                  <div class="flex-between"><span>المتبقي: <strong style="color:var(--gold-300);">${formatCurrency(due)}</strong></span><span>أقساط: <strong>${f.installmentMonths || 0}</strong></span></div>
-                  <div class="flex-between"><span>التكلفة الفعلية: <strong style="color:#fda4af;">${formatCurrency(c.totalCostUsd)}</strong></span><span style="color:var(--gold-300);">الربح: <strong>${formatCurrency(profit)}</strong></span></div>
-                  <div class="muted">اعتماد الأجرة: <strong>${o.approvalStatus === 'approved' ? '✔️ معتمد' : o.approvalStatus === 'pending_admin' ? '⏳ بانتظار اعتمادك' : 'قيد التنفيذ'}</strong></div>
-                </div>
+                    <div style="margin-top:10px;padding:9px;border-radius:12px;background:#080b11;border:1px solid var(--border-subtle);" class="xs stack-sm">
+                      <div class="flex-between"><span>سعر البيع: <strong>${formatCurrency(f.totalPriceUsd)}</strong></span><span style="color:var(--emerald-400);">مدفوع: <strong>${formatCurrency(f.paidUsd)}</strong></span></div>
+                      <div class="flex-between"><span>المتبقي: <strong style="color:var(--gold-300);">${formatCurrency(due)}</strong></span><span>أقساط: <strong>${f.installmentMonths || 0}</strong></span></div>
+                      <div class="flex-between"><span>التكلفة الفعلية: <strong style="color:#fda4af;">${formatCurrency(c.totalCostUsd)}</strong></span><span style="color:var(--gold-300);">الربح: <strong>${formatCurrency(profit)}</strong></span></div>
+                      <div class="muted">اعتماد الأجرة: <strong>${o.approvalStatus === 'approved' ? '✔️ معتمد' : o.approvalStatus === 'pending_admin' ? '⏳ بانتظار اعتمادك' : 'قيد التنفيذ'}</strong></div>
+                    </div>
 
-                ${renderMediaStripHtml(o)}
-              </div>
-              <button type="button" data-open-detail="${o.id}" class="btn btn-xs btn-ghost" style="width:100%;margin-top:8px;">التفاصيل والأقساط والسجل ←</button>
-            </article>
-          `;
-        }).join('');
+                    ${renderMediaStripHtml(o)}
+                  </div>
+                  <button type="button" data-open-detail="${o.id}" class="btn btn-xs btn-ghost" style="width:100%;margin-top:8px;">التفاصيل والأقساط والسجل ←</button>
+                </article>
+              `;
+            }).join('');
       }
 
       function renderAdminRbacPanel() {
@@ -3070,7 +3258,7 @@
       }
 
       // =====================================================================
-      // 13. ORDER EDITOR MODAL, ORDER DETAILS MODAL & MEDIA LIGHTBOX
+      // 14. MODALS (ORDER EDITOR, DETAILS, LIGHTBOX)
       // =====================================================================
       function openOrderEditor(orderId) {
         document.getElementById('orderEditorForm').reset();
@@ -3277,7 +3465,7 @@
       }
 
       // =====================================================================
-      // 14. EVENT DELEGATION & CONTROLLERS
+      // 15. EVENT DELEGATION & CONTROLLERS
       // =====================================================================
       function bindAllEvents() {
         document.getElementById('headerBrandBtn').addEventListener('click', () => {
@@ -3313,6 +3501,7 @@
           saveDb();
           navigateTo(activeView);
         });
+
         document.getElementById('fxRateInput').addEventListener('change', (e) => {
           if (!isAdminUser()) return;
           const v = Number(e.target.value || 15000);
@@ -3356,7 +3545,6 @@
           } catch (e) {}
         });
 
-        // Custom Poster Photo Picker for any of the 12 Launcher Cards
         document.getElementById('posterPhotoPickerInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (file && pendingPosterPhotoKey) {
@@ -3437,9 +3625,126 @@
           dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, 'أبو ليث', msg);
         });
 
-        // Delegated Clicks Across Views
+        // Smart Calculators & Blueprints Buttons
+        document.getElementById('toggleSmartCalcBtn').addEventListener('click', () => {
+          const panel = document.getElementById('smartCalcPanel');
+          const isHidden = panel.classList.contains('hidden');
+          panel.classList.toggle('hidden', !isHidden);
+          if (isHidden) {
+            if (activeWorkspaceKey === 'room_carpentry') generateRoomCuttingPlan();
+            else generateSofaSideProfilePlan();
+          }
+        });
+        document.getElementById('closeSmartCalcBtn').addEventListener('click', () => {
+          document.getElementById('smartCalcPanel').classList.add('hidden');
+        });
+        document.getElementById('runRoomCalcBtn').addEventListener('click', generateRoomCuttingPlan);
+        document.getElementById('runSofaCalcBtn').addEventListener('click', generateSofaSideProfilePlan);
+        document.getElementById('downloadRoomBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('roomBlueprintSvgEl', 'laith-room-cutting-plan.png'));
+        document.getElementById('downloadSofaBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('sofaBlueprintSvgEl', 'laith-sofa-side-profile.png'));
+
+        // Quick Add Material Inside Workshop
+        document.getElementById('toggleQuickAddMatWsBtn').addEventListener('click', () => {
+          const form = document.getElementById('wsQuickNewMatForm');
+          const catSel = document.getElementById('wsNewMatCat');
+          if (activeWorkspaceKey === 'sofa_carpentry') catSel.value = 'wood';
+          else if (activeWorkspaceKey === 'room_carpentry') catSel.value = 'board';
+          else if (activeWorkspaceKey === 'upholstery') catSel.value = 'upholstery';
+          form.classList.toggle('hidden');
+        });
+        document.getElementById('cancelWsQuickMatBtn').addEventListener('click', () => {
+          document.getElementById('wsQuickNewMatForm').classList.add('hidden');
+        });
+        document.getElementById('wsQuickNewMatForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('wsNewMatName').value.trim();
+          const category = document.getElementById('wsNewMatCat').value;
+          const unit = document.getElementById('wsNewMatUnit').value.trim() || 'قطعة';
+          const qty = Math.max(0, Number(document.getElementById('wsNewMatQty').value || 0));
+          if (!name) return;
+          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice: 0, category });
+          saveDb();
+          e.target.reset();
+          e.target.classList.add('hidden');
+          renderWorkspaceView(activeWorkspaceKey);
+          showToast(`تمت إضافة "${name}" وإدراجها بالقائمة`);
+        });
+
+        // Universal In-Place Material Editor Form
+        document.getElementById('closeEditMaterialBtn').addEventListener('click', () => {
+          document.getElementById('editMaterialBackdrop').classList.add('hidden');
+        });
+        document.getElementById('editMaterialForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('emMatIdHidden').value;
+          const m = db.inventory.find(x => x.id === id);
+          if (!m) return;
+          const oldName = m.name;
+          const newName = document.getElementById('emMatNameInput').value.trim();
+          const newUnit = document.getElementById('emMatUnitInput').value.trim() || 'قطعة';
+          const newCat = document.getElementById('emMatCatInput').value;
+          const newQty = Math.max(0, Number(document.getElementById('emMatQtyInput').value || 0));
+          const newPrice = Math.max(0, Number(document.getElementById('emMatPriceInput').value || 0));
+
+          m.name = newName;
+          m.unit = newUnit;
+          m.category = newCat;
+          m.qty = newQty;
+          m.unitPrice = newPrice;
+
+          // Update consumed references across orders when material name/unit changes
+          if (oldName !== newName) {
+            db.orders.forEach(o => {
+              (o.consumed || []).forEach(c => {
+                if (c.matId === id || c.name === oldName) {
+                  c.name = newName;
+                  c.unit = newUnit;
+                }
+              });
+            });
+          }
+
+          saveDb();
+          document.getElementById('editMaterialBackdrop').classList.add('hidden');
+          if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
+          showToast(`تم تحديث المادة "${newName}" مباشرة`);
+        });
+        document.getElementById('deleteMatInModalBtn').addEventListener('click', () => {
+          const id = document.getElementById('emMatIdHidden').value;
+          db.inventory = db.inventory.filter(x => x.id !== id);
+          saveDb();
+          document.getElementById('editMaterialBackdrop').classList.add('hidden');
+          if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
+          showToast('تم حذف المادة');
+        });
+
+        // Factory Zero Modal Controls
+        document.getElementById('openFactoryZeroBtn').addEventListener('click', () => {
+          document.getElementById('factoryZeroPassInput').value = '';
+          document.getElementById('factoryZeroBackdrop').classList.remove('hidden');
+        });
+        document.getElementById('closeFactoryZeroBtn').addEventListener('click', () => document.getElementById('factoryZeroBackdrop').classList.add('hidden'));
+        document.getElementById('cancelFactoryZeroBtn').addEventListener('click', () => document.getElementById('factoryZeroBackdrop').classList.add('hidden'));
+        document.getElementById('confirmFactoryZeroBtn').addEventListener('click', () => {
+          const passVal = document.getElementById('factoryZeroPassInput').value.trim();
+          if (passVal !== String(db.admin.password).trim()) {
+            showToast('كلمة سر المدير غير صحيحة');
+            return;
+          }
+          zeroAllCountersAndData();
+          document.getElementById('factoryZeroBackdrop').classList.add('hidden');
+          renderAdminHub();
+          showToast('تم تصفير كافة العدادات والبيانات إلى (0) بنجاح');
+        });
+
+        // Delegated Clicks
         document.addEventListener('click', (e) => {
-          // Camera Icon on Poster Card (Upload Real Photo for that Section)
+          const editMatBtn = e.target.closest('[data-edit-mat]');
+          if (editMatBtn) {
+            openMaterialEditorModal(editMatBtn.dataset.editMat);
+            return;
+          }
+
           const camBtn = e.target.closest('[data-pick-poster-photo]');
           if (camBtn && isAdminUser()) {
             e.stopPropagation();
@@ -4170,6 +4475,7 @@
               const parsed = JSON.parse(ev.target.result);
               if (parsed && Array.isArray(parsed.orders) && Array.isArray(parsed.workers)) {
                 db = parsed;
+                normalizeDbShape();
                 saveDb();
                 renderEmblemAcrossApp();
                 navigateTo('launcher');
@@ -4209,13 +4515,14 @@
       }
 
       // =====================================================================
-      // 15. INITIALIZATION
+      // 16. INITIALIZATION
       // =====================================================================
       function boot() {
         loadDb();
         renderEmblemAcrossApp();
         bindAllEvents();
         navigateTo('login');
+        pullDbFromFirebaseOnce();
       }
 
       if (document.readyState === 'loading') {
