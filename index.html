@@ -518,7 +518,6 @@
     .stack-sm > * + * { margin-top: 8px; }
     .stack-md > * + * { margin-top: 14px; }
 
-    /* Blueprint Canvas Preview Box */
     .blueprint-box {
       background: #060a12;
       border: 1.5px solid rgba(56, 189, 248, 0.45);
@@ -532,6 +531,13 @@
       height: auto;
       display: block;
       border-radius: 10px;
+    }
+    .ref-photo-thumb {
+      width: 68px;
+      height: 52px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1.5px solid var(--gold-400);
     }
   </style>
 </head>
@@ -549,6 +555,7 @@
   </button>
 
   <input id="posterPhotoPickerInput" type="file" accept="image/*" class="hidden" />
+  <input id="calcRefPhotoInput" type="file" accept="image/*" class="hidden" />
 
   <header id="topHeader" class="hidden">
     <div class="header-inner">
@@ -692,7 +699,6 @@
         </div>
       </div>
 
-      <!-- Quick Add Material Directly Inside Any Manufacturing Workshop -->
       <form id="wsQuickNewMatForm" class="hidden grid-4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);align-items:end;">
         <div>
           <label class="lbl">اسم المادة الجديدة *</label>
@@ -703,7 +709,7 @@
           <select id="wsNewMatCat" class="sel">
             <option value="wood">نجارة الطقومة (أخشاب)</option>
             <option value="board">نجارة غرف ونجارة عامة (ألواح)</option>
-            <option value="upholstery">قسم التنجيد (إسفنج وأقمشة)</option>
+            <option value="upholstery">قسم التنجيد (إسفنج، قماش، داكرون)</option>
             <option value="hardware">إكسسوارات ومسامير ولوازم عامة</option>
           </select>
         </div>
@@ -722,26 +728,31 @@
     </div>
 
     <!-- ===================================================================
-         SMART MANUFACTURING CALCULATORS & VISUAL CUTTING/SIDE-PROFILE BLUEPRINTS
+         SMART MANUFACTURING CALCULATORS + BASE REFERENCE PHOTO + PIECE BUILDER
          =================================================================== -->
     <div id="smartCalcPanel" class="panel panel-gold hidden stack-md" style="padding:16px;border-color:var(--sky-400);">
       <div class="flex-between">
         <div>
           <h3 id="smartCalcHeading" style="margin:0;font-size:16px;font-weight:900;color:var(--sky-400);">📐 حاسبة التصنيع ومخطط القص والقياسات</h3>
-          <p id="smartCalcDesc" class="xs muted" style="margin:2px 0 0;">أدخل القياسات ليتم حساب الكميات ورسم مخطط القص أو طبعة الجنب بدقة</p>
+          <p id="smartCalcDesc" class="xs muted" style="margin:2px 0 0;">نزّل الصورة الأساسية للمرجع، حدّد القطعة (ثلاثية / ثنائية / مفردة / زاوية / غرفة) وأدخل المقاسات</p>
         </div>
-        <button id="closeSmartCalcBtn" type="button" class="btn btn-xs btn-ghost">✕ إغلاق الحاسبة</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="pickCalcRefPhotoBtn" type="button" class="btn btn-xs btn-gold">🖼️ تنزيل / رفع الصورة الأساسية</button>
+          <span id="calcRefPhotoPreviewWrap"></span>
+          <button id="closeSmartCalcBtn" type="button" class="btn btn-xs btn-ghost">✕ إغلاق</button>
+        </div>
       </div>
 
       <!-- A) ROOM & WARDROBE BOARD CUTTING CALCULATOR -->
       <div id="calcRoomSection" class="hidden stack-md">
         <div class="grid-4">
           <div>
-            <label class="lbl">نوع القطعة *</label>
+            <label class="lbl">نوع القطعة / الغرفة *</label>
             <select id="rcPieceType" class="sel">
               <option value="wardrobe">خزانة ملابس (سحاب أو درف)</option>
               <option value="bed">سرير مزدوج + صندوق هيدروليك</option>
-              <option value="dresser">تسريحة / كومودينو</option>
+              <option value="dresser">تسريحة + كومودينو</option>
+              <option value="room_full">غرفة نوم كاملة (خزانة + تخت + 2 كومودينو + تسريحة)</option>
             </select>
           </div>
           <div>
@@ -753,19 +764,19 @@
             </select>
           </div>
           <div>
-            <label class="lbl">العرض الكلي (سم) *</label>
+            <label class="lbl">العرض / الطول (سم) *</label>
             <input id="rcWidthInput" type="number" min="40" max="600" value="240" class="inp ltr" />
           </div>
           <div>
-            <label class="lbl">الارتفاع الكلي (سم) *</label>
+            <label class="lbl">الارتفاع (سم) *</label>
             <input id="rcHeightInput" type="number" min="40" max="350" value="220" class="inp ltr" />
           </div>
           <div>
-            <label class="lbl">العمق (سم) *</label>
+            <label class="lbl">العمق / العرض الجانبي (سم) *</label>
             <input id="rcDepthInput" type="number" min="30" max="250" value="60" class="inp ltr" />
           </div>
           <div>
-            <label class="lbl">عدد الدرف / القواطع الداخلية</label>
+            <label class="lbl">عدد الدرف / القواطع</label>
             <input id="rcDoorsInput" type="number" min="1" max="8" value="3" class="inp ltr" />
           </div>
           <div>
@@ -796,36 +807,39 @@
         </div>
       </div>
 
-      <!-- B) SOFA & UPHOLSTERY SIDE-PROFILE + FOAM/FABRIC CALCULATOR -->
+      <!-- B) SOFA & UPHOLSTERY PIECE BUILDER + SIDE PROFILE + FOAM/FABRIC/DACRON CALCULATOR -->
       <div id="calcSofaSection" class="hidden stack-md">
         <div class="grid-4">
           <div>
-            <label class="lbl">نوع الطقم / الموديل *</label>
-            <select id="scModelType" class="sel">
-              <option value="sport_set">طقم سبور (كنبة ثلاثية + ثنائية + 2 مفرد)</option>
-              <option value="corner_l">طقم زاوية حرف L</option>
-              <option value="royal_salon">صالون ملكي محفور / كابيتونيه</option>
+            <label class="lbl">إضافة / اختيار قطعة محددة *</label>
+            <select id="scPieceRole" class="sel">
+              <option value="triple_sofa">كنبة ثلاثية (3 مقاعد)</option>
+              <option value="double_sofa">كنبة ثنائية (مقعدين)</option>
+              <option value="single_chair">مفردة / فوتييه (مقعد واحد)</option>
+              <option value="corner_piece">زاوية / شيزلونغ</option>
+              <option value="full_sport_set">طقم سبور كامل (ثلاثية + ثنائية + 2 مفردة)</option>
+              <option value="royal_salon_set">صالون ملكي كامل</option>
             </select>
           </div>
           <div>
-            <label class="lbl">طول الكنبة الرئيسية (سم) *</label>
-            <input id="scLengthInput" type="number" min="120" max="450" value="220" class="inp ltr" />
+            <label class="lbl">طول القطعة (سم) *</label>
+            <input id="scLengthInput" type="number" min="60" max="450" value="220" class="inp ltr" />
           </div>
           <div>
             <label class="lbl">عمق الجلسة الكلي (سم) *</label>
-            <input id="scDepthInput" type="number" min="65" max="130" value="90" class="inp ltr" />
+            <input id="scDepthInput" type="number" min="60" max="130" value="90" class="inp ltr" />
           </div>
           <div>
             <label class="lbl">ارتفاع الظهر الكلي (سم) *</label>
-            <input id="scBackHeightInput" type="number" min="65" max="130" value="85" class="inp ltr" />
+            <input id="scBackHeightInput" type="number" min="60" max="130" value="85" class="inp ltr" />
           </div>
           <div>
-            <label class="lbl">عرض يد/جنب الكنبة (سم) *</label>
+            <label class="lbl">عرض يد/جنب القطعة (سم) *</label>
             <input id="scArmWidthInput" type="number" min="8" max="45" value="22" class="inp ltr" />
           </div>
           <div>
             <label class="lbl">ارتفاع اليد/الجنب عن الأرض (سم) *</label>
-            <input id="scArmHeightInput" type="number" min="45" max="90" value="64" class="inp ltr" />
+            <input id="scArmHeightInput" type="number" min="40" max="90" value="64" class="inp ltr" />
           </div>
           <div>
             <label class="lbl">شكل طبعة الجنب (المعتمدة للزبون) *</label>
@@ -835,15 +849,25 @@
               <option value="sloped_sport">جنب سبور مائل مريح</option>
             </select>
           </div>
-          <div style="display:flex;align-items:end;">
-            <button id="runSofaCalcBtn" type="button" class="btn btn-gold" style="width:100%;">⚡ احسب المواد وارسم طبعة الجنب</button>
+          <div style="display:flex;gap:6px;align-items:end;">
+            <button id="runSofaCalcBtn" type="button" class="btn btn-gold" style="flex:1;">⚡ احسب وارسم</button>
+            <button id="addPieceToBatchBtn" type="button" class="btn btn-emerald" title="إضافة هذه القطعة لقائمة القطع المجمعة">+ أضف قطعة</button>
           </div>
+        </div>
+
+        <!-- Added Custom Pieces Chips Bar -->
+        <div id="scAddedPiecesBar" class="panel stack-sm" style="padding:10px 12px;background:#080b11;">
+          <div class="flex-between">
+            <span class="xs bold" style="color:var(--gold-300);">🧩 القطع المضافة في هذه الحسبة (يمكن إضافة ثلاثية ثم مفردة ثم ثنائية...):</span>
+            <button type="button" id="clearAddedPiecesBtn" class="btn btn-xs btn-ghost">تفريغ القطع المضافة</button>
+          </div>
+          <div id="scAddedPiecesList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         </div>
 
         <div id="sofaCalcOutputBox" class="grid-2" style="align-items:start;">
           <div class="panel stack-sm" style="padding:14px;background:#080b11;">
             <div class="flex-between">
-              <strong class="small" style="color:var(--gold-300);">📋 حاسبة الخشب والإسفنج والقماش للطقم:</strong>
+              <strong class="small" style="color:var(--gold-300);">📋 حاسبة الخشب والإسفنج والقماش والداكرون:</strong>
               <span id="scSummaryBadge" class="badge badge-gold">تفصيل ثقيل</span>
             </div>
             <div id="scMaterialsBreakdown" class="xs stack-sm" style="line-height:1.75;"></div>
@@ -932,7 +956,7 @@
       <form id="addPriceMaterialForm" class="grid-4" style="padding-bottom:14px;border-bottom:1px solid var(--border-subtle);align-items:end;">
         <div>
           <label class="lbl">اسم المادة / الإكسسوار *</label>
-          <input id="pmName" type="text" required placeholder="مثال: قماش أوروبي / إسفنج سوبر / سكك" class="inp" />
+          <input id="pmName" type="text" required placeholder="مثال: قماش أوروبي / إسفنج سوبر / داكرون" class="inp" />
         </div>
         <div>
           <label class="lbl">الوحدة والرصيد *</label>
@@ -1182,7 +1206,6 @@
         </div>
       </div>
 
-      <!-- FACTORY RESET & ZERO ALL COUNTERS CARD -->
       <div class="panel stack-sm" style="padding:16px;border-color:var(--border-crimson);background:rgba(104,9,34,0.18);">
         <div class="flex-between">
           <div>
@@ -1270,7 +1293,7 @@
 
         <div class="grid-2">
           <div>
-            <label class="lbl">مواصفات المواد (خشب سويد، زان، قشر سنديان، إسفنج، قماش)</label>
+            <label class="lbl">مواصفات المواد (خشب سويد، زان، قشر سنديان، إسفنج، قماش، داكرون)</label>
             <input id="ordSpecsInput" type="text" value="خشب سويد، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي" class="inp" />
           </div>
           <div>
@@ -1360,7 +1383,6 @@
     </div>
   </div>
 
-  <!-- Universal Material Editor Modal (Edit Any Material Name/Unit/Qty/Price In-Place) -->
   <div id="editMaterialBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card stack-sm" style="max-width:440px;">
       <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
@@ -1407,7 +1429,6 @@
     </div>
   </div>
 
-  <!-- Factory Zero Confirmation Modal -->
   <div id="factoryZeroBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card stack-sm" style="max-width:420px;border-color:var(--border-crimson);">
       <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
@@ -1538,6 +1559,8 @@
       let pendingPosterPhotoKey = null;
       let firebasePushTimer = null;
       let suppressNextFirebasePull = false;
+      let calcReferencePhotoUrl = '';
+      let customAddedPieces = [];
 
       function setSyncPillState(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
@@ -1751,7 +1774,7 @@
         { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والحسابات', icon: '👑', cls: 'tile-admin' },
         { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والصالونات', icon: '🛋️', cls: '' },
         { key: 'room_carpentry', title: 'نجارة غرف ونجارة عامة', subtitle: 'غرف النوم والخزائن ومخطط قص الألواح', icon: '🛏️', cls: '' },
-        { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش وطبعة الجنب', icon: '🧵', cls: '' },
+        { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش والداكرون', icon: '🧵', cls: '' },
         { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد وتعديل الخامات والألواح والإكسسوارات', icon: '📦', cls: '' },
         { key: 'inv_ready', title: 'مستودع بضاعة للتجهيز والتسليم', subtitle: 'تغليف وتجهيز القطع للتسليم', icon: '🚚', cls: '' },
         { key: 'showroom', title: 'صالة المبيع', subtitle: 'القطع الجاهزة للعرض والتسليم', icon: '🏛️', cls: 'tile-crimson' },
@@ -1845,9 +1868,10 @@
             { id: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 26, unitPrice: 38, category: 'board' },
             { id: 'M-5', name: 'ألواح كبس لاتيه', unit: 'لوح', qty: 18, unitPrice: 28, category: 'board' },
             { id: 'M-6', name: 'مفرش MDF للأسرة المزدوجة', unit: 'لوح', qty: 16, unitPrice: 13, category: 'board' },
-            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر + داكرون', unit: 'طقم ألواح', qty: 22, unitPrice: 48, category: 'upholstery' },
+            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر', unit: 'طقم ألواح', qty: 22, unitPrice: 48, category: 'upholstery' },
             { id: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 160, unitPrice: 7, category: 'upholstery' },
-            { id: 'M-9', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, category: 'hardware' }
+            { id: 'M-9', name: 'داكرون / فايبر تنجيد', unit: 'كغ', qty: 40, unitPrice: 4, category: 'upholstery' },
+            { id: 'M-10', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, category: 'hardware' }
           ],
           purchases: [
             { id: 'P-101', matId: 'M-1', matName: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 30, unitPrice: 5.5, totalUsd: 165, supplier: 'مستودع جرمانا للأخشاب', date: dateOffset(-2) }
@@ -2158,8 +2182,38 @@
       }
 
       // =====================================================================
-      // 6. SMART CALCULATORS & VISUAL BLUEPRINTS (ROOM CUTTING + SOFA SIDE)
+      // 6. SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON
       // =====================================================================
+      function renderCalcRefPhotoPreview() {
+        const wrap = document.getElementById('calcRefPhotoPreviewWrap');
+        if (!wrap) return;
+        if (!calcReferencePhotoUrl) {
+          wrap.innerHTML = '';
+          return;
+        }
+        wrap.innerHTML = `
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <img src="${calcReferencePhotoUrl}" alt="الصورة الأساسية" class="ref-photo-thumb" />
+            <button type="button" id="clearCalcRefPhotoBtn" class="btn btn-xs btn-crimson">✕</button>
+          </span>
+        `;
+      }
+
+      function renderAddedPiecesChips() {
+        const box = document.getElementById('scAddedPiecesList');
+        if (!box) return;
+        if (customAddedPieces.length === 0) {
+          box.innerHTML = `<span class="xs muted">تعمل الحسبة على القطعة الحالية أو اضغط «+ أضف قطعة» لتجميع (مثلاً: كنبة ثلاثية + مفردة).</span>`;
+          return;
+        }
+        box.innerHTML = customAddedPieces.map((p, idx) => `
+          <span class="badge badge-sky">
+            <span>${p.label} (${p.lengthCm}×${p.depthCm} سم • جنب ${p.armWCm}×${p.armHCm})</span>
+            <button type="button" data-rm-added-piece="${idx}" style="background:none;border:none;color:#fda4af;font-weight:900;cursor:pointer;padding:0 2px;">✕</button>
+          </span>
+        `).join('');
+      }
+
       function generateRoomCuttingPlan() {
         const pieceType = document.getElementById('rcPieceType').value;
         const boardSpec = document.getElementById('rcBoardType').value;
@@ -2182,15 +2236,18 @@
           pieces.push({ name: 'جنب خزانة يمين ويسار', count: 2, w: D, h: sideH, color: '#d97706' });
           pieces.push({ name: 'سقف وأرضية الخزانة', count: 2, w: W, h: D, color: '#b45309' });
           pieces.push({ name: 'درف / أبواب الخزانة', count: doors, w: doorW, h: doorH, color: '#f59e0b' });
-          if (shelves > 0) {
-            pieces.push({ name: 'رفوف وتقسيمات داخلية', count: shelves, w: shelfW, h: shelfD, color: '#0284c7' });
-          }
-          pieces.push({ name: 'ظهر الخزانة (لاتيه/MDF)', count: 2, w: Number((W / 2).toFixed(1)), h: H, color: '#0d9488' });
+          if (shelves > 0) pieces.push({ name: 'رفوف داخلية', count: shelves, w: shelfW, h: shelfD, color: '#0284c7' });
+          pieces.push({ name: 'ظهر الخزانة', count: 2, w: Number((W / 2).toFixed(1)), h: H, color: '#0d9488' });
         } else if (pieceType === 'bed') {
           pieces.push({ name: 'رأس السرير الخلفي', count: 1, w: W, h: Math.max(95, Math.round(H * 0.55)), color: '#d97706' });
           pieces.push({ name: 'جوانب السرير الطولية', count: 2, w: D, h: 28, color: '#b45309' });
-          pieces.push({ name: 'اللوحة الأمامية / القدم', count: 1, w: W, h: 36, color: '#f59e0b' });
-          pieces.push({ name: 'مفرش MDF داعم للمرتبة', count: 2, w: Number((W / 2).toFixed(1)), h: Math.max(120, D - 8), color: '#0284c7' });
+          pieces.push({ name: 'لوحة القدم الأمامية', count: 1, w: W, h: 36, color: '#f59e0b' });
+          pieces.push({ name: 'مفرش MDF للمرتبة', count: 2, w: Number((W / 2).toFixed(1)), h: Math.max(120, D - 8), color: '#0284c7' });
+        } else if (pieceType === 'room_full') {
+          pieces.push({ name: 'خزانة (جنبين+سقف+أرض)', count: 4, w: W, h: D, color: '#d97706' });
+          pieces.push({ name: 'درف الخزانة', count: doors, w: Number((W / doors).toFixed(1)), h: H, color: '#f59e0b' });
+          pieces.push({ name: 'رأس وجوانب التخت', count: 3, w: 180, h: 90, color: '#0284c7' });
+          pieces.push({ name: '2 كومودينو + تسريحة', count: 3, w: 85, h: 55, color: '#0d9488' });
         } else {
           pieces.push({ name: 'سطح التسريحة العلوي', count: 1, w: W, h: D, color: '#d97706' });
           pieces.push({ name: 'جوانب وقواطع الأدراج', count: 3, w: D, h: Math.max(55, H - 10), color: '#b45309' });
@@ -2204,7 +2261,7 @@
 
         document.getElementById('rcTotalBoardsBadge').textContent = `يلزم: ${boardsNeeded} لوح (${boardSpec} سم)`;
 
-        const cutHtml = pieces.map(p => `
+        document.getElementById('rcCutListTable').innerHTML = pieces.map(p => `
           <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
             <span style="display:inline-flex;align-items:center;gap:6px;">
               <span style="width:10px;height:10px;border-radius:3px;background:${p.color};display:inline-block;"></span>
@@ -2212,14 +2269,8 @@
             </span>
             <span class="ltr bold" style="color:var(--gold-300);">${p.w} × ${p.h} سم</span>
           </div>
-        `).join('') + `
-          <div class="xs muted" style="padding-top:4px;">
-            * يشمل الحساب نسبة هدر قص وتشطيب 12%. لوح القياس: <strong>${boardSpec} سم</strong>.
-          </div>
-        `;
-        document.getElementById('rcCutListTable').innerHTML = cutHtml;
+        `).join('') + `<div class="xs muted">* يشمل هدر قص 12%. ${calcReferencePhotoUrl ? 'تم إرفاق الصورة الأساسية للمرجع.' : ''}</div>`;
 
-        // Render SVG Cutting Blueprint
         const svgW = 540;
         const svgH = 260;
         const padX = 20;
@@ -2255,29 +2306,64 @@
           }
         });
 
-        const blueprintSvg = `<svg id="roomBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+        const refThumbSvg = calcReferencePhotoUrl
+          ? `<image href="${calcReferencePhotoUrl}" x="22" y="16" width="54" height="36" preserveAspectRatio="xMidYMid slice" />`
+          : '';
+
+        document.getElementById('roomBlueprintSvgWrap').innerHTML = `<svg id="roomBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
           <rect width="${svgW}" height="${svgH}" fill="#070c16"/>
           <rect x="12" y="10" width="${svgW - 24}" height="${svgH - 20}" rx="12" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>
+          ${refThumbSvg}
           <text x="${svgW - 22}" y="25" text-anchor="end" fill="#7dd3fc" font-size="11" font-weight="bold">مخطط قص اللوح (${boardSpec} سم) — إجمالي ${boardsNeeded} لوح</text>
           ${rectsSvg.join('')}
         </svg>`;
-
-        document.getElementById('roomBlueprintSvgWrap').innerHTML = blueprintSvg;
       }
 
       function generateSofaSideProfilePlan() {
-        const modelType = document.getElementById('scModelType').value;
-        const lengthCm = Math.max(120, Number(document.getElementById('scLengthInput').value || 220));
-        const depthCm = Math.max(65, Number(document.getElementById('scDepthInput').value || 90));
-        const backHCm = Math.max(65, Number(document.getElementById('scBackHeightInput').value || 85));
+        const roleKey = document.getElementById('scPieceRole').value;
+        const roleSelect = document.getElementById('scPieceRole');
+        const currentRoleLabel = roleSelect.options[roleSelect.selectedIndex].text;
+        const lengthCm = Math.max(60, Number(document.getElementById('scLengthInput').value || 220));
+        const depthCm = Math.max(60, Number(document.getElementById('scDepthInput').value || 90));
+        const backHCm = Math.max(60, Number(document.getElementById('scBackHeightInput').value || 85));
         const armWCm = Math.max(8, Number(document.getElementById('scArmWidthInput').value || 22));
-        const armHCm = Math.max(45, Number(document.getElementById('scArmHeightInput').value || 64));
+        const armHCm = Math.max(40, Number(document.getElementById('scArmHeightInput').value || 64));
         const armStyle = document.getElementById('scArmProfileStyle').value;
 
-        const mult = modelType === 'sport_set' ? 1.85 : modelType === 'corner_l' ? 1.55 : 1.7;
-        const woodPieces = Math.max(12, Math.round((lengthCm / 220) * 16 * mult));
-        const foamSets = Math.max(2, Math.ceil((lengthCm / 210) * mult));
-        const fabricMeters = Math.max(14, Math.ceil((lengthCm * depthCm) / 950 * mult));
+        const basePiece = {
+          role: roleKey,
+          label: currentRoleLabel,
+          lengthCm,
+          depthCm,
+          backHCm,
+          armWCm,
+          armHCm,
+          armStyle
+        };
+
+        const activeList = customAddedPieces.length > 0 ? customAddedPieces : [basePiece];
+
+        let woodPieces = 0;
+        let foamSoft4cm = 0;
+        let foamSuper6cm = 0;
+        let fabricMeters = 0;
+        let dacronKg = 0;
+
+        activeList.forEach(p => {
+          const roleFactor = p.role === 'full_sport_set' ? 2.1
+            : p.role === 'royal_salon_set' ? 2.0
+            : p.role === 'single_chair' ? 0.55
+            : p.role === 'double_sofa' ? 0.82
+            : 1.0;
+          const lenFactor = Math.max(0.5, p.lengthCm / 220);
+          const depFactor = Math.max(0.7, p.depthCm / 90);
+
+          woodPieces += Math.max(6, Math.round(16 * lenFactor * roleFactor));
+          foamSoft4cm += Number((1.2 * lenFactor * depFactor * roleFactor).toFixed(1));
+          foamSuper6cm += Number((1.2 * lenFactor * depFactor * roleFactor).toFixed(1));
+          fabricMeters += Math.max(4, Math.ceil(11 * lenFactor * depFactor * roleFactor));
+          dacronKg += Number((2.5 * lenFactor * roleFactor).toFixed(1));
+        });
 
         const styleLabel = armStyle === 'curved_royal'
           ? 'جنب ملكي منحني (رول / ملفوف)'
@@ -2285,7 +2371,11 @@
           ? 'جنب سبور مائل مريح'
           : 'جنب مودرن مربع عريض مع شطفة';
 
-        document.getElementById('scSummaryBadge').textContent = `${lengthCm}×${depthCm} سم • ${styleLabel.split(' (')[0]}`;
+        const summaryTitle = customAddedPieces.length > 0
+          ? `${customAddedPieces.length} قطع مضافة`
+          : `${currentRoleLabel.split(' (')[0]} (${lengthCm}×${depthCm} سم)`;
+
+        document.getElementById('scSummaryBadge').textContent = summaryTitle;
 
         document.getElementById('scMaterialsBreakdown').innerHTML = `
           <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
@@ -2293,21 +2383,27 @@
             <strong style="color:var(--gold-300);">~${woodPieces} قطعة</strong>
           </div>
           <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
-            <span>🟨 إسفنج (4 سم سوفت + 6 سم سوبر + داكرون):</span>
-            <strong style="color:var(--emerald-400);">~${foamSets} طقم ألواح</strong>
+            <span>🟨 إسفنج سوفت 4 سم:</span>
+            <strong style="color:var(--emerald-400);">~${foamSoft4cm} لوح</strong>
+          </div>
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>🟦 إسفنج سوبر عالي الكثافة 6 سم:</span>
+            <strong style="color:var(--emerald-400);">~${foamSuper6cm} لوح</strong>
           </div>
           <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
             <span>🧵 قماش التنجيد التقديري:</span>
             <strong style="color:var(--sky-400);">~${fabricMeters} متر</strong>
           </div>
           <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
-            <span>📐 مقاسات طبعة الجنب:</span>
-            <strong class="ltr" style="color:#fef08a;">عرض ${armWCm} سم × ارتفاع ${armHCm} سم × عمق ${depthCm} سم</strong>
+            <span>☁️ داكرون (فايبر):</span>
+            <strong style="color:#fef08a;">~${dacronKg} كغ</strong>
           </div>
-          <div class="xs muted">* يضمن هذا المخطط ثبات شكل طبعة الجنب وقياسات الطقم بين الفحص مع الزبون والتسليم النهائي.</div>
+          <div class="flex-between" style="padding:6px 8px;border-radius:10px;background:#0f1420;border:1px solid #1e293b;">
+            <span>📐 قياسات طبعة الجنب:</span>
+            <strong class="ltr" style="color:#fcd34d;">عرض ${armWCm} سم × ارتفاع ${armHCm} سم × عمق ${depthCm} سم</strong>
+          </div>
         `;
 
-        // Draw Side-Profile & Arm Print Blueprint SVG
         const svgW = 540;
         const svgH = 260;
         const baseY = 212;
@@ -2330,20 +2426,22 @@
           armPath = `M ${leftX},${baseY} L ${leftX},${armTopY} L ${leftX + scaleArmW - 8},${armTopY} L ${leftX + scaleArmW},${armTopY + 10} L ${leftX + scaleArmW},${seatY} L ${leftX + scaleD - 22},${seatY} L ${leftX + scaleD - 22},${backTopY} L ${leftX + scaleD},${backTopY} L ${leftX + scaleD},${baseY} Z`;
         }
 
-        const sofaSvg = `<svg id="sofaBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+        const refThumbSvg = calcReferencePhotoUrl
+          ? `<image href="${calcReferencePhotoUrl}" x="22" y="16" width="54" height="36" preserveAspectRatio="xMidYMid slice" />`
+          : '';
+
+        document.getElementById('sofaBlueprintSvgWrap').innerHTML = `<svg id="sofaBlueprintSvgEl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
           <rect width="${svgW}" height="${svgH}" fill="#070c16"/>
           <rect x="12" y="10" width="${svgW - 24}" height="${svgH - 20}" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="6 4"/>
-          <text x="${svgW - 22}" y="26" text-anchor="end" fill="#fcd34d" font-size="11" font-weight="bold">طبعة الجنب الجانبية — ${styleLabel}</text>
+          ${refThumbSvg}
+          <text x="${svgW - 22}" y="26" text-anchor="end" fill="#fcd34d" font-size="11" font-weight="bold">طبعة الجنب — ${styleLabel}</text>
           <line x1="${leftX - 24}" y1="${baseY}" x2="${leftX + scaleD + 30}" y2="${baseY}" stroke="#475569" stroke-width="2"/>
           <path d="${armPath}" fill="#9f1239" fill-opacity="0.45" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round"/>
-          <!-- Side Arm Dimension Callout -->
           <rect x="${leftX}" y="${armTopY}" width="${scaleArmW}" height="${baseY - armTopY}" fill="#38bdf8" fill-opacity="0.16" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>
           <text x="${leftX + scaleArmW / 2}" y="${armTopY - 8}" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="bold">جنب ${armWCm}×${armHCm} سم</text>
-          <text x="${leftX + scaleD / 2}" y="${baseY + 16}" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="bold">عمق الجلسة: ${depthCm} سم • طول الكنبة: ${lengthCm} سم</text>
+          <text x="${leftX + scaleD / 2}" y="${baseY + 16}" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="bold">عمق الجلسة: ${depthCm} سم • طول القطعة: ${lengthCm} سم</text>
           <text x="${leftX + scaleD - 10}" y="${backTopY - 8}" text-anchor="middle" fill="#fcd34d" font-size="10" font-weight="bold">ظهر ${backHCm} سم</text>
         </svg>`;
-
-        document.getElementById('sofaBlueprintSvgWrap').innerHTML = sofaSvg;
       }
 
       function exportSvgElementAsPng(svgElementId, filename) {
@@ -2632,7 +2730,7 @@
       }
 
       // =====================================================================
-      // 11. WORKSPACE VIEW & IN-PLACE MATERIAL EDITING
+      // 11. WORKSPACE VIEW, ALL DESTINATION CHOICES & IN-PLACE MATERIAL EDITING
       // =====================================================================
       function openMaterialEditorModal(matId) {
         const m = db.inventory.find(x => x.id === matId);
@@ -2739,6 +2837,8 @@
           quickAddMatBtn.classList.remove('hidden');
           document.getElementById('calcRoomSection').classList.toggle('hidden', wsKey !== 'room_carpentry');
           document.getElementById('calcSofaSection').classList.toggle('hidden', wsKey === 'room_carpentry');
+          renderCalcRefPhotoPreview();
+          renderAddedPiecesChips();
         }
 
         searchWrap.classList.remove('hidden');
@@ -2792,21 +2892,51 @@
                 }).join('')}
               </div>`;
 
+          // ALL DESTINATION OPTIONS AVAILABLE EVERYWHERE IN WORKSHOPS & STAGES
           let handoverButtonsHtml = '';
           if (wsKey === 'sofa_carpentry') {
-            handoverButtonsHtml = `<button type="button" data-handover-order="${order.id}" data-to="upholstery" class="btn btn-gold" style="width:100%;">✅ تم التسليم وتحويل الطقم للتنجيد</button>`;
+            handoverButtonsHtml = `
+              <div class="stack-sm">
+                <button type="button" data-handover-order="${order.id}" data-to="upholstery" class="btn btn-gold" style="width:100%;">🧵 تحويل لقسم التنجيد</button>
+                <div class="grid-2">
+                  <button type="button" data-handover-order="${order.id}" data-to="inv_ready" class="btn btn-xs btn-sky">🚚 مستودع التجهيز والتسليم</button>
+                  <button type="button" data-handover-order="${order.id}" data-to="showroom" class="btn btn-xs btn-emerald">🏛️ صالة المعمل</button>
+                </div>
+                <button type="button" data-handover-order="${order.id}" data-to="delivered" class="btn btn-xs btn-ghost" style="width:100%;">✅ تم التسليم للعميل</button>
+              </div>`;
           } else if (wsKey === 'room_carpentry') {
-            handoverButtonsHtml = `<button type="button" data-handover-order="${order.id}" data-to="inv_ready" class="btn btn-gold" style="width:100%;">✅ تم التسليم وتحويل لمستودع التجهيز والتسليم</button>`;
+            handoverButtonsHtml = `
+              <div class="stack-sm">
+                <div class="grid-2">
+                  <button type="button" data-handover-order="${order.id}" data-to="inv_ready" class="btn btn-xs btn-gold">🚚 مستودع التجهيز والتسليم</button>
+                  <button type="button" data-handover-order="${order.id}" data-to="showroom" class="btn btn-xs btn-emerald">🏛️ صالة المعمل</button>
+                </div>
+                <div class="grid-2">
+                  <button type="button" data-handover-order="${order.id}" data-to="upholstery" class="btn btn-xs btn-sky">🧵 تحويل للتنجيد</button>
+                  <button type="button" data-handover-order="${order.id}" data-to="delivered" class="btn btn-xs btn-ghost">✅ تم التسليم للعميل</button>
+                </div>
+              </div>`;
           } else if (wsKey === 'upholstery') {
-            handoverButtonsHtml = `<button type="button" data-handover-order="${order.id}" data-to="inv_ready" class="btn btn-sky" style="width:100%;">✅ تم التسليم وتحويل لمستودع التجهيز والتسليم</button>`;
+            handoverButtonsHtml = `
+              <div class="stack-sm">
+                <div class="grid-2">
+                  <button type="button" data-handover-order="${order.id}" data-to="inv_ready" class="btn btn-xs btn-sky">🚚 مستودع التجهيز والتسليم</button>
+                  <button type="button" data-handover-order="${order.id}" data-to="showroom" class="btn btn-xs btn-emerald">🏛️ صالة المعمل</button>
+                </div>
+                <button type="button" data-handover-order="${order.id}" data-to="delivered" class="btn btn-xs btn-gold" style="width:100%;">✅ تم التسليم للعميل</button>
+              </div>`;
           } else if (wsKey === 'inv_ready') {
             handoverButtonsHtml = `
               <div class="grid-2">
-                <button type="button" data-move-stage="${order.id}" data-to="showroom" class="btn btn-sm btn-emerald">🏛️ نقل لصالة المبيع</button>
+                <button type="button" data-move-stage="${order.id}" data-to="showroom" class="btn btn-sm btn-emerald">🏛️ نقل لصالة المعمل</button>
                 <button type="button" data-move-stage="${order.id}" data-to="delivered" class="btn btn-sm btn-gold">✅ تم التسليم للعميل</button>
               </div>`;
           } else if (wsKey === 'showroom') {
-            handoverButtonsHtml = `<button type="button" data-move-stage="${order.id}" data-to="delivered" class="btn btn-emerald" style="width:100%;">✅ تم التسليم للعميل</button>`;
+            handoverButtonsHtml = `
+              <div class="grid-2">
+                <button type="button" data-move-stage="${order.id}" data-to="inv_ready" class="btn btn-xs btn-sky">🚚 مستودع التسليم</button>
+                <button type="button" data-move-stage="${order.id}" data-to="delivered" class="btn btn-xs btn-emerald">✅ تم التسليم للعميل</button>
+              </div>`;
           }
 
           return `
@@ -3560,6 +3690,25 @@
           e.target.value = '';
         });
 
+        // Base Reference Photo Picker for Calculators
+        document.getElementById('pickCalcRefPhotoBtn').addEventListener('click', () => {
+          document.getElementById('calcRefPhotoInput').click();
+        });
+        document.getElementById('calcRefPhotoInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            calcReferencePhotoUrl = ev.target.result;
+            renderCalcRefPhotoPreview();
+            if (activeWorkspaceKey === 'room_carpentry') generateRoomCuttingPlan();
+            else generateSofaSideProfilePlan();
+            showToast('تم تحميل الصورة الأساسية وتحديث المخطط');
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        });
+
         document.getElementById('togglePassVisibilityBtn').addEventListener('click', () => {
           const inp = document.getElementById('loginPassInput');
           inp.type = inp.type === 'password' ? 'text' : 'password';
@@ -3643,6 +3792,29 @@
         document.getElementById('downloadRoomBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('roomBlueprintSvgEl', 'laith-room-cutting-plan.png'));
         document.getElementById('downloadSofaBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('sofaBlueprintSvgEl', 'laith-sofa-side-profile.png'));
 
+        document.getElementById('addPieceToBatchBtn').addEventListener('click', () => {
+          const roleSel = document.getElementById('scPieceRole');
+          customAddedPieces.push({
+            role: roleSel.value,
+            label: roleSel.options[roleSel.selectedIndex].text.split(' (')[0],
+            lengthCm: Math.max(60, Number(document.getElementById('scLengthInput').value || 220)),
+            depthCm: Math.max(60, Number(document.getElementById('scDepthInput').value || 90)),
+            backHCm: Math.max(60, Number(document.getElementById('scBackHeightInput').value || 85)),
+            armWCm: Math.max(8, Number(document.getElementById('scArmWidthInput').value || 22)),
+            armHCm: Math.max(40, Number(document.getElementById('scArmHeightInput').value || 64)),
+            armStyle: document.getElementById('scArmProfileStyle').value
+          });
+          renderAddedPiecesChips();
+          generateSofaSideProfilePlan();
+          showToast('تمت إضافة القطعة إلى الحسبة');
+        });
+
+        document.getElementById('clearAddedPiecesBtn').addEventListener('click', () => {
+          customAddedPieces = [];
+          renderAddedPiecesChips();
+          generateSofaSideProfilePlan();
+        });
+
         // Quick Add Material Inside Workshop
         document.getElementById('toggleQuickAddMatWsBtn').addEventListener('click', () => {
           const form = document.getElementById('wsQuickNewMatForm');
@@ -3692,7 +3864,6 @@
           m.qty = newQty;
           m.unitPrice = newPrice;
 
-          // Update consumed references across orders when material name/unit changes
           if (oldName !== newName) {
             db.orders.forEach(o => {
               (o.consumed || []).forEach(c => {
@@ -3739,6 +3910,22 @@
 
         // Delegated Clicks
         document.addEventListener('click', (e) => {
+          if (e.target.closest('#clearCalcRefPhotoBtn')) {
+            calcReferencePhotoUrl = '';
+            renderCalcRefPhotoPreview();
+            if (activeWorkspaceKey === 'room_carpentry') generateRoomCuttingPlan();
+            else generateSofaSideProfilePlan();
+            return;
+          }
+
+          const rmPieceBtn = e.target.closest('[data-rm-added-piece]');
+          if (rmPieceBtn) {
+            customAddedPieces.splice(Number(rmPieceBtn.dataset.rmAddedPiece), 1);
+            renderAddedPiecesChips();
+            generateSofaSideProfilePlan();
+            return;
+          }
+
           const editMatBtn = e.target.closest('[data-edit-mat]');
           if (editMatBtn) {
             openMaterialEditorModal(editMatBtn.dataset.editMat);
@@ -3847,16 +4034,17 @@
             if (o && toStage) {
               o.progressPct = 100;
               o.stage = toStage;
+              if (toStage === 'showroom') o.destinationType = 'showroom_stock';
               if (o.approvalStatus !== 'approved') {
                 o.approvalStatus = 'pending_admin';
               }
               o.history.unshift({
-                text: `تم الضغط على «تم التسليم» وتحويل الطلبية إلى ${STAGE_LABELS[toStage]} — الأجرة بانتظار اعتماد أبو ليث`,
+                text: `تم تحويل الطلبية إلى ${STAGE_LABELS[toStage]} — الأجرة بانتظار اعتماد أبو ليث`,
                 time: nowStamp()
               });
               saveDb();
               renderWorkspaceView(activeWorkspaceKey);
-              showToast('تم التسليم وتحويل الطلبية — بانتظار اعتماد أبو ليث لإضافة الأجرة');
+              showToast(`تم التحويل إلى ${STAGE_LABELS[toStage]}`);
             }
             return;
           }
@@ -3867,6 +4055,7 @@
             const toSt = moveStBtn.dataset.to;
             if (o && toSt) {
               o.stage = toSt;
+              if (toSt === 'showroom') o.destinationType = 'showroom_stock';
               o.history.unshift({ text: `نقل القطعة إلى ${STAGE_LABELS[toSt] || toSt}`, time: nowStamp() });
               saveDb();
               renderWorkspaceView(activeWorkspaceKey);
