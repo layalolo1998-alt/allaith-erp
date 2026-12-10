@@ -1,0 +1,16 @@
+{
+  "name": "الليث لتصنيع المفروشات",
+  "short_name": "الليث للمفروشات",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d13",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "./IMG-20261209-WA0001.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
