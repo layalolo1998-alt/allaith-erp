@@ -4852,5 +4852,136 @@
     else document.addEventListener('DOMContentLoaded', buildMiniNumPad);
   })();
 </script>
+<script>
+  (function () {
+    let pickedDigits = '';
+    let straightMode = false;
+    let anchorPt = null;
+    let baseSnapshot = null;
+
+    function getCanvasPos(canvas, ev) {
+      const rect = canvas.getBoundingClientRect();
+      const t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]);
+      const cx = t ? t.clientX : ev.clientX;
+      const cy = t ? t.clientY : ev.clientY;
+      return {
+        x: ((cx - rect.left) / Math.max(1, rect.width)) * canvas.width,
+        y: ((cy - rect.top) / Math.max(1, rect.height)) * canvas.height
+      };
+    }
+
+    function placePickedNumberAt(canvas, pt) {
+      if (!pickedDigits) return false;
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+      ctx.fillStyle = '#fbbf24';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pickedDigits, pt.x, pt.y);
+      ctx.restore();
+      pickedDigits = '';
+      const st = document.getElementById('laithNumPadStatus');
+      if (st) st.textContent = '✓ نزل الرقم بمكانه — اختر رقماً جديداً أو ارسم';
+      return true;
+    }
+
+    function enhanceSketchAndPad() {
+      const canvas = document.getElementById('orderModalSketchCanvas');
+      const clearBtn = document.getElementById('clearOrdSketchBtn');
+      if (!canvas || !clearBtn) return;
+
+      if (!document.getElementById('laithStraightLineBtn')) {
+        const lineBtn = document.createElement('button');
+        lineBtn.id = 'laithStraightLineBtn';
+        lineBtn.type = 'button';
+        lineBtn.className = 'btn btn-xs btn-ghost';
+        lineBtn.textContent = '📏 خط مستقيم: مطفأ';
+        lineBtn.addEventListener('click', () => {
+          straightMode = !straightMode;
+          lineBtn.className = 'btn btn-xs ' + (straightMode ? 'btn-emerald' : 'btn-ghost');
+          lineBtn.textContent = straightMode ? '📏 خط مستقيم: شغال' : '📏 خط مستقيم: مطفأ';
+        });
+        clearBtn.parentNode.insertBefore(lineBtn, clearBtn);
+      }
+
+      const pad = document.getElementById('laithMiniNumPad');
+      if (pad && !pad.dataset.touchWired) {
+        pad.dataset.touchWired = '1';
+        const st = document.getElementById('laithNumPadStatus');
+        pad.querySelectorAll('button').forEach(btn => {
+          const txt = btn.textContent.trim();
+          if (/^[0-9]$/.test(txt)) {
+            btn.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              pickedDigits += txt;
+              if (st) st.textContent = `📍 الرقم: [ ${pickedDigits} ] — المس النقطة بالرسمة`;
+            });
+          } else if (txt.includes('تصفير')) {
+            btn.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              pickedDigits = '';
+              if (st) st.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
+            });
+          }
+        });
+      }
+
+      if (!canvas.dataset.laithFixed) {
+        canvas.dataset.laithFixed = '1';
+        const ctx = canvas.getContext('2d');
+
+        canvas.addEventListener('pointerdown', (e) => {
+          const pt = getCanvasPos(canvas, e);
+          if (pickedDigits) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            placePickedNumberAt(canvas, pt);
+            return;
+          }
+          if (straightMode) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            anchorPt = pt;
+            baseSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            canvas.setPointerCapture(e.pointerId);
+          }
+        }, true);
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!straightMode || !anchorPt || !baseSnapshot) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const pt = getCanvasPos(canvas, e);
+          ctx.putImageData(baseSnapshot, 0, 0);
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(anchorPt.x, anchorPt.y);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+          ctx.restore();
+        }, true);
+
+        canvas.addEventListener('pointerup', (e) => {
+          if (!straightMode || !anchorPt) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          anchorPt = null;
+          baseSnapshot = null;
+        }, true);
+      }
+    }
+
+    const observer = new MutationObserver(enhanceSketchAndPad);
+    observer.observe(document.body, { childList: true, subtree: true });
+    if (document.readyState !== 'loading') enhanceSketchAndPad();
+    else document.addEventListener('DOMContentLoaded', enhanceSketchAndPad);
+  })();
+</script>
 </body>
 </html>
