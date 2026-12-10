@@ -4765,6 +4765,51 @@
         boot();
       }
     })();
+ <script>
+  (function () {
+    function mountSketchTextStamper() {
+      const clearBtn = document.getElementById('clearOrdSketchBtn');
+      const canvas = document.getElementById('orderModalSketchCanvas');
+      if (!clearBtn || !canvas || document.getElementById('stampOrdSketchTextBtn')) return;
+
+      const inp = document.createElement('input');
+      inp.id = 'ordSketchTextInput';
+      inp.type = 'text';
+      inp.placeholder = 'رقم أو قياس...';
+      inp.className = 'inp ltr';
+      inp.style.cssText = 'width:105px;padding:4px 7px;font-size:11px;border-radius:8px;text-align:center;';
+
+      const btn = document.createElement('button');
+      btn.id = 'stampOrdSketchTextBtn';
+      btn.type = 'button';
+      btn.className = 'btn btn-xs btn-sky';
+      btn.textContent = '🔤 كتابة بالرسمة';
+
+      clearBtn.parentNode.insertBefore(inp, clearBtn);
+      clearBtn.parentNode.insertBefore(btn, clearBtn);
+
+      btn.addEventListener('click', function () {
+        const val = inp.value.trim();
+        if (!val) return;
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
+        ctx.fillStyle = '#fbbf24';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val, canvas.width / 2, canvas.height / 2);
+        ctx.restore();
+        inp.value = '';
+      });
+    }
+
+    const obs = new MutationObserver(mountSketchTextStamper);
+    obs.observe(document.body, { childList: true, subtree: true });
+    if (document.readyState !== 'loading') mountSketchTextStamper();
+    else document.addEventListener('DOMContentLoaded', mountSketchTextStamper);
+  })();
+</script>
+
   </script>
 </body>
 </html>
