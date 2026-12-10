@@ -1,41 +1,75 @@
 (function () {
   'use strict';
 
-  function enhanceNumPadAndLine() {
+  function getTargetInput() {
     const pad = document.getElementById('laithMiniNumPad');
-    if (pad && !pad.dataset.laithAddonReady) {
-      pad.dataset.laithAddonReady = '1';
-      const statusEl = document.getElementById('laithNumPadStatus');
-      let currentVal = '';
-
-      pad.querySelectorAll('button').forEach(btn => {
-        const txt = btn.textContent.trim();
-        if (/^[0-9.]$/.test(txt)) {
-          btn.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (txt === '.' && currentVal.includes('.')) return;
-            currentVal += txt;
-            if (statusEl) {
-              statusEl.textContent = `📍 القيمة: [ ${currentVal} ] — المس مكانها بالرسمة`;
-            }
-          }, true);
-        } else if (txt.includes('تصفير') || txt.includes('مسح')) {
-          btn.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            currentVal = currentVal.slice(0, -1);
-            if (statusEl) {
-              statusEl.textContent = currentVal
-                ? `📍 القيمة: [ ${currentVal} ] — المس مكانها بالرسمة`
-                : '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
-            }
-          }, true);
-        }
+    if (!pad) return null;
+    const candidates = Array.from(document.querySelectorAll('input, textarea'))
+      .filter(el => {
+        if (el.type === 'hidden' || el.disabled || el.readOnly) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && !pad.contains(el);
       });
+    return candidates[candidates.length - 1] || null;
+  }
+
+  function trimLastChar(str) {
+    return (str || '').slice(0, -1);
+  }
+
+  function applyBackspace(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') {
+      e.stopImmediatePropagation();
+    }
+
+    const statusEl = document.getElementById('laithNumPadStatus');
+    const inp = getTargetInput();
+
+    if (inp && typeof inp.value === 'string' && inp.value.length > 0) {
+      inp.value = trimLastChar(inp.value);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      if (statusEl) {
+        statusEl.textContent = inp.value
+          ? `📍 القيمة: [ ${inp.value} ] — المس مكانها بالرسمة`
+          : '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
+      }
+      return;
+    }
+
+    if (statusEl) {
+      const m = statusEl.textContent.match(/\[\s*([^\]]*)\s*\]/);
+      if (m && m[1].length > 0) {
+        const nextVal = trimLastChar(m[1]);
+        statusEl.textContent = nextVal
+          ? `📍 القيمة: [ ${nextVal} ] — المس مكانها بالرسمة`
+          : '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
+      }
     }
   }
 
-  if (document.readyState !== 'loading') enhanceNumPadAndLine();
-  else document.addEventListener('DOMContentLoaded', enhanceNumPadAndLine);
+  function hookClearButtons() {
+    const pad = document.getElementById('laithMiniNumPad');
+    if (!pad) return;
+
+    pad.querySelectorAll('button').forEach(btn => {
+      const txt = (btn.textContent || '').trim();
+      if (txt.includes('مسح') || txt.includes('تصفير') || txt === '⌫' || txt === '←') {
+        if (btn.dataset.laithBackHooked) return;
+        btn.dataset.laithBackHooked = '1';
+        ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evName => {
+          btn.addEventListener(evName, applyBackspace, true);
+        });
+      }
+    });
+  }
+
+  hookClearButtons();
+  const observer = new MutationObserver(hookClearButtons);
+  observer.observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true
+  });
 })();
