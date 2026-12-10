@@ -759,7 +759,6 @@
       </form>
     </div>
 
-    <!-- SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON -->
     <div id="smartCalcPanel" class="panel panel-gold hidden stack-md" style="padding:16px;border-color:var(--sky-400);">
       <div class="flex-between">
         <div>
@@ -917,7 +916,6 @@
       </div>
     </div>
 
-    <!-- Manufacturing Inventory Panel -->
     <div id="mfgInventoryBox" class="panel panel-gold hidden stack-md" style="padding:16px;">
       <div class="flex-between">
         <div>
@@ -937,7 +935,6 @@
       <div id="mfgInventoryGrid" class="grid-4" style="margin-top:12px;"></div>
     </div>
 
-    <!-- Purchasing Form Panel -->
     <div id="purchasesBox" class="panel panel-gold hidden" style="padding:16px;">
       <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;color:var(--gold-300);">🧾 تسجيل فاتورة شراء وتغذية مستودع التصنيع</h3>
       <form id="purchaseForm" class="grid-4" style="align-items:end;">
@@ -977,7 +974,6 @@
       <div id="purchasesHistoryGrid" class="grid-3" style="margin-top:16px;"></div>
     </div>
 
-    <!-- Material Prices Panel (Admin Only) -->
     <div id="materialPricesBox" class="panel panel-gold hidden" style="padding:16px;">
       <div class="flex-between" style="margin-bottom:12px;">
         <div>
@@ -1270,7 +1266,7 @@
     </div>
   </section>
 
-  <!-- ORDER EDITOR MODAL WITH PAPER & PEN SKETCHPAD + MULTI-PHOTOS + DEPARTMENT NOTES -->
+  <!-- ORDER EDITOR MODAL -->
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
@@ -1335,7 +1331,6 @@
           </div>
         </div>
 
-        <!-- DEDICATED DEPARTMENT NOTES: SOFA / ROOM / UPHOLSTERY -->
         <div style="padding:12px;border-radius:14px;background:rgba(245,158,11,0.08);border:1px solid var(--border-gold);" class="stack-sm">
           <div class="xs bold" style="color:var(--gold-300);">📝 ملاحظات خاصة لكل قسم (طقم / غرفة / تنجيد) — تصل مباشرة لكل ورشة</div>
           <div class="grid-3">
@@ -1369,17 +1364,16 @@
           </div>
         </div>
 
-        <!-- FREEHAND PAPER & PEN SKETCHPAD DIRECTLY INSIDE ORDER CREATION -->
         <div class="sketch-pad-wrap stack-sm">
           <div class="flex-between">
-            <div>
-              <span class="xs bold" style="color:var(--gold-300);">✏️ ورقة وقلم (ارسم خلعة العضاضة أو التفصيل اليدوي هنا مرة واحدة):</span>
-            </div>
+            <span class="xs bold" style="color:var(--gold-300);">✏️ ورقة وقلم (ارسم خلعة العضاضة أو التفصيل اليدوي هنا مرة واحدة):</span>
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
               <button type="button" data-ord-pen="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
               <button type="button" data-ord-pen="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
               <button type="button" data-ord-pen="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
               <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
+              <input id="ordSketchTextInput" type="text" placeholder="رقم أو قياس..." class="inp ltr" style="width:105px;padding:4px 7px;font-size:11px;border-radius:8px;text-align:center;" />
+              <button type="button" id="stampOrdSketchTextBtn" class="btn btn-xs btn-sky">🔤 كتابة بالرسمة</button>
               <button type="button" id="attachOrdSketchBtn" class="btn btn-xs btn-emerald">+ إضافة الرسمة لصور الطلبية</button>
               <button type="button" id="clearOrdSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
             </div>
@@ -1387,7 +1381,6 @@
           <canvas id="orderModalSketchCanvas" class="sketch-canvas" width="760" height="210"></canvas>
         </div>
 
-        <!-- MULTIPLE PHOTOS / DRAWINGS / VIDEOS FOR ORDER -->
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
           <div class="flex-between">
             <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة — تظهر للنجار والمنجد مباشرة)</span>
@@ -2792,7 +2785,7 @@
         return true;
       }
 
-      function renderDepartmentNotesHtml(order, wsKey) {
+      function renderDepartmentNotesHtml(order) {
         const n = order.deptNotes || {};
         const rows = [];
         if (n.sofa) rows.push(`<div>🛋️ <strong>ملاحظة الطقم/النجارة:</strong> <span style="color:#fef08a;">${n.sofa}</span></div>`);
@@ -3004,7 +2997,7 @@
                 <h4 style="margin:6px 0 2px;font-size:16px;font-weight:900;color:#fff;">${order.model}</h4>
                 <div class="xs muted">${order.customerName} • <span class="ltr">${order.phone}</span></div>
                 <div class="xs" style="color:#cbd5e1;margin-top:6px;line-height:1.55;">${order.specs}</div>
-                ${renderDepartmentNotesHtml(order, wsKey)}
+                ${renderDepartmentNotesHtml(order)}
 
                 ${isWorkshop ? `
                   <div style="margin-top:10px;padding:10px;border-radius:14px;background:#080b11;border:1px solid var(--border-subtle);" class="stack-sm">
@@ -3369,7 +3362,7 @@
                     <h4 style="margin:6px 0 2px;font-size:15px;font-weight:900;">${o.model}</h4>
                     <div class="xs muted">${o.customerName} • <span class="ltr">${o.phone}</span> • ${o.area}</div>
                     <div class="xs" style="margin-top:6px;color:#cbd5e1;">${o.specs}</div>
-                    ${renderDepartmentNotesHtml(o, 'admin')}
+                    ${renderDepartmentNotesHtml(o)}
 
                     <div style="margin-top:10px;padding:9px;border-radius:12px;background:#080b11;border:1px solid var(--border-subtle);" class="xs stack-sm">
                       <div class="flex-between"><span>تكلفة المواد: <strong>${formatCurrency(c.materialsUsd)}</strong></span><span>أجرة الفني: <strong>${formatCurrency(c.wageUsd)}</strong></span></div>
@@ -3601,7 +3594,7 @@
               </select>
             </div>
 
-            ${renderDepartmentNotesHtml(o, 'detail')}
+            ${renderDepartmentNotesHtml(o)}
 
             <div style="padding:12px;border-radius:14px;background:#080b11;border:1px solid var(--border-gold);" class="stack-sm">
               <div class="bold" style="color:var(--gold-300);">📊 كشف التكلفة الفعلية والمواد:</div>
@@ -3638,6 +3631,31 @@
         });
         document.getElementById('clearOrdSketchBtn').addEventListener('click', clearOrderSketchCanvas);
         document.getElementById('attachOrdSketchBtn').addEventListener('click', attachOrderSketchToDraft);
+
+        const stampBtn = document.getElementById('stampOrdSketchTextBtn');
+        if (stampBtn) {
+          stampBtn.addEventListener('click', () => {
+            const txtInp = document.getElementById('ordSketchTextInput');
+            const canvas = document.getElementById('orderModalSketchCanvas');
+            if (!txtInp || !canvas) return;
+            const val = txtInp.value.trim();
+            if (!val) {
+              showToast('اكتب الرقم أو القياس أولاً');
+              return;
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
+            ctx.fillStyle = orderSketchColor || '#fbbf24';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(val, canvas.width / 2, canvas.height / 2);
+            ctx.restore();
+            orderSketchHasStroke = true;
+            txtInp.value = '';
+            showToast(`تمت كتابة "${val}" على الرسمة`);
+          });
+        }
 
         document.getElementById('headerBrandBtn').addEventListener('click', () => {
           if (!session) return;
@@ -4528,7 +4546,6 @@
             upholstery: document.getElementById('ordNoteUphInput').value.trim()
           };
 
-          // Auto-attach unsaved sketch if user drew on the pad and clicked save directly
           if (orderSketchHasStroke) {
             const skCanvas = document.getElementById('orderModalSketchCanvas');
             if (skCanvas) {
@@ -4765,51 +4782,6 @@
         boot();
       }
     })();
- <script>
-  (function () {
-    function mountSketchTextStamper() {
-      const clearBtn = document.getElementById('clearOrdSketchBtn');
-      const canvas = document.getElementById('orderModalSketchCanvas');
-      if (!clearBtn || !canvas || document.getElementById('stampOrdSketchTextBtn')) return;
-
-      const inp = document.createElement('input');
-      inp.id = 'ordSketchTextInput';
-      inp.type = 'text';
-      inp.placeholder = 'رقم أو قياس...';
-      inp.className = 'inp ltr';
-      inp.style.cssText = 'width:105px;padding:4px 7px;font-size:11px;border-radius:8px;text-align:center;';
-
-      const btn = document.createElement('button');
-      btn.id = 'stampOrdSketchTextBtn';
-      btn.type = 'button';
-      btn.className = 'btn btn-xs btn-sky';
-      btn.textContent = '🔤 كتابة بالرسمة';
-
-      clearBtn.parentNode.insertBefore(inp, clearBtn);
-      clearBtn.parentNode.insertBefore(btn, clearBtn);
-
-      btn.addEventListener('click', function () {
-        const val = inp.value.trim();
-        if (!val) return;
-        const ctx = canvas.getContext('2d');
-        ctx.save();
-        ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
-        ctx.fillStyle = '#fbbf24';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(val, canvas.width / 2, canvas.height / 2);
-        ctx.restore();
-        inp.value = '';
-      });
-    }
-
-    const obs = new MutationObserver(mountSketchTextStamper);
-    obs.observe(document.body, { childList: true, subtree: true });
-    if (document.readyState !== 'loading') mountSketchTextStamper();
-    else document.addEventListener('DOMContentLoaded', mountSketchTextStamper);
-  })();
-</script>
-
   </script>
 </body>
 </html>
