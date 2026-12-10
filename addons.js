@@ -2,7 +2,8 @@
   'use strict';
 
   const historyStack = [];
-  const MAX_HISTORY = 30;
+  const MAX_HISTORY = 40;
+  let lastSavedUrl = '';
 
   function findDrawingCanvas() {
     const canvases = Array.from(document.querySelectorAll('canvas'));
@@ -15,18 +16,19 @@
     if (!canvas || canvas.width === 0 || canvas.height === 0) return;
     try {
       const dataUrl = canvas.toDataURL('image/png');
-      const last = historyStack[historyStack.length - 1];
-      if (last !== dataUrl) {
+      if (dataUrl && dataUrl !== lastSavedUrl) {
         historyStack.push(dataUrl);
+        lastSavedUrl = dataUrl;
         if (historyStack.length > MAX_HISTORY) historyStack.shift();
       }
     } catch (_) {}
   }
 
   function restorePreviousSnapshot(canvas) {
-    if (!canvas || historyStack.length === 0) return false;
+    if (!canvas || historyStack.length <= 1) return false;
     historyStack.pop();
     const prevUrl = historyStack[historyStack.length - 1];
+    lastSavedUrl = prevUrl || '';
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
 
@@ -49,17 +51,19 @@
     if (canvas && !canvas.dataset.laithUndoHooked) {
       canvas.dataset.laithUndoHooked = '1';
       saveSnapshot(canvas);
-      canvas.addEventListener('pointerdown', () => saveSnapshot(canvas), true);
-      canvas.addEventListener('pointerup', () => {
-        setTimeout(() => saveSnapshot(canvas), 40);
-      }, true);
+
+      ['pointerup', 'mouseup', 'touchend', 'click'].forEach(ev => {
+        canvas.addEventListener(ev, () => {
+          setTimeout(() => saveSnapshot(canvas), 80);
+        }, true);
+      });
     }
 
     document.querySelectorAll('button').forEach(btn => {
       const txt = (btn.textContent || '').trim();
       if (txt === 'مسح' && !btn.dataset.laithClearStepHooked) {
         btn.dataset.laithClearStepHooked = '1';
-        btn.addEventListener('click', (e) => {
+        const handler = (e) => {
           const targetCanvas = findDrawingCanvas();
           if (!targetCanvas || historyStack.length <= 1) return;
           e.preventDefault();
@@ -68,14 +72,14 @@
             e.stopImmediatePropagation();
           }
           restorePreviousSnapshot(targetCanvas);
-        }, true);
+        };
+        ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(ev => {
+          btn.addEventListener(ev, handler, true);
+        });
       }
     });
   }
 
   bindCanvasAndEraser();
-  new MutationObserver(bindCanvasAndEraser).observe(document.body || document.documentElement, {
-    childList: true,
-    subtree: true
-  });
+  setInterval(bindCanvasAndEraser, 1000);
 })();
