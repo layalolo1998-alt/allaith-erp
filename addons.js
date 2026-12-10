@@ -143,6 +143,13 @@
       }
     } catch (_) {}
   }
+(function () {
+  'use strict';
+  const manifestLink = document.getElementById('pwaManifestLink');
+  if (manifestLink) manifestLink.setAttribute('href', './manifest.json');
+  const appleIcon = document.getElementById('pwaAppleIcon');
+  if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
+})();
 
   setTimeout(checkForAppUpdate, 2000);
   setInterval(checkForAppUpdate, 60000);
