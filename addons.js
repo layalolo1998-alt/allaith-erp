@@ -1,74 +1,80 @@
 (function () {
   'use strict';
 
-  function getTargetInput() {
-    const pad = document.getElementById('laithMiniNumPad');
-    if (!pad) return null;
-    const candidates = Array.from(document.querySelectorAll('input, textarea'))
-      .filter(el => {
-        if (el.type === 'hidden' || el.disabled || el.readOnly) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && !pad.contains(el);
-      });
-    return candidates[candidates.length - 1] || null;
+  const historyStack = [];
+  const MAX_HISTORY = 30;
+
+  function findDrawingCanvas() {
+    const canvases = Array.from(document.querySelectorAll('canvas'));
+    if (!canvases.length) return null;
+    canvases.sort((a, b) => (b.width * b.height) - (a.width * a.height));
+    return canvases[0];
   }
 
-  function trimLastChar(str) {
-    return (str || '').slice(0, -1);
-  }
-
-  function applyBackspace(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (typeof e.stopImmediatePropagation === 'function') {
-      e.stopImmediatePropagation();
-    }
-
-    const statusEl = document.getElementById('laithNumPadStatus');
-    const inp = getTargetInput();
-
-    if (inp && typeof inp.value === 'string' && inp.value.length > 0) {
-      inp.value = trimLastChar(inp.value);
-      inp.dispatchEvent(new Event('input', { bubbles: true }));
-      inp.dispatchEvent(new Event('change', { bubbles: true }));
-      if (statusEl) {
-        statusEl.textContent = inp.value
-          ? `📍 القيمة: [ ${inp.value} ] — المس مكانها بالرسمة`
-          : '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
+  function saveSnapshot(canvas) {
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const last = historyStack[historyStack.length - 1];
+      if (last !== dataUrl) {
+        historyStack.push(dataUrl);
+        if (historyStack.length > MAX_HISTORY) historyStack.shift();
       }
-      return;
-    }
-
-    if (statusEl) {
-      const m = statusEl.textContent.match(/\[\s*([^\]]*)\s*\]/);
-      if (m && m[1].length > 0) {
-        const nextVal = trimLastChar(m[1]);
-        statusEl.textContent = nextVal
-          ? `📍 القيمة: [ ${nextVal} ] — المس مكانها بالرسمة`
-          : '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
-      }
-    }
+    } catch (_) {}
   }
 
-  function hookClearButtons() {
-    const pad = document.getElementById('laithMiniNumPad');
-    if (!pad) return;
+  function restorePreviousSnapshot(canvas) {
+    if (!canvas || historyStack.length === 0) return false;
+    historyStack.pop();
+    const prevUrl = historyStack[historyStack.length - 1];
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
 
-    pad.querySelectorAll('button').forEach(btn => {
+    if (!prevUrl) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return true;
+    }
+
+    const img = new Image();
+    img.onload = function () {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = prevUrl;
+    return true;
+  }
+
+  function bindCanvasAndEraser() {
+    const canvas = findDrawingCanvas();
+    if (canvas && !canvas.dataset.laithUndoHooked) {
+      canvas.dataset.laithUndoHooked = '1';
+      saveSnapshot(canvas);
+      canvas.addEventListener('pointerdown', () => saveSnapshot(canvas), true);
+      canvas.addEventListener('pointerup', () => {
+        setTimeout(() => saveSnapshot(canvas), 40);
+      }, true);
+    }
+
+    document.querySelectorAll('button').forEach(btn => {
       const txt = (btn.textContent || '').trim();
-      if (txt.includes('مسح') || txt.includes('تصفير') || txt === '⌫' || txt === '←') {
-        if (btn.dataset.laithBackHooked) return;
-        btn.dataset.laithBackHooked = '1';
-        ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evName => {
-          btn.addEventListener(evName, applyBackspace, true);
-        });
+      if (txt === 'مسح' && !btn.dataset.laithClearStepHooked) {
+        btn.dataset.laithClearStepHooked = '1';
+        btn.addEventListener('click', (e) => {
+          const targetCanvas = findDrawingCanvas();
+          if (!targetCanvas || historyStack.length <= 1) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === 'function') {
+            e.stopImmediatePropagation();
+          }
+          restorePreviousSnapshot(targetCanvas);
+        }, true);
       }
     });
   }
 
-  hookClearButtons();
-  const observer = new MutationObserver(hookClearButtons);
-  observer.observe(document.body || document.documentElement, {
+  bindCanvasAndEraser();
+  new MutationObserver(bindCanvasAndEraser).observe(document.body || document.documentElement, {
     childList: true,
     subtree: true
   });
