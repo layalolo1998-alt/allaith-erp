@@ -539,6 +539,31 @@
       object-fit: cover;
       border: 1.5px solid var(--gold-400);
     }
+    /* Paper & Pen Freehand Sketchpad Canvas */
+    .sketch-pad-wrap {
+      background: #070b14;
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      border-radius: 16px;
+      padding: 10px;
+    }
+    .sketch-canvas {
+      width: 100%;
+      height: 230px;
+      background: #0f172a;
+      border-radius: 12px;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .dept-note-box {
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: #080b11;
+      border: 1px solid rgba(251, 191, 36, 0.24);
+      font-size: 11px;
+      line-height: 1.55;
+    }
   </style>
 </head>
 <body>
@@ -676,7 +701,7 @@
     <div id="launcherGrid" class="poster-grid-2x6"></div>
   </section>
 
-  <!-- VIEW 2: WORKSHOPS, CALCULATORS, INVENTORIES, PURCHASES, MATERIAL PRICES -->
+  <!-- VIEW 2: WORKSHOPS, CALCULATORS, SKETCHPAD, INVENTORIES, PURCHASES, PRICES -->
   <section id="workspaceView" class="app-main hidden stack-md">
     <div id="workspaceHeaderCard" class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -691,12 +716,39 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="toggleSketchpadBtn" type="button" class="btn btn-sm btn-emerald hidden">✏️ ورقة وقلم (رسم حر)</button>
           <button id="toggleSmartCalcBtn" type="button" class="btn btn-sm btn-sky hidden">📐 حاسبة التصنيع ومخطط القص والقياسات</button>
           <button id="toggleQuickAddMatWsBtn" type="button" class="btn btn-sm btn-gold hidden">+ إضافة مادة جديدة للقسم</button>
           <div id="wsSearchWrap" style="min-width:210px;flex:1;max-width:300px;">
             <input id="wsSearchInput" type="text" placeholder="بحث برقم الطلب، الموديل، الزبون..." class="inp" />
           </div>
         </div>
+      </div>
+
+      <!-- PAPER & PEN FREEHAND SKETCHPAD (FOR CUTOUTS / CHISEL / DETAILS) -->
+      <div id="workshopSketchpadPanel" class="sketch-pad-wrap hidden stack-sm" style="margin-top:12px;">
+        <div class="flex-between">
+          <div>
+            <strong class="small" style="color:var(--gold-300);">✏️ لوحة «ورقة وقلم» للرسم اليدوي الحر</strong>
+            <span class="xs muted" style="margin-right:8px;">ارسم خلعة العضاضة أو أي تفصيل يدوي واحفظه مباشرة كصورة ضمن الطلبية</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" data-pen-color="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
+            <button type="button" data-pen-color="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
+            <button type="button" data-pen-color="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
+            <button type="button" data-pen-color="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
+            <select id="sketchOrderTargetSelect" class="sel" style="width:auto;padding:5px 8px;font-size:11px;"></select>
+            <button type="button" id="saveSketchToOrderBtn" class="btn btn-xs btn-emerald">💾 حفظ الرسمة للطلبية</button>
+            <button type="button" id="clearSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
+            <button type="button" id="closeSketchpadBtn" class="btn btn-xs btn-ghost">✕</button>
+          </div>
+        </div>
+        <canvas id="workshopSketchCanvas" class="sketch-canvas" width="900" height="230"></canvas>
+      </div>
+
+      <div id="lowStockAlertBar" class="hidden" style="margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(225,29,72,0.16);border:1px solid rgba(251,113,133,0.45);">
+        <span class="xs bold" style="color:#fda4af;">⚠️ تنبيه انخفاض رصيد مواد بالمستودع: </span>
+        <span id="lowStockAlertText" class="xs" style="color:#ffe4e6;"></span>
       </div>
 
       <form id="wsQuickNewMatForm" class="hidden grid-4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);align-items:end;">
@@ -727,9 +779,7 @@
       </form>
     </div>
 
-    <!-- ===================================================================
-         SMART MANUFACTURING CALCULATORS + BASE REFERENCE PHOTO + PIECE BUILDER
-         =================================================================== -->
+    <!-- SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON -->
     <div id="smartCalcPanel" class="panel panel-gold hidden stack-md" style="padding:16px;border-color:var(--sky-400);">
       <div class="flex-between">
         <div>
@@ -743,7 +793,6 @@
         </div>
       </div>
 
-      <!-- A) ROOM & WARDROBE BOARD CUTTING CALCULATOR -->
       <div id="calcRoomSection" class="hidden stack-md">
         <div class="grid-4">
           <div>
@@ -800,14 +849,16 @@
           <div class="blueprint-box stack-sm">
             <div class="flex-between">
               <strong class="xs" style="color:var(--sky-400);">📐 مخطط قص الألواح وتوزيع القطع بالقياسات (سم):</strong>
-              <button type="button" id="downloadRoomBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ المخطط كصورة</button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="shareRoomBlueprintWaBtn" class="btn btn-xs btn-emerald">📲 واتساب</button>
+                <button type="button" id="downloadRoomBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ صورة</button>
+              </div>
             </div>
             <div id="roomBlueprintSvgWrap"></div>
           </div>
         </div>
       </div>
 
-      <!-- B) SOFA & UPHOLSTERY PIECE BUILDER + SIDE PROFILE + FOAM/FABRIC/DACRON CALCULATOR -->
       <div id="calcSofaSection" class="hidden stack-md">
         <div class="grid-4">
           <div>
@@ -855,7 +906,6 @@
           </div>
         </div>
 
-        <!-- Added Custom Pieces Chips Bar -->
         <div id="scAddedPiecesBar" class="panel stack-sm" style="padding:10px 12px;background:#080b11;">
           <div class="flex-between">
             <span class="xs bold" style="color:var(--gold-300);">🧩 القطع المضافة في هذه الحسبة (يمكن إضافة ثلاثية ثم مفردة ثم ثنائية...):</span>
@@ -876,7 +926,10 @@
           <div class="blueprint-box stack-sm">
             <div class="flex-between">
               <strong class="xs" style="color:var(--sky-400);">📐 مخطط طبعة الجنب والهيكل بالقياسات (مرجع النجار والمنجد):</strong>
-              <button type="button" id="downloadSofaBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ طبعة الجنب كصورة</button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="shareSofaBlueprintWaBtn" class="btn btn-xs btn-emerald">📲 واتساب</button>
+                <button type="button" id="downloadSofaBlueprintBtn" class="btn btn-xs btn-sky">⬇️ حفظ صورة</button>
+              </div>
             </div>
             <div id="sofaBlueprintSvgWrap"></div>
           </div>
@@ -1048,13 +1101,13 @@
     <div id="adminTabOrders" class="stack-md">
       <div class="grid-stats">
         <div class="panel" style="padding:14px;">
-          <div class="xs muted">إجمالي مبيعات الطلبيات</div>
-          <div id="statTotalSales" class="black" style="font-size:20px;margin-top:4px;">$0</div>
+          <div class="xs muted">الطلبيات قيد التصنيع والتجهيز</div>
+          <div id="statTotalSales" class="black" style="font-size:20px;margin-top:4px;">0 طلب</div>
         </div>
         <div class="panel" style="padding:14px;">
-          <div class="xs" style="color:var(--emerald-400);">المقبوض (كاش / شام كاش)</div>
-          <div id="statTotalPaid" class="black" style="font-size:20px;color:var(--emerald-400);margin-top:4px;">$0</div>
-          <div id="statTotalDue" class="xs bold" style="color:var(--gold-300);margin-top:2px;">المتبقي: $0</div>
+          <div class="xs" style="color:var(--emerald-400);">القطع الجاهزة بصالة المعمل</div>
+          <div id="statTotalPaid" class="black" style="font-size:20px;color:var(--emerald-400);margin-top:4px;">0 قطعة</div>
+          <div id="statTotalDue" class="xs bold" style="color:var(--gold-300);margin-top:2px;">في صالة المعمل</div>
         </div>
         <div class="panel" style="padding:14px;">
           <div class="xs" style="color:#fda4af;">التكلفة الفعلية (مواد + أجور معتمدة)</div>
@@ -1062,8 +1115,8 @@
           <div id="statPendingWages" class="xs bold" style="color:var(--gold-300);margin-top:2px;">أجور بانتظار اعتمادك: $0</div>
         </div>
         <div class="panel panel-gold" style="padding:14px;">
-          <div class="xs" style="color:var(--gold-300);">صافي الربح الإجمالي</div>
-          <div id="statNetProfit" class="black" style="font-size:20px;color:var(--gold-300);margin-top:4px;">$0</div>
+          <div class="xs" style="color:var(--gold-300);">أصناف مستودع التصنيع</div>
+          <div id="statNetProfit" class="black" style="font-size:20px;color:var(--gold-300);margin-top:4px;">0 صنف</div>
         </div>
       </div>
 
@@ -1079,7 +1132,7 @@
       </div>
 
       <div class="panel" style="padding:16px;border-color:rgba(52,211,153,0.45);">
-        <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;color:var(--emerald-400);">🏛️ تكلفة قطع صالة المبيع (لمعرفة تكلفتها الدقيقة قبل البيع وتنزيلها على حساب عميل)</h3>
+        <h3 style="margin:0 0 10px;font-size:15px;font-weight:900;color:var(--emerald-400);">🏛️ تكلفة قطع صالة المبيع (لمعرفة تكلفتها الدقيقة قبل البيع)</h3>
         <div id="adminShowroomCostsGrid" class="grid-3"></div>
       </div>
 
@@ -1241,7 +1294,7 @@
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
-        <h3 id="orderModalTitle" style="margin:0;font-size:16px;font-weight:900;color:var(--gold-300);">إضافة / تعديل طلبية تفصيل</h3>
+        <h3 id="orderModalTitle" style="margin:0;font-size:16px;font-weight:900;color:var(--gold-300);">إضافة / تعديل طلبية تصنيع</h3>
         <button id="closeOrderModalBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
       </div>
 
@@ -1253,7 +1306,7 @@
             <label class="lbl">وجهة القطعة *</label>
             <select id="ordDestSelect" class="sel">
               <option value="customer">طلبية تفصيل باسم عميل</option>
-              <option value="showroom_stock">قطعة جاهزة لصالة المبيع</option>
+              <option value="showroom_stock">قطعة جاهزة لصالة المعمل</option>
             </select>
           </div>
           <div>
@@ -1293,12 +1346,31 @@
 
         <div class="grid-2">
           <div>
-            <label class="lbl">مواصفات المواد (خشب سويد، زان، قشر سنديان، إسفنج، قماش، داكرون)</label>
+            <label class="lbl">مواصفات المواد الأساسية</label>
             <input id="ordSpecsInput" type="text" value="خشب سويد، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي" class="inp" />
           </div>
           <div>
             <label class="lbl">الفني / النجار المسؤول *</label>
             <input id="ordArtisanInput" type="text" required placeholder="مثال: أبو عبده" class="inp" />
+          </div>
+        </div>
+
+        <!-- DEDICATED DEPARTMENT NOTES: SOFA / ROOM / UPHOLSTERY -->
+        <div style="padding:12px;border-radius:14px;background:rgba(245,158,11,0.08);border:1px solid var(--border-gold);" class="stack-sm">
+          <div class="xs bold" style="color:var(--gold-300);">📝 ملاحظات خاصة لكل قسم (طقم / غرفة / تنجيد)</div>
+          <div class="grid-3">
+            <div>
+              <label class="lbl">ملاحظات الطقم / النجارة</label>
+              <input id="ordNoteSofaInput" type="text" placeholder="مثال: خلعة عضاضة، تدعيم زاوية..." class="inp" />
+            </div>
+            <div>
+              <label class="lbl">ملاحظات الغرفة</label>
+              <input id="ordNoteRoomInput" type="text" placeholder="مثال: تقسيم درف، هيدروليك، MDF..." class="inp" />
+            </div>
+            <div>
+              <label class="lbl">ملاحظات التنجيد</label>
+              <input id="ordNoteUphInput" type="text" placeholder="مثال: 4 سم سوفت + 6 سم سوبر + داكرون..." class="inp" />
+            </div>
           </div>
         </div>
 
@@ -1317,62 +1389,25 @@
           </div>
         </div>
 
+        <!-- MULTIPLE PHOTOS / DRAWINGS / VIDEOS FOR ORDER -->
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
           <div class="flex-between">
-            <span class="xs bold" style="color:var(--sky-400);">📸 صور وفيديوهات الطلبية وطبعة الجنب (متعددة)</span>
-            <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ اختيار صور / فيديو</label>
+            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة)</span>
+            <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ إضافة صور / فيديو</label>
             <input id="ordMediaFileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
           </div>
           <div id="ordDraftMediaPreview" class="grid-4"></div>
         </div>
 
-        <div style="padding:12px;border-radius:14px;background:rgba(245,158,11,0.08);border:1px solid var(--border-gold);" class="stack-sm">
-          <div class="xs bold" style="color:var(--gold-300);">🔒 الاتفاق المالي والأقساط وسندات الأمانة (حصري لأبو ليث)</div>
-          <div class="grid-4">
-            <div>
-              <label class="lbl">سعر البيع ($)</label>
-              <input id="ordPriceInput" type="number" min="0" step="any" required placeholder="0" class="inp ltr" />
-            </div>
-            <div>
-              <label class="lbl">الدفعة الأولى ($)</label>
-              <input id="ordPaidInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
-            </div>
-            <div>
-              <label class="lbl">الأقساط (بدون فوائد)</label>
-              <select id="ordInstallmentsSelect" class="sel">
-                <option value="0">نقدي / تسليم</option>
-                <option value="2">تقسيط شهرين</option>
-                <option value="3">تقسيط 3 أشهر</option>
-                <option value="4">تقسيط 4 أشهر</option>
-                <option value="6">تقسيط 6 أشهر</option>
-                <option value="12">تقسيط 12 شهر</option>
-              </select>
-            </div>
-            <div>
-              <label class="lbl">أجرة الفني / النجار ($)</label>
-              <input id="ordWageInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
-            </div>
+        <div class="grid-2">
+          <div>
+            <label class="lbl">أجرة الفني / النجار ($)</label>
+            <input id="ordWageInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
           </div>
-
-          <div class="grid-3">
-            <div>
-              <label class="lbl">تكلفة إضافية يدوية ($)</label>
-              <input id="ordExtraCostInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
-            </div>
-            <div>
-              <label class="lbl">سندات الأمانة</label>
-              <select id="ordAmanatSelect" class="sel">
-                <option value="سندات أمانة محفوظة">سندات أمانة محفوظة</option>
-                <option value="تُوقّع عند التسليم">تُوقّع عند التسليم</option>
-                <option value="نقدي بدون سندات">نقدي بدون سندات</option>
-              </select>
-            </div>
-            <div>
-              <label class="lbl">وسيلة الدفع / شام كاش</label>
-              <input id="ordPayNoteInput" type="text" placeholder="نقدي أو شام كاش" class="inp" />
-            </div>
+          <div>
+            <label class="lbl">تكلفة إضافية يدوية ($)</label>
+            <input id="ordExtraCostInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
           </div>
-          <div id="ordCalcSummaryLine" class="xs bold" style="color:var(--gold-300);"></div>
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
@@ -1558,9 +1593,11 @@
       let deferredPwaPrompt = null;
       let pendingPosterPhotoKey = null;
       let firebasePushTimer = null;
-      let suppressNextFirebasePull = false;
       let calcReferencePhotoUrl = '';
       let customAddedPieces = [];
+      let activePenColor = '#fbbf24';
+      let isDrawingSketch = false;
+      let lastSketchPt = null;
 
       function setSyncPillState(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
@@ -1570,7 +1607,7 @@
       }
 
       function pushDbToFirebase() {
-        if (!db || suppressNextFirebasePull) return;
+        if (!db) return;
         setSyncPillState('syncing', '🔄 جاري المزامنة...');
         try {
           fetch(FIREBASE_DB_URL + FIREBASE_NODE_PATH, {
@@ -1580,7 +1617,7 @@
           })
             .then(res => {
               if (res.ok) setSyncPillState('ok', '☁️ متزامن مع Firebase');
-              else setSyncPillState('warn', '💾 حفظ محلي (Firebase مقيد)');
+              else setSyncPillState('warn', '💾 حفظ محلي');
             })
             .catch(() => {
               setSyncPillState('warn', '💾 حفظ محلي');
@@ -1771,11 +1808,11 @@
       // 3. DEFINITIONS FOR ALL 12 SECTIONS & RBAC SCOPES
       // =====================================================================
       const SECTIONS_META = [
-        { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والحسابات', icon: '👑', cls: 'tile-admin' },
-        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والصالونات', icon: '🛋️', cls: '' },
+        { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والتكاليف', icon: '👑', cls: 'tile-admin' },
+        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والرسم اليدوي', icon: '🛋️', cls: '' },
         { key: 'room_carpentry', title: 'نجارة غرف ونجارة عامة', subtitle: 'غرف النوم والخزائن ومخطط قص الألواح', icon: '🛏️', cls: '' },
         { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش والداكرون', icon: '🧵', cls: '' },
-        { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد وتعديل الخامات والألواح والإكسسوارات', icon: '📦', cls: '' },
+        { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد وتعديل الخامات وتنبيه النواقص', icon: '📦', cls: '' },
         { key: 'inv_ready', title: 'مستودع بضاعة للتجهيز والتسليم', subtitle: 'تغليف وتجهيز القطع للتسليم', icon: '🚚', cls: '' },
         { key: 'showroom', title: 'صالة المبيع', subtitle: 'القطع الجاهزة للعرض والتسليم', icon: '🏛️', cls: 'tile-crimson' },
         { key: 'purchases', title: 'قسم المشتريات', subtitle: 'فواتير التوريد وتغذية المستودع', icon: '🧾', cls: '' },
@@ -1820,7 +1857,7 @@
       };
 
       // =====================================================================
-      // 4. INITIAL SAMPLE DATA, ZERO-START & STATE MANAGEMENT
+      // 4. INITIAL DATA, ZERO-START & STATE MANAGEMENT (PRODUCTION FOCUSED)
       // =====================================================================
       function dateOffset(days) {
         const d = new Date();
@@ -1832,20 +1869,6 @@
         const d = new Date();
         return d.toLocaleDateString('ar-SY', { day: 'numeric', month: 'short' }) + ' - ' +
           d.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' });
-      }
-
-      function createSampleIllustration(title, sub, c1, c2) {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="320" viewBox="0 0 560 320">
-          <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
-          <rect width="560" height="320" fill="url(#bg)"/>
-          <rect x="95" y="120" width="370" height="90" rx="24" fill="#881337" stroke="#fbbf24" stroke-width="4"/>
-          <rect x="65" y="148" width="52" height="92" rx="18" fill="#680922" stroke="#fde68a" stroke-width="3"/>
-          <rect x="443" y="148" width="52" height="92" rx="18" fill="#680922" stroke="#fde68a" stroke-width="3"/>
-          <rect x="20" y="20" width="520" height="64" rx="14" fill="#06080e" fill-opacity="0.72"/>
-          <text x="522" y="48" text-anchor="end" fill="#fbbf24" font-family="Arial, sans-serif" font-size="20" font-weight="bold">${title}</text>
-          <text x="522" y="72" text-anchor="end" fill="#e2e8f0" font-family="Arial, sans-serif" font-size="13">${sub}</text>
-        </svg>`;
-        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       }
 
       function buildDefaultDb() {
@@ -1873,88 +1896,8 @@
             { id: 'M-9', name: 'داكرون / فايبر تنجيد', unit: 'كغ', qty: 40, unitPrice: 4, category: 'upholstery' },
             { id: 'M-10', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, category: 'hardware' }
           ],
-          purchases: [
-            { id: 'P-101', matId: 'M-1', matName: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 30, unitPrice: 5.5, totalUsd: 165, supplier: 'مستودع جرمانا للأخشاب', date: dateOffset(-2) }
-          ],
-          orders: [
-            {
-              id: 'ORD-701',
-              destinationType: 'customer',
-              customerName: 'طارق العلي',
-              phone: '0933-512-300',
-              area: 'دمشق - جرمانا',
-              category: 'طقم سبور',
-              model: 'طقم سبور ملكي موديل 40 (تفصيل عند الطلب)',
-              specs: 'خشب سويد متين، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي',
-              artisan: 'أبو عبده',
-              pickupDate: dateOffset(1),
-              deliveryDate: dateOffset(4),
-              duration: '4 أيام',
-              stage: 'sofa_carpentry',
-              started: true,
-              progressPct: 35,
-              upholsteryStageIdx: 0,
-              consumed: [
-                { matId: 'M-1', name: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 16, section: 'نجارة الطقومة' }
-              ],
-              approvalStatus: 'in_progress',
-              media: [
-                { type: 'image', name: 'موديل طقم سبور 40', url: createSampleIllustration('طقم سبور ملكي موديل 40', 'تفصيل عند الطلب • جرمانا', '#450a0a', '#0f172a') }
-              ],
-              financials: {
-                totalPriceUsd: 820,
-                paidUsd: 420,
-                installmentMonths: 4,
-                wageUsd: 150,
-                extraCostUsd: 0,
-                amanatStatus: 'سندات أمانة محفوظة',
-                payNote: 'دفعة أولى + تقسيط بدون فوائد في دمشق وريفها',
-                installments: [
-                  { num: 1, dueDate: dateOffset(30), amountUsd: 100, paid: false },
-                  { num: 2, dueDate: dateOffset(60), amountUsd: 100, paid: false },
-                  { num: 3, dueDate: dateOffset(90), amountUsd: 100, paid: false },
-                  { num: 4, dueDate: dateOffset(120), amountUsd: 100, paid: false }
-                ]
-              },
-              history: [{ text: 'إنشاء طلبية تفصيل وإرسالها إلى نجارة الطقومة', time: nowStamp() }]
-            },
-            {
-              id: 'ORD-702',
-              destinationType: 'customer',
-              customerName: 'مازن الدمشقي',
-              phone: '0944-802-119',
-              area: 'ريف دمشق - أشرفية صحنايا',
-              category: 'غرفة نوم',
-              model: 'غرفة نوم رئيسية موديل 52 (تفصيل عند الطلب)',
-              specs: 'خشب سويد + لامايكا ألماني + كبس لاتيه + قشر سنديان + هيدروليك ومفرش MDF للسرير المزدوج',
-              artisan: 'أبو رياض',
-              pickupDate: dateOffset(0),
-              deliveryDate: dateOffset(3),
-              duration: '5 أيام',
-              stage: 'room_carpentry',
-              started: true,
-              progressPct: 70,
-              upholsteryStageIdx: 0,
-              consumed: [
-                { matId: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 9, section: 'نجارة غرف ونجارة عامة' }
-              ],
-              approvalStatus: 'in_progress',
-              media: [
-                { type: 'image', name: 'غرفة نوم موديل 52', url: createSampleIllustration('غرفة نوم موديل 52', 'لامايكا ألماني + هيدروليك + MDF', '#7c2d12', '#090d16') }
-              ],
-              financials: {
-                totalPriceUsd: 1150,
-                paidUsd: 550,
-                installmentMonths: 3,
-                wageUsd: 220,
-                extraCostUsd: 0,
-                amanatStatus: 'سندات أمانة محفوظة',
-                payNote: 'شام كاش + سندات أمانة',
-                installments: []
-              },
-              history: [{ text: 'توجيه غرفة النوم إلى قسم نجارة غرف ونجارة عامة', time: nowStamp() }]
-            }
-          ],
+          purchases: [],
+          orders: [],
           workers: [
             {
               id: 'W-1',
@@ -2058,7 +2001,7 @@
       }
 
       // =====================================================================
-      // 5. CURRENCY & AUTOMATIC CALCULATIONS
+      // 5. CURRENCY & COSTING CALCULATIONS
       // =====================================================================
       function isAdminUser() {
         return !!(session && session.type === 'admin');
@@ -2179,6 +2122,82 @@
           el.style.transition = 'opacity 0.25s ease';
           setTimeout(() => el.remove(), 260);
         }, 3000);
+      }
+
+      function getLowStockItems() {
+        return (db.inventory || []).filter(m => Number(m.qty || 0) <= 5);
+      }
+
+      // =====================================================================
+      // 5B. PAPER & PEN SKETCHPAD CONTROLLER
+      // =====================================================================
+      function initSketchpadCanvas() {
+        const canvas = document.getElementById('workshopSketchCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const getPos = (ev) => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+          const clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+          return {
+            x: ((clientX - rect.left) / rect.width) * canvas.width,
+            y: ((clientY - rect.top) / rect.height) * canvas.height
+          };
+        };
+
+        const startDraw = (ev) => {
+          ev.preventDefault();
+          isDrawingSketch = true;
+          lastSketchPt = getPos(ev);
+        };
+
+        const moveDraw = (ev) => {
+          if (!isDrawingSketch || !lastSketchPt) return;
+          ev.preventDefault();
+          const pt = getPos(ev);
+          ctx.strokeStyle = activePenColor;
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(lastSketchPt.x, lastSketchPt.y);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+          lastSketchPt = pt;
+        };
+
+        const endDraw = () => {
+          isDrawingSketch = false;
+          lastSketchPt = null;
+        };
+
+        canvas.addEventListener('pointerdown', startDraw);
+        canvas.addEventListener('pointermove', moveDraw);
+        window.addEventListener('pointerup', endDraw);
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', moveDraw, { passive: false });
+        canvas.addEventListener('touchend', endDraw);
+      }
+
+      function clearSketchCanvas() {
+        const canvas = document.getElementById('workshopSketchCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function populateSketchOrderSelect() {
+        const sel = document.getElementById('sketchOrderTargetSelect');
+        if (!sel) return;
+        if (!db.orders || db.orders.length === 0) {
+          sel.innerHTML = `<option value="">لا توجد طلبية نشطة</option>`;
+          return;
+        }
+        sel.innerHTML = db.orders.map(o => `<option value="${o.id}">#${o.id} — ${o.model}</option>`).join('');
       }
 
       // =====================================================================
@@ -2730,7 +2749,7 @@
       }
 
       // =====================================================================
-      // 11. WORKSPACE VIEW, ALL DESTINATION CHOICES & IN-PLACE MATERIAL EDITING
+      // 11. WORKSPACE VIEW, DEPT NOTES, MULTI-MEDIA, PAUSE/DELETE & ROUTES
       // =====================================================================
       function openMaterialEditorModal(matId) {
         const m = db.inventory.find(x => x.id === matId);
@@ -2758,20 +2777,36 @@
         return true;
       }
 
+      function renderDepartmentNotesHtml(order) {
+        const n = order.deptNotes || {};
+        const sofaNote = n.sofa || '';
+        const roomNote = n.room || '';
+        const uphNote = n.upholstery || '';
+        if (!sofaNote && !roomNote && !uphNote) return '';
+        return `
+          <div class="dept-note-box stack-sm" style="margin-top:8px;">
+            <div class="bold" style="color:var(--gold-300);">📝 ملاحظات الأقسام الخاصة:</div>
+            ${sofaNote ? `<div>🛋️ <strong>الطقم / النجارة:</strong> ${sofaNote}</div>` : ''}
+            ${roomNote ? `<div>🛏️ <strong>الغرفة:</strong> ${roomNote}</div>` : ''}
+            ${uphNote ? `<div>🧵 <strong>التنجيد:</strong> ${uphNote}</div>` : ''}
+          </div>
+        `;
+      }
+
       function renderMediaStripHtml(order) {
         const list = Array.isArray(order.media) ? order.media : [];
         return `
           <div style="margin-top:10px;padding:9px;border-radius:13px;background:#080b11;border:1px solid rgba(56,189,248,0.3);">
             <div class="flex-between" style="margin-bottom:6px;">
-              <span class="xs bold" style="color:var(--sky-400);">📸 صور / فيديو (${list.length})</span>
-              <label for="cardMediaUpload-${order.id}" class="btn btn-xs btn-sky">+ تصوير / إرفاق</label>
+              <span class="xs bold" style="color:var(--sky-400);">📸 صور / رسومات / فيديو (${list.length})</span>
+              <label for="cardMediaUpload-${order.id}" class="btn btn-xs btn-sky">+ إضافة صور متعددة</label>
               <input id="cardMediaUpload-${order.id}" type="file" multiple accept="image/*,video/*" data-order-upload="${order.id}" class="hidden" />
             </div>
             ${list.length === 0
-              ? `<div class="xs muted">لا توجد صور مرفقة بعد</div>`
+              ? `<div class="xs muted">يمكنك إرفاق أكثر من صورة أو رسمة يدوية لهذه الطلبية</div>`
               : `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">
                   ${list.map((m, idx) => `
-                    <button type="button" data-open-lb="${order.id}" data-lb-idx="${idx}" style="width:58px;height:46px;border-radius:8px;overflow:hidden;border:1px solid #334155;padding:0;background:#0f172a;cursor:pointer;flex-shrink:0;position:relative;">
+                    <button type="button" data-open-lb="${order.id}" data-lb-idx="${idx}" style="width:62px;height:48px;border-radius:8px;overflow:hidden;border:1px solid #334155;padding:0;background:#0f172a;cursor:pointer;flex-shrink:0;position:relative;">
                       ${m.type === 'video'
                         ? `<video src="${m.url}" style="width:100%;height:100%;object-fit:cover;" muted></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);color:#fff;font-size:12px;">▶</span>`
                         : `<img src="${m.url}" alt="${m.name}" style="width:100%;height:100%;object-fit:cover;" />`
@@ -2795,8 +2830,11 @@
         const ordersGrid = document.getElementById('workspaceOrdersGrid');
         const searchWrap = document.getElementById('wsSearchWrap');
         const calcBtn = document.getElementById('toggleSmartCalcBtn');
+        const sketchBtn = document.getElementById('toggleSketchpadBtn');
         const quickAddMatBtn = document.getElementById('toggleQuickAddMatWsBtn');
         const calcPanel = document.getElementById('smartCalcPanel');
+        const sketchPanel = document.getElementById('workshopSketchpadPanel');
+        const lowStockBar = document.getElementById('lowStockAlertBar');
 
         mfgBox.classList.add('hidden');
         purBox.classList.add('hidden');
@@ -2804,8 +2842,18 @@
         ordersGrid.classList.add('hidden');
         searchWrap.classList.add('hidden');
         calcBtn.classList.add('hidden');
+        sketchBtn.classList.add('hidden');
         quickAddMatBtn.classList.add('hidden');
         calcPanel.classList.add('hidden');
+        sketchPanel.classList.add('hidden');
+
+        const lowItems = getLowStockItems();
+        if (lowItems.length > 0 && (wsKey === 'inv_mfg' || wsKey === 'purchases' || isAdminUser())) {
+          lowStockBar.classList.remove('hidden');
+          document.getElementById('lowStockAlertText').textContent = lowItems.map(x => `${x.name} (${x.qty} ${x.unit})`).join(' • ');
+        } else {
+          lowStockBar.classList.add('hidden');
+        }
 
         if (wsKey === 'inv_mfg') {
           mfgBox.classList.remove('hidden');
@@ -2834,11 +2882,13 @@
         const isWorkshop = ['sofa_carpentry', 'room_carpentry', 'upholstery'].includes(wsKey);
         if (isWorkshop) {
           calcBtn.classList.remove('hidden');
+          sketchBtn.classList.remove('hidden');
           quickAddMatBtn.classList.remove('hidden');
           document.getElementById('calcRoomSection').classList.toggle('hidden', wsKey !== 'room_carpentry');
           document.getElementById('calcSofaSection').classList.toggle('hidden', wsKey === 'room_carpentry');
           renderCalcRefPhotoPreview();
           renderAddedPiecesChips();
+          populateSketchOrderSelect();
         }
 
         searchWrap.classList.remove('hidden');
@@ -2892,7 +2942,6 @@
                 }).join('')}
               </div>`;
 
-          // ALL DESTINATION OPTIONS AVAILABLE EVERYWHERE IN WORKSHOPS & STAGES
           let handoverButtonsHtml = '';
           if (wsKey === 'sofa_carpentry') {
             handoverButtonsHtml = `
@@ -2940,21 +2989,26 @@
           }
 
           return `
-            <article class="panel panel-gold stack-sm" style="padding:15px;display:flex;flex-direction:column;justify-content:space-between;">
+            <article class="panel panel-gold stack-sm" style="padding:15px;display:flex;flex-direction:column;justify-content:space-between;${order.paused ? 'opacity:0.76;border-color:var(--border-crimson);' : ''}">
               <div>
                 <div class="flex-between">
-                  <span class="xs black" style="color:var(--gold-300);">#${order.id}</span>
-                  <span class="badge badge-gold">${order.category}</span>
+                  <span class="xs black" style="color:var(--gold-300);">#${order.id} ${order.paused ? '<span class="badge badge-crimson">⏸️ متوقف مؤقتاً</span>' : ''}</span>
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    <span class="badge badge-gold">${order.category}</span>
+                    <button type="button" data-share-spec-wa="${order.id}" class="btn btn-xs btn-emerald" title="مشاركة المواصفات والقياسات بدون أسعار على واتساب">📋</button>
+                  </div>
                 </div>
                 <h4 style="margin:6px 0 2px;font-size:16px;font-weight:900;color:#fff;">${order.model}</h4>
                 <div class="xs muted">${order.customerName} • <span class="ltr">${order.phone}</span></div>
                 <div class="xs" style="color:#cbd5e1;margin-top:6px;line-height:1.55;">${order.specs}</div>
 
+                ${renderDepartmentNotesHtml(order)}
+
                 ${isWorkshop ? `
                   <div style="margin-top:10px;padding:10px;border-radius:14px;background:#080b11;border:1px solid var(--border-subtle);" class="stack-sm">
                     <div class="flex-between">
-                      <button type="button" data-start-work="${order.id}" class="btn btn-xs ${order.started ? 'btn-emerald' : 'btn-gold'}">
-                        ${order.started ? '▶️ قيد العمل' : '▶️ بدء العمل'}
+                      <button type="button" data-start-work="${order.id}" class="btn btn-xs ${order.started && !order.paused ? 'btn-emerald' : 'btn-gold'}">
+                        ${order.paused ? '▶️ استئناف العمل' : order.started ? '▶️ قيد العمل' : '▶️ بدء العمل'}
                       </button>
                       <span class="badge badge-gold">الإنجاز: ${pct}%</span>
                       <span class="xs muted">المدة: <strong style="color:#fff;">${order.duration || '—'}</strong></span>
@@ -2984,8 +3038,14 @@
                 ${renderMediaStripHtml(order)}
               </div>
 
-              <div style="margin-top:10px;">
+              <div style="margin-top:10px;" class="stack-sm">
                 ${handoverButtonsHtml}
+                ${isAdminUser() ? `
+                  <div class="grid-2" style="padding-top:6px;border-top:1px solid var(--border-subtle);">
+                    <button type="button" data-toggle-pause="${order.id}" class="btn btn-xs btn-ghost">${order.paused ? '▶️ إلغاء الإيقاف' : '⏸️ إيقاف مؤقت'}</button>
+                    <button type="button" data-ws-delete-order="${order.id}" class="btn btn-xs btn-crimson">🗑️ حذف من الورشة</button>
+                  </div>
+                ` : ''}
               </div>
             </article>
           `;
@@ -2995,22 +3055,26 @@
       function renderMfgInventoryGrid() {
         const grid = document.getElementById('mfgInventoryGrid');
         if (!grid) return;
-        grid.innerHTML = db.inventory.map(m => `
-          <div class="panel stack-sm" style="padding:12px;background:#080b11;">
-            <div class="flex-between">
-              <strong class="small" style="color:#fff;">${m.name}</strong>
-              <button type="button" data-edit-mat="${m.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+        grid.innerHTML = db.inventory.map(m => {
+          const isLow = Number(m.qty || 0) <= 5;
+          return `
+            <div class="panel stack-sm" style="padding:12px;background:#080b11;${isLow ? 'border-color:var(--border-crimson);' : ''}">
+              <div class="flex-between">
+                <strong class="small" style="color:#fff;">${m.name}</strong>
+                <button type="button" data-edit-mat="${m.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+              </div>
+              <div class="flex-between">
+                ${isAdminUser() ? `<span class="badge badge-gold">${formatCurrency(m.unitPrice)} / ${m.unit}</span>` : `<span class="badge badge-sky">${m.unit}</span>`}
+                ${isLow ? `<span class="badge badge-crimson">⚠️ رصيد منخفض</span>` : ''}
+              </div>
+              <div class="flex-between" style="margin-top:6px;">
+                <button type="button" data-inv-adj="${m.id}" data-delta="-1" class="btn btn-xs btn-crimson">-1</button>
+                <strong style="font-size:18px;color:${isLow ? '#fda4af' : 'var(--gold-300)'};">${m.qty} <span class="xs muted">${m.unit}</span></strong>
+                <button type="button" data-inv-adj="${m.id}" data-delta="1" class="btn btn-xs btn-emerald">+1</button>
+              </div>
             </div>
-            <div class="flex-between">
-              ${isAdminUser() ? `<span class="badge badge-gold">${formatCurrency(m.unitPrice)} / ${m.unit}</span>` : `<span class="badge badge-sky">${m.unit}</span>`}
-            </div>
-            <div class="flex-between" style="margin-top:6px;">
-              <button type="button" data-inv-adj="${m.id}" data-delta="-1" class="btn btn-xs btn-crimson">-1</button>
-              <strong style="font-size:18px;color:var(--gold-300);">${m.qty} <span class="xs muted">${m.unit}</span></strong>
-              <button type="button" data-inv-adj="${m.id}" data-delta="1" class="btn btn-xs btn-emerald">+1</button>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
       function renderPurchasesSection() {
@@ -3202,16 +3266,15 @@
       }
 
       function renderAdminOrdersPanel() {
-        let salesUsd = 0;
-        let paidUsd = 0;
+        let activeCount = 0;
+        let showroomCount = 0;
         let costUsd = 0;
         let pendingWagesUsd = 0;
 
         db.orders.forEach(o => {
-          const f = o.financials || {};
           const c = computeOrderCostUsd(o);
-          salesUsd += Number(f.totalPriceUsd || 0);
-          paidUsd += Number(f.paidUsd || 0);
+          if (o.stage !== 'delivered') activeCount++;
+          if (o.stage === 'showroom') showroomCount++;
           costUsd += c.materialsUsd;
           if (o.approvalStatus === 'approved') {
             costUsd += c.wageUsd;
@@ -3220,15 +3283,11 @@
           }
         });
 
-        const dueUsd = Math.max(0, salesUsd - paidUsd);
-        const profitUsd = Number((salesUsd - costUsd).toFixed(2));
-
-        document.getElementById('statTotalSales').textContent = formatCurrency(salesUsd);
-        document.getElementById('statTotalPaid').textContent = formatCurrency(paidUsd);
-        document.getElementById('statTotalDue').textContent = 'المتبقي: ' + formatCurrency(dueUsd);
+        document.getElementById('statTotalSales').textContent = activeCount + ' طلب';
+        document.getElementById('statTotalPaid').textContent = showroomCount + ' قطعة';
         document.getElementById('statTotalCost').textContent = formatCurrency(costUsd);
         document.getElementById('statPendingWages').textContent = 'أجور بانتظار اعتمادك: ' + formatCurrency(pendingWagesUsd);
-        document.getElementById('statNetProfit').textContent = formatCurrency(profitUsd);
+        document.getElementById('statNetProfit').textContent = db.inventory.length + ' صنف';
 
         const pendingOrders = db.orders.filter(o => o.approvalStatus === 'pending_admin');
         document.getElementById('pendingApprovalCounter').textContent = pendingOrders.length + ' بانتظار الاعتماد';
@@ -3260,11 +3319,11 @@
                 <div class="panel stack-sm" style="padding:12px;background:#080b11;border-color:rgba(52,211,153,0.4);">
                   <div class="flex-between">
                     <span class="xs black" style="color:var(--gold-300);">#${o.id}</span>
-                    <span class="badge badge-emerald">تكلفة الصالة: ${formatCurrency(c.totalCostUsd)}</span>
+                    <span class="badge badge-emerald">تكلفة التصنيع: ${formatCurrency(c.totalCostUsd)}</span>
                   </div>
                   <strong class="small" style="display:block;">${o.model}</strong>
                   <div class="xs muted">مواد: ${formatCurrency(c.materialsUsd)} • أجرة: ${formatCurrency(c.wageUsd)}</div>
-                  <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-gold" style="width:100%;margin-top:4px;">💰 تسعير / بيع / تعديل</button>
+                  <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-gold" style="width:100%;margin-top:4px;">✏️ تعديل القطعة / التكلفة</button>
                 </div>
               `;
             }).join('');
@@ -3291,33 +3350,34 @@
 
         const allGrid = document.getElementById('adminAllOrdersGrid');
         allGrid.innerHTML = filtered.length === 0
-          ? `<div class="panel small muted" style="grid-column:1/-1;padding:24px;text-align:center;">لا توجد طلبيات مسجلة حالياً (العداد 0).</div>`
+          ? `<div class="panel small muted" style="grid-column:1/-1;padding:24px;text-align:center;">لا توجد طلبيات تصنيع مسجلة حالياً.</div>`
           : filtered.map(o => {
-              const f = o.financials || {};
               const c = computeOrderCostUsd(o);
-              const due = Math.max(0, Number(f.totalPriceUsd || 0) - Number(f.paidUsd || 0));
-              const profit = Number((Number(f.totalPriceUsd || 0) - c.totalCostUsd).toFixed(2));
               return `
                 <article class="panel panel-gold stack-sm" style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
                   <div>
                     <div class="flex-between">
                       <span class="xs black" style="color:var(--gold-300);">#${o.id} • ${STAGE_LABELS[o.stage] || o.stage}</span>
-                      <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+                      <div style="display:flex;gap:4px;">
+                        <button type="button" data-share-spec-wa="${o.id}" class="btn btn-xs btn-emerald" title="مشاركة المواصفات">📋</button>
+                        <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
+                      </div>
                     </div>
                     <h4 style="margin:6px 0 2px;font-size:15px;font-weight:900;">${o.model}</h4>
                     <div class="xs muted">${o.customerName} • <span class="ltr">${o.phone}</span> • ${o.area}</div>
                     <div class="xs" style="margin-top:6px;color:#cbd5e1;">${o.specs}</div>
 
+                    ${renderDepartmentNotesHtml(o)}
+
                     <div style="margin-top:10px;padding:9px;border-radius:12px;background:#080b11;border:1px solid var(--border-subtle);" class="xs stack-sm">
-                      <div class="flex-between"><span>سعر البيع: <strong>${formatCurrency(f.totalPriceUsd)}</strong></span><span style="color:var(--emerald-400);">مدفوع: <strong>${formatCurrency(f.paidUsd)}</strong></span></div>
-                      <div class="flex-between"><span>المتبقي: <strong style="color:var(--gold-300);">${formatCurrency(due)}</strong></span><span>أقساط: <strong>${f.installmentMonths || 0}</strong></span></div>
-                      <div class="flex-between"><span>التكلفة الفعلية: <strong style="color:#fda4af;">${formatCurrency(c.totalCostUsd)}</strong></span><span style="color:var(--gold-300);">الربح: <strong>${formatCurrency(profit)}</strong></span></div>
+                      <div class="flex-between"><span>تكلفة المواد: <strong>${formatCurrency(c.materialsUsd)}</strong></span><span>أجرة الفني: <strong>${formatCurrency(c.wageUsd)}</strong></span></div>
+                      <div class="flex-between"><span>إجمالي تكلفة التصنيع: <strong style="color:#fda4af;">${formatCurrency(c.totalCostUsd)}</strong></span><span>الفني: <strong>${o.artisan}</strong></span></div>
                       <div class="muted">اعتماد الأجرة: <strong>${o.approvalStatus === 'approved' ? '✔️ معتمد' : o.approvalStatus === 'pending_admin' ? '⏳ بانتظار اعتمادك' : 'قيد التنفيذ'}</strong></div>
                     </div>
 
                     ${renderMediaStripHtml(o)}
                   </div>
-                  <button type="button" data-open-detail="${o.id}" class="btn btn-xs btn-ghost" style="width:100%;margin-top:8px;">التفاصيل والأقساط والسجل ←</button>
+                  <button type="button" data-open-detail="${o.id}" class="btn btn-xs btn-ghost" style="width:100%;margin-top:8px;">التفاصيل وكشف المواد والسجل ←</button>
                 </article>
               `;
             }).join('');
@@ -3412,23 +3472,22 @@
           document.getElementById('ordDeliveryInput').value = o.deliveryDate || dateOffset(4);
           document.getElementById('ordDurationInput').value = o.duration || '';
 
+          const dn = o.deptNotes || {};
+          document.getElementById('ordNoteSofaInput').value = dn.sofa || '';
+          document.getElementById('ordNoteRoomInput').value = dn.room || '';
+          document.getElementById('ordNoteUphInput').value = dn.upholstery || '';
+
           const f = o.financials || {};
-          document.getElementById('ordPriceInput').value = f.totalPriceUsd ?? 0;
-          document.getElementById('ordPaidInput').value = f.paidUsd ?? 0;
-          document.getElementById('ordInstallmentsSelect').value = String(f.installmentMonths || 0);
-          document.getElementById('ordWageInput').value = f.wageUsd ?? 0;
-          document.getElementById('ordExtraCostInput').value = f.extraCostUsd ?? 0;
-          document.getElementById('ordAmanatSelect').value = f.amanatStatus || 'سندات أمانة محفوظة';
-          document.getElementById('ordPayNoteInput').value = f.payNote || '';
+          if (document.getElementById('ordWageInput')) document.getElementById('ordWageInput').value = f.wageUsd ?? 0;
+          if (document.getElementById('ordExtraCostInput')) document.getElementById('ordExtraCostInput').value = f.extraCostUsd ?? 0;
           draftOrderMedia = Array.isArray(o.media) ? JSON.parse(JSON.stringify(o.media)) : [];
         } else {
-          document.getElementById('orderModalTitle').textContent = '➕ إضافة طلبية تفصيل جديدة';
+          document.getElementById('orderModalTitle').textContent = '➕ إضافة طلبية تصنيع جديدة';
           document.getElementById('ordPickupInput').value = dateOffset(1);
           document.getElementById('ordDeliveryInput').value = dateOffset(4);
         }
 
         renderDraftMediaThumbs();
-        updateOrderFinancialHint();
         document.getElementById('orderModalBackdrop').classList.remove('hidden');
       }
 
@@ -3448,21 +3507,6 @@
             <button type="button" data-rm-draft="${i}" style="position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:999px;background:#e11d48;color:#fff;border:none;font-size:11px;font-weight:900;cursor:pointer;">✕</button>
           </div>
         `).join('');
-      }
-
-      function updateOrderFinancialHint() {
-        const price = Number(document.getElementById('ordPriceInput').value || 0);
-        const paid = Number(document.getElementById('ordPaidInput').value || 0);
-        const months = Number(document.getElementById('ordInstallmentsSelect').value || 0);
-        const wage = Number(document.getElementById('ordWageInput').value || 0);
-        const extra = Number(document.getElementById('ordExtraCostInput').value || 0);
-        const due = Math.max(0, price - paid);
-        const monthly = months > 0 ? due / months : 0;
-        const estProfit = price - wage - extra;
-        document.getElementById('ordCalcSummaryLine').textContent =
-          `المتبقي: ${formatCurrency(due)}` +
-          (months > 0 ? ` | القسط الشهري (${months} أشهر): ${formatCurrency(monthly)}` : '') +
-          ` | ربح تقديري: ${formatCurrency(estProfit)}`;
       }
 
       function readUploadedFiles(fileList, done) {
@@ -3528,19 +3572,7 @@
       function openOrderDetailModal(orderId) {
         const o = db.orders.find(x => x.id === orderId);
         if (!o) return;
-        const f = o.financials || {};
         const c = computeOrderCostUsd(o);
-        const instHtml = (f.installments || []).length === 0
-          ? `<div class="xs muted">بدون جدول أقساط شهرية.</div>`
-          : (f.installments || []).map((inst, idx) => `
-              <div class="flex-between xs" style="padding:7px 10px;border-radius:10px;background:#080b11;border:1px solid var(--border-subtle);">
-                <span>قسط #${inst.num} • الاستحقاق: <strong>${inst.dueDate}</strong> • <strong style="color:var(--gold-300);">${formatCurrency(inst.amountUsd)}</strong></span>
-                <button type="button" data-toggle-inst="${o.id}" data-inst-idx="${idx}" class="btn btn-xs ${inst.paid ? 'btn-emerald' : 'btn-ghost'}">
-                  ${inst.paid ? '✓ مقبوض' : 'تأكيد القبض'}
-                </button>
-              </div>
-            `).join('');
-
         const costLinesHtml = c.lines.length === 0
           ? `<div class="xs muted">لا توجد مواد مخصومة على الطلبية بعد.</div>`
           : c.lines.map(l => `<div class="flex-between xs"><span>• ${l.name} (${l.qty} ${l.unit} × ${formatCurrency(l.unitPrice)})</span><strong>${formatCurrency(l.lineUsd)}</strong></div>`).join('');
@@ -3552,6 +3584,7 @@
               <h3 style="margin:3px 0 0;font-size:17px;font-weight:900;">${o.model}</h3>
             </div>
             <div style="display:flex;gap:6px;">
+              <button type="button" data-share-spec-wa="${o.id}" class="btn btn-xs btn-emerald">📲 مشاركة مواصفات</button>
               <button type="button" data-edit-order="${o.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
               <button type="button" data-close-detail="1" class="btn btn-xs btn-ghost">✕</button>
             </div>
@@ -3565,6 +3598,8 @@
               </select>
             </div>
 
+            ${renderDepartmentNotesHtml(o)}
+
             <div style="padding:12px;border-radius:14px;background:#080b11;border:1px solid var(--border-gold);" class="stack-sm">
               <div class="bold" style="color:var(--gold-300);">📊 كشف التكلفة الفعلية والمواد:</div>
               ${costLinesHtml}
@@ -3572,12 +3607,6 @@
                 <span>أجرة الفني / النجار: <strong>${formatCurrency(c.wageUsd)}</strong></span>
                 <strong style="color:#fda4af;">إجمالي التكلفة: ${formatCurrency(c.totalCostUsd)}</strong>
               </div>
-              <div>سندات الأمانة: <strong style="color:var(--gold-300);">${f.amanatStatus || '—'}</strong> • ${f.payNote || ''}</div>
-            </div>
-
-            <div class="stack-sm">
-              <div class="bold" style="color:var(--gold-300);">📅 جدول الأقساط:</div>
-              ${instHtml}
             </div>
 
             <div class="stack-sm">
@@ -3598,6 +3627,46 @@
       // 15. EVENT DELEGATION & CONTROLLERS
       // =====================================================================
       function bindAllEvents() {
+        initSketchpadCanvas();
+
+        document.getElementById('toggleSketchpadBtn').addEventListener('click', () => {
+          const panel = document.getElementById('workshopSketchpadPanel');
+          populateSketchOrderSelect();
+          panel.classList.toggle('hidden');
+        });
+        document.getElementById('closeSketchpadBtn').addEventListener('click', () => {
+          document.getElementById('workshopSketchpadPanel').classList.add('hidden');
+        });
+        document.getElementById('clearSketchBtn').addEventListener('click', clearSketchCanvas);
+
+        document.querySelectorAll('[data-pen-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activePenColor = btn.dataset.penColor;
+            showToast('تم اختيار لون القلم');
+          });
+        });
+
+        document.getElementById('saveSketchToOrderBtn').addEventListener('click', () => {
+          const targetId = document.getElementById('sketchOrderTargetSelect').value;
+          const o = db.orders.find(x => x.id === targetId);
+          if (!o) {
+            showToast('أضف طلبية أولاً لحفظ الرسمة عليها');
+            return;
+          }
+          const canvas = document.getElementById('workshopSketchCanvas');
+          const dataUrl = canvas.toDataURL('image/png');
+          if (!Array.isArray(o.media)) o.media = [];
+          o.media.push({
+            type: 'image',
+            name: `رسمة-ورقة-وقلم-${o.id}.png`,
+            url: dataUrl
+          });
+          o.history.unshift({ text: '✏️ حفظ رسمة يدوية (ورقة وقلم) ضمن صور الطلبية', time: nowStamp() });
+          saveDb();
+          renderWorkspaceView(activeWorkspaceKey);
+          showToast(`تم حفظ الرسمة ضمن صور الطلبية #${o.id}`);
+        });
+
         document.getElementById('headerBrandBtn').addEventListener('click', () => {
           if (!session) return;
           if (isAdminUser() && activeView === 'launcher') {
@@ -3690,7 +3759,6 @@
           e.target.value = '';
         });
 
-        // Base Reference Photo Picker for Calculators
         document.getElementById('pickCalcRefPhotoBtn').addEventListener('click', () => {
           document.getElementById('calcRefPhotoInput').click();
         });
@@ -3791,6 +3859,16 @@
         document.getElementById('runSofaCalcBtn').addEventListener('click', generateSofaSideProfilePlan);
         document.getElementById('downloadRoomBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('roomBlueprintSvgEl', 'laith-room-cutting-plan.png'));
         document.getElementById('downloadSofaBlueprintBtn').addEventListener('click', () => exportSvgElementAsPng('sofaBlueprintSvgEl', 'laith-sofa-side-profile.png'));
+
+        document.getElementById('shareRoomBlueprintWaBtn').addEventListener('click', () => {
+          const summary = document.getElementById('rcCutListTable').innerText.trim();
+          dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, 'ورشة النجارة', `📐 مخطط قص وتفصيل الغرف — معمل الليث:\n${summary}`);
+        });
+
+        document.getElementById('shareSofaBlueprintWaBtn').addEventListener('click', () => {
+          const summary = document.getElementById('scMaterialsBreakdown').innerText.trim();
+          dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, 'ورشة الطقومة والتنجيد', `📐 قياسات طبعة الجنب ومواد الطقم — معمل الليث:\n${summary}`);
+        });
 
         document.getElementById('addPieceToBatchBtn').addEventListener('click', () => {
           const roleSel = document.getElementById('scPieceRole');
@@ -3926,6 +4004,44 @@
             return;
           }
 
+          const shareSpecBtn = e.target.closest('[data-share-spec-wa]');
+          if (shareSpecBtn) {
+            const o = db.orders.find(x => x.id === shareSpecBtn.dataset.shareSpecWa);
+            if (o) {
+              const dn = o.deptNotes || {};
+              const notesLine = [
+                dn.sofa ? `طقم/نجارة: ${dn.sofa}` : '',
+                dn.room ? `غرفة: ${dn.room}` : '',
+                dn.upholstery ? `تنجيد: ${dn.upholstery}` : ''
+              ].filter(Boolean).join(' | ');
+              const msg = `📋 بطاقة تصنيع — معمل الليث لتصنيع المفروشات\nرقم الطلب: #${o.id}\nالقطعة: ${o.model} (${o.category})\nالعميل: ${o.customerName} • ${o.area}\nالمواصفات: ${o.specs}${notesLine ? '\nملاحظات الأقسام: ' + notesLine : ''}\nالفني المسؤول: ${o.artisan}\nموعد التسليم: ${o.deliveryDate}`;
+              dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, o.artisan || 'ورشة الليث', msg);
+            }
+            return;
+          }
+
+          const pauseBtn = e.target.closest('[data-toggle-pause]');
+          if (pauseBtn && isAdminUser()) {
+            const o = db.orders.find(x => x.id === pauseBtn.dataset.togglePause);
+            if (o) {
+              o.paused = !o.paused;
+              o.history.unshift({ text: o.paused ? '⏸️ تم إيقاف الطلبية مؤقتاً' : '▶️ تم استئناف العمل على الطلبية', time: nowStamp() });
+              saveDb();
+              renderWorkspaceView(activeWorkspaceKey);
+              showToast(o.paused ? 'تم إيقاف الطلبية مؤقتاً' : 'تم استئناف الطلبية');
+            }
+            return;
+          }
+
+          const wsDelBtn = e.target.closest('[data-ws-delete-order]');
+          if (wsDelBtn && isAdminUser()) {
+            db.orders = db.orders.filter(x => x.id !== wsDelBtn.dataset.wsDeleteOrder);
+            saveDb();
+            renderWorkspaceView(activeWorkspaceKey);
+            showToast('تم حذف الطلبية من الورشة');
+            return;
+          }
+
           const editMatBtn = e.target.closest('[data-edit-mat]');
           if (editMatBtn) {
             openMaterialEditorModal(editMatBtn.dataset.editMat);
@@ -3963,6 +4079,7 @@
             const o = db.orders.find(x => x.id === startBtn.dataset.startWork);
             if (o) {
               o.started = true;
+              o.paused = false;
               if (!o.progressPct) o.progressPct = 25;
               o.history.unshift({ text: `تم بدء العمل على الطلبية في ${STAGE_LABELS[o.stage] || o.stage}`, time: nowStamp() });
               saveDb();
@@ -4127,25 +4244,6 @@
             return;
           }
 
-          const toggleInstBtn = e.target.closest('[data-toggle-inst]');
-          if (toggleInstBtn && isAdminUser()) {
-            const o = db.orders.find(x => x.id === toggleInstBtn.dataset.toggleInst);
-            const idx = Number(toggleInstBtn.dataset.instIdx);
-            if (o && o.financials && o.financials.installments[idx]) {
-              const inst = o.financials.installments[idx];
-              inst.paid = !inst.paid;
-              if (inst.paid) {
-                o.financials.paidUsd = Number((Number(o.financials.paidUsd || 0) + Number(inst.amountUsd || 0)).toFixed(2));
-              } else {
-                o.financials.paidUsd = Math.max(0, Number((Number(o.financials.paidUsd || 0) - Number(inst.amountUsd || 0)).toFixed(2)));
-              }
-              saveDb();
-              openOrderDetailModal(o.id);
-              renderAdminOrdersPanel();
-            }
-            return;
-          }
-
           const delOrdBtn = e.target.closest('[data-delete-order]');
           if (delOrdBtn && isAdminUser()) {
             db.orders = db.orders.filter(x => x.id !== delOrdBtn.dataset.deleteOrder);
@@ -4291,19 +4389,12 @@
           if (['paWorkerSelect', 'paTypeSelect'].includes(e.target.id)) {
             updatePayrollLiveHint();
           }
-
-          if (['ordPriceInput', 'ordPaidInput', 'ordInstallmentsSelect', 'ordWageInput', 'ordExtraCostInput'].includes(e.target.id)) {
-            updateOrderFinancialHint();
-          }
         });
 
         document.addEventListener('input', (e) => {
           if (e.target.id === 'wsSearchInput') renderWorkspaceView(activeWorkspaceKey);
           if (e.target.id === 'adminOrdersSearch') renderAdminOrdersPanel();
           if (e.target.id === 'paValueInput') updatePayrollLiveHint();
-          if (['ordPriceInput', 'ordPaidInput', 'ordWageInput', 'ordExtraCostInput'].includes(e.target.id)) {
-            updateOrderFinancialHint();
-          }
           if (e.target.dataset && e.target.dataset.priceEdit && isAdminUser()) {
             const m = db.inventory.find(x => x.id === e.target.dataset.priceEdit);
             if (m) {
@@ -4461,23 +4552,13 @@
           const pickupDate = document.getElementById('ordPickupInput').value;
           const deliveryDate = document.getElementById('ordDeliveryInput').value;
           const duration = document.getElementById('ordDurationInput').value.trim() || '4 أيام';
-
-          const totalPriceUsd = Number(document.getElementById('ordPriceInput').value || 0);
-          const paidUsd = Number(document.getElementById('ordPaidInput').value || 0);
-          const installmentMonths = Number(document.getElementById('ordInstallmentsSelect').value || 0);
-          const wageUsd = Number(document.getElementById('ordWageInput').value || 0);
-          const extraCostUsd = Number(document.getElementById('ordExtraCostInput').value || 0);
-          const amanatStatus = document.getElementById('ordAmanatSelect').value;
-          const payNote = document.getElementById('ordPayNoteInput').value.trim();
-
-          const due = Math.max(0, totalPriceUsd - paidUsd);
-          const installments = [];
-          if (installmentMonths > 0 && due > 0) {
-            const perM = Number((due / installmentMonths).toFixed(2));
-            for (let i = 1; i <= installmentMonths; i++) {
-              installments.push({ num: i, dueDate: dateOffset(i * 30), amountUsd: perM, paid: false });
-            }
-          }
+          const deptNotes = {
+            sofa: document.getElementById('ordNoteSofaInput').value.trim(),
+            room: document.getElementById('ordNoteRoomInput').value.trim(),
+            upholstery: document.getElementById('ordNoteUphInput').value.trim()
+          };
+          const wageUsd = Number((document.getElementById('ordWageInput') && document.getElementById('ordWageInput').value) || 0);
+          const extraCostUsd = Number((document.getElementById('ordExtraCostInput') && document.getElementById('ordExtraCostInput').value) || 0);
 
           if (editId) {
             const o = db.orders.find(x => x.id === editId);
@@ -4493,19 +4574,9 @@
               o.pickupDate = pickupDate;
               o.deliveryDate = deliveryDate;
               o.duration = duration;
+              o.deptNotes = deptNotes;
               o.media = [...draftOrderMedia];
-              o.financials = {
-                totalPriceUsd,
-                paidUsd,
-                installmentMonths,
-                wageUsd,
-                extraCostUsd,
-                amanatStatus,
-                payNote,
-                installments: (o.financials && o.financials.installmentMonths === installmentMonths && o.financials.installments && o.financials.installments.length > 0)
-                  ? o.financials.installments
-                  : installments
-              };
+              o.financials = { ...(o.financials || {}), wageUsd, extraCostUsd };
               o.history.unshift({ text: 'تعديل الطلبية من قبل الإدارة العامة', time: nowStamp() });
               saveDb();
               document.getElementById('orderModalBackdrop').classList.add('hidden');
@@ -4531,23 +4602,16 @@
             pickupDate,
             deliveryDate,
             duration,
+            deptNotes,
             stage: initStage,
             started: false,
+            paused: false,
             progressPct: 0,
             upholsteryStageIdx: 0,
             consumed: [],
             approvalStatus: 'in_progress',
             media: [...draftOrderMedia],
-            financials: {
-              totalPriceUsd,
-              paidUsd,
-              installmentMonths,
-              wageUsd,
-              extraCostUsd,
-              amanatStatus,
-              payNote,
-              installments
-            },
+            financials: { wageUsd, extraCostUsd },
             history: [{ text: `إضافة طلبية وتوجيهها إلى ${STAGE_LABELS[initStage] || initStage}`, time: nowStamp() }]
           });
 
