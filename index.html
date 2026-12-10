@@ -617,7 +617,6 @@
     </div>
   </header>
 
-  <!-- VIEW 0: LOGIN SCREEN -->
   <section id="loginView" class="app-main" style="display:flex;align-items:center;justify-content:center;min-height:92vh;">
     <div class="panel panel-gold" style="width:100%;max-width:440px;padding:24px;">
       <div style="text-align:center;" class="stack-sm">
@@ -698,12 +697,10 @@
     </div>
   </section>
 
-  <!-- VIEW 1: 2x6 LAUNCHER -->
   <section id="launcherView" class="app-main hidden">
     <div id="launcherGrid" class="poster-grid-2x6"></div>
   </section>
 
-  <!-- VIEW 2: WORKSHOPS, CALCULATORS, INVENTORIES, PURCHASES, PRICES -->
   <section id="workspaceView" class="app-main hidden stack-md">
     <div id="workspaceHeaderCard" class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -1007,7 +1004,6 @@
     <div id="workspaceOrdersGrid" class="grid-3"></div>
   </section>
 
-  <!-- VIEW 3: WORKERS PAYROLL -->
   <section id="payrollView" class="app-main hidden stack-md">
     <div class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -1061,7 +1057,6 @@
     <div id="workersPayrollCardsGrid" class="grid-3"></div>
   </section>
 
-  <!-- VIEW 4: ADMIN GENERAL MANAGEMENT -->
   <section id="adminHubView" class="app-main hidden stack-md">
     <div class="panel panel-gold" style="padding:14px;">
       <div class="flex-between">
@@ -1266,7 +1261,6 @@
     </div>
   </section>
 
-  <!-- ORDER EDITOR MODAL -->
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
@@ -1372,13 +1366,13 @@
               <button type="button" data-ord-pen="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
               <button type="button" data-ord-pen="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
               <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
-              <input id="ordSketchTextInput" type="text" placeholder="رقم أو قياس..." class="inp ltr" style="width:105px;padding:4px 7px;font-size:11px;border-radius:8px;text-align:center;" />
-              <button type="button" id="stampOrdSketchTextBtn" class="btn btn-xs btn-sky">🔤 كتابة بالرسمة</button>
+              <button type="button" id="laithStraightLineBtn" class="btn btn-xs btn-ghost">📏 خط مستقيم: مطفأ</button>
               <button type="button" id="attachOrdSketchBtn" class="btn btn-xs btn-emerald">+ إضافة الرسمة لصور الطلبية</button>
               <button type="button" id="clearOrdSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
             </div>
           </div>
           <canvas id="orderModalSketchCanvas" class="sketch-canvas" width="760" height="210"></canvas>
+          <div id="laithMiniNumPad" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px;padding:8px;border-radius:12px;background:#080b11;border:1px solid rgba(251,191,36,0.45);"></div>
         </div>
 
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
@@ -1535,9 +1529,6 @@
     (function () {
       'use strict';
 
-      // =====================================================================
-      // 1. MULTI-LAYER SAFE STORAGE + REALTIME FIREBASE SYNC ENGINE
-      // =====================================================================
       const memoryStore = {};
       const safeStorage = {
         getItem(key) {
@@ -1649,9 +1640,6 @@
         } catch (e) {}
       }
 
-      // =====================================================================
-      // 2. ROYAL EMBLEM SVG & 12 POSTER SCENES
-      // =====================================================================
       function getRoyalEmblemSvgMarkup() {
         return `<svg viewBox="0 0 800 800" width="800" height="800" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -1794,9 +1782,6 @@
         deferredPwaPrompt = e;
       });
 
-      // =====================================================================
-      // 3. DEFINITIONS FOR ALL 12 SECTIONS & RBAC SCOPES
-      // =====================================================================
       const SECTIONS_META = [
         { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والتكاليف', icon: '👑', cls: 'tile-admin' },
         { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والصالونات', icon: '🛋️', cls: '' },
@@ -1846,9 +1831,6 @@
         delivered: 'تم التسليم للعميل'
       };
 
-      // =====================================================================
-      // 4. INITIAL DATA, ZERO-START & STATE MANAGEMENT
-      // =====================================================================
       function dateOffset(days) {
         const d = new Date();
         d.setDate(d.getDate() + days);
@@ -1990,9 +1972,6 @@
         scheduleFirebaseSync();
       }
 
-      // =====================================================================
-      // 5. CURRENCY & COSTING CALCULATIONS
-      // =====================================================================
       function isAdminUser() {
         return !!(session && session.type === 'admin');
       }
@@ -2118,9 +2097,76 @@
         return (db.inventory || []).filter(m => Number(m.qty || 0) <= 5);
       }
 
-      // =====================================================================
-      // 6. FREEHAND PAPER & PEN SKETCHPAD IN ORDER EDITOR
-      // =====================================================================
+      let pickedNumValue = '';
+      let straightLineEnabled = false;
+      let lineStartPt = null;
+      let lineSnapshot = null;
+
+      function updateNumPadStatusText(msg) {
+        const st = document.getElementById('laithNumPadStatus');
+        if (!st) return;
+        if (msg) {
+          st.textContent = msg;
+        } else if (pickedNumValue) {
+          st.textContent = `📍 الرقم: [ ${pickedNumValue} ] — المس مكانه بالرسمة`;
+        } else {
+          st.textContent = '🔢 اختر أرقام أو فاصلة (.) ثم المس مكانه بالرسمة:';
+        }
+      }
+
+      function buildMiniNumPadInsideModal() {
+        const pad = document.getElementById('laithMiniNumPad');
+        if (!pad) return;
+        pad.innerHTML = '';
+
+        const st = document.createElement('span');
+        st.id = 'laithNumPadStatus';
+        st.className = 'xs bold';
+        st.style.cssText = 'color:#fcd34d;margin-left:6px;';
+        pad.appendChild(st);
+        updateNumPadStatusText();
+
+        const keys = ['0','1','2','3','4','5','6','7','8','9','.'];
+        keys.forEach(k => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-xs ' + (k === '.' ? 'btn-sky' : 'btn-ghost');
+          b.textContent = k;
+          b.style.cssText = 'min-width:30px;padding:5px 7px;font-weight:900;';
+          b.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (k === '.' && pickedNumValue.includes('.')) return;
+            pickedNumValue += k;
+            updateNumPadStatusText();
+          });
+          pad.appendChild(b);
+        });
+
+        const clrBtn = document.createElement('button');
+        clrBtn.type = 'button';
+        clrBtn.className = 'btn btn-xs btn-crimson';
+        clrBtn.textContent = 'تصفير';
+        clrBtn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          pickedNumValue = '';
+          updateNumPadStatusText();
+        });
+        pad.appendChild(clrBtn);
+      }
+
+      function getCanvasExactPoint(canvas, ev) {
+        const rect = canvas.getBoundingClientRect();
+        const t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]);
+        const cx = t ? t.clientX : ev.clientX;
+        const cy = t ? t.clientY : ev.clientY;
+        return {
+          x: ((cx - rect.left) / Math.max(1, rect.width)) * canvas.width,
+          y: ((cy - rect.top) / Math.max(1, rect.height)) * canvas.height
+        };
+      }
+
       function initOrderSketchCanvas() {
         const canvas = document.getElementById('orderModalSketchCanvas');
         if (!canvas) return;
@@ -2132,24 +2178,42 @@
         ctx.lineWidth = 3.5;
         ctx.strokeStyle = orderSketchColor;
         orderSketchHasStroke = false;
+        pickedNumValue = '';
+        lineStartPt = null;
+        lineSnapshot = null;
+
+        buildMiniNumPadInsideModal();
 
         let drawing = false;
         let lastPt = null;
 
-        function getPt(ev) {
-          const rect = canvas.getBoundingClientRect();
-          const clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
-          const clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
-          return {
-            x: ((clientX - rect.left) / rect.width) * canvas.width,
-            y: ((clientY - rect.top) / rect.height) * canvas.height
-          };
-        }
-
-        function startDraw(ev) {
+        function onDown(ev) {
           ev.preventDefault();
+          const pt = getCanvasExactPoint(canvas, ev);
+
+          if (pickedNumValue) {
+            ctx.save();
+            ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+            ctx.fillStyle = orderSketchColor || '#fbbf24';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pickedNumValue, pt.x, pt.y);
+            ctx.restore();
+            orderSketchHasStroke = true;
+            pickedNumValue = '';
+            updateNumPadStatusText('✓ نزل الرقم بمكانه — اختر رقماً جديداً أو ارسم');
+            return;
+          }
+
+          if (straightLineEnabled) {
+            lineStartPt = pt;
+            lineSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            orderSketchHasStroke = true;
+            return;
+          }
+
           drawing = true;
-          lastPt = getPt(ev);
+          lastPt = pt;
           ctx.strokeStyle = orderSketchColor;
           ctx.beginPath();
           ctx.moveTo(lastPt.x, lastPt.y);
@@ -2158,31 +2222,51 @@
           orderSketchHasStroke = true;
         }
 
-        function moveDraw(ev) {
+        function onMove(ev) {
+          if (straightLineEnabled && lineStartPt && lineSnapshot) {
+            ev.preventDefault();
+            const pt = getCanvasExactPoint(canvas, ev);
+            ctx.putImageData(lineSnapshot, 0, 0);
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = orderSketchColor;
+            ctx.beginPath();
+            ctx.moveTo(lineStartPt.x, lineStartPt.y);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
           if (!drawing) return;
           ev.preventDefault();
-          const pt = getPt(ev);
+          const pt = getCanvasExactPoint(canvas, ev);
           ctx.strokeStyle = orderSketchColor;
           ctx.beginPath();
           ctx.moveTo(lastPt.x, lastPt.y);
           ctx.lineTo(pt.x, pt.y);
           ctx.stroke();
           lastPt = pt;
-          orderSketchHasStroke = true;
         }
 
-        function endDraw() {
+        function onUp(ev) {
+          if (straightLineEnabled && lineStartPt) {
+            ev.preventDefault();
+            lineStartPt = null;
+            lineSnapshot = null;
+            return;
+          }
           drawing = false;
           lastPt = null;
         }
 
-        canvas.onpointerdown = startDraw;
-        canvas.onpointermove = moveDraw;
-        canvas.onpointerup = endDraw;
-        canvas.onpointerleave = endDraw;
-        canvas.ontouchstart = startDraw;
-        canvas.ontouchmove = moveDraw;
-        canvas.ontouchend = endDraw;
+        canvas.onpointerdown = onDown;
+        canvas.onpointermove = onMove;
+        canvas.onpointerup = onUp;
+        canvas.onpointerleave = onUp;
+        canvas.ontouchstart = onDown;
+        canvas.ontouchmove = onMove;
+        canvas.ontouchend = onUp;
       }
 
       function clearOrderSketchCanvas() {
@@ -2192,6 +2276,10 @@
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         orderSketchHasStroke = false;
+        pickedNumValue = '';
+        lineStartPt = null;
+        lineSnapshot = null;
+        updateNumPadStatusText();
       }
 
       function attachOrderSketchToDraft() {
@@ -2207,10 +2295,6 @@
         clearOrderSketchCanvas();
         showToast('تمت إضافة الرسمة إلى صور الطلبية');
       }
-
-      // =====================================================================
-      // 7. SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON
-      // =====================================================================
       function renderCalcRefPhotoPreview() {
         const wrap = document.getElementById('calcRefPhotoPreviewWrap');
         if (!wrap) return;
@@ -2509,9 +2593,6 @@
         }
       }
 
-      // =====================================================================
-      // 8. WHATSAPP DISPATCH
-      // =====================================================================
       function normalizeSyriaWa(phone) {
         let d = String(phone || '').replace(/\D/g, '');
         if (!d) return '';
@@ -2548,9 +2629,6 @@
         }
       }
 
-      // =====================================================================
-      // 9. LOGIN, REMEMBER ME & FORGOT PASSWORD
-      // =====================================================================
       function syncRememberedUi() {
         const box = document.getElementById('rememberedQuickBox');
         const lbl = document.getElementById('rememberedUserLabel');
@@ -2637,9 +2715,6 @@
         showToast('تم تسجيل الخروج');
       }
 
-      // =====================================================================
-      // 10. NAVIGATION & STRICT RBAC VIEW ROUTER
-      // =====================================================================
       function navigateTo(viewKey) {
         const header = document.getElementById('topHeader');
         const loginSec = document.getElementById('loginView');
@@ -2706,9 +2781,6 @@
         }
       }
 
-      // =====================================================================
-      // 11. LAUNCHER GRID RENDERING
-      // =====================================================================
       function renderLauncherGrid() {
         const grid = document.getElementById('launcherGrid');
         if (!grid) return;
@@ -2756,9 +2828,6 @@
         }).join('');
       }
 
-      // =====================================================================
-      // 12. WORKSPACE VIEW + DEPT NOTES + MULTI-PHOTOS + PAUSE/DELETE
-      // =====================================================================
       function openMaterialEditorModal(matId) {
         const m = db.inventory.find(x => x.id === matId);
         if (!m) return;
@@ -3111,9 +3180,6 @@
         `).join('');
       }
 
-      // =====================================================================
-      // 13. PAYROLL VIEW
-      // =====================================================================
       function renderPayrollView() {
         const adminFormCard = document.getElementById('adminPayrollFormCard');
         const adminTools = document.getElementById('adminPayrollTools');
@@ -3235,9 +3301,6 @@
         } else hint.textContent = 'تسجيل عطلة / إجازة بدون خصم مالي';
       }
 
-      // =====================================================================
-      // 14. ADMIN HUB
-      // =====================================================================
       function renderAdminHub() {
         const unresolvedResets = db.resetRequests.filter(r => !r.resolved).length;
         const rrBadge = document.getElementById('resetReqBadge');
@@ -3442,9 +3505,6 @@
         document.getElementById('cfgWaToken').value = db.whatsapp.apiToken || '';
       }
 
-      // =====================================================================
-      // 15. MODALS (ORDER EDITOR + SKETCHPAD, DETAILS, LIGHTBOX)
-      // =====================================================================
       function openOrderEditor(orderId) {
         document.getElementById('orderEditorForm').reset();
         document.getElementById('editOrderIdInput').value = '';
@@ -3619,9 +3679,6 @@
         document.getElementById('detailModalBackdrop').classList.remove('hidden');
       }
 
-      // =====================================================================
-      // 16. EVENT DELEGATION & CONTROLLERS
-      // =====================================================================
       function bindAllEvents() {
         document.querySelectorAll('[data-ord-pen]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -3632,28 +3689,14 @@
         document.getElementById('clearOrdSketchBtn').addEventListener('click', clearOrderSketchCanvas);
         document.getElementById('attachOrdSketchBtn').addEventListener('click', attachOrderSketchToDraft);
 
-        const stampBtn = document.getElementById('stampOrdSketchTextBtn');
-        if (stampBtn) {
-          stampBtn.addEventListener('click', () => {
-            const txtInp = document.getElementById('ordSketchTextInput');
-            const canvas = document.getElementById('orderModalSketchCanvas');
-            if (!txtInp || !canvas) return;
-            const val = txtInp.value.trim();
-            if (!val) {
-              showToast('اكتب الرقم أو القياس أولاً');
-              return;
-            }
-            const ctx = canvas.getContext('2d');
-            ctx.save();
-            ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
-            ctx.fillStyle = orderSketchColor || '#fbbf24';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(val, canvas.width / 2, canvas.height / 2);
-            ctx.restore();
-            orderSketchHasStroke = true;
-            txtInp.value = '';
-            showToast(`تمت كتابة "${val}" على الرسمة`);
+        const lineToggleBtn = document.getElementById('laithStraightLineBtn');
+        if (lineToggleBtn) {
+          lineToggleBtn.addEventListener('click', () => {
+            straightLineEnabled = !straightLineEnabled;
+            lineStartPt = null;
+            lineSnapshot = null;
+            lineToggleBtn.className = 'btn btn-xs ' + (straightLineEnabled ? 'btn-emerald' : 'btn-ghost');
+            lineToggleBtn.textContent = straightLineEnabled ? '📏 خط مستقيم: شغال' : '📏 خط مستقيم: مطفأ';
           });
         }
 
@@ -4765,9 +4808,6 @@
         });
       }
 
-      // =====================================================================
-      // 17. INITIALIZATION
-      // =====================================================================
       function boot() {
         loadDb();
         renderEmblemAcrossApp();
@@ -4782,288 +4822,6 @@
         boot();
       }
     })();
-  </script><script>
-  (function () {
-    let selectedNum = null;
-    let padEl = null;
-
-    function buildMiniNumPad() {
-      const clearBtn = document.getElementById('clearOrdSketchBtn');
-      const canvas = document.getElementById('orderModalSketchCanvas');
-      if (!clearBtn || !canvas || document.getElementById('laithMiniNumPad')) return;
-
-      padEl = document.createElement('div');
-      padEl.id = 'laithMiniNumPad';
-      padEl.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;background:#080b11;border:1px solid rgba(251,191,36,0.45);';
-
-      const statusSpan = document.createElement('span');
-      statusSpan.id = 'laithNumPadStatus';
-      statusSpan.className = 'xs bold';
-      statusSpan.style.cssText = 'color:#fcd34d;margin-left:6px;';
-      statusSpan.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
-      padEl.appendChild(statusSpan);
-
-      ['0','1','2','3','4','5','6','7','8','9'].forEach(d => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn btn-xs btn-ghost';
-        b.textContent = d;
-        b.style.cssText = 'min-width:30px;padding:5px 7px;font-weight:900;';
-        b.addEventListener('click', () => {
-          selectedNum = (selectedNum || '') + d;
-          statusSpan.textContent = `📍 الرقم المختار: [ ${selectedNum} ] — المس مكانه بالرسمة`;
-        });
-        padEl.appendChild(b);
-      });
-
-      const clrNumBtn = document.createElement('button');
-      clrNumBtn.type = 'button';
-      clrNumBtn.className = 'btn btn-xs btn-crimson';
-      clrNumBtn.textContent = 'تصفير الرقم';
-      clrNumBtn.addEventListener('click', () => {
-        selectedNum = null;
-        statusSpan.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
-      });
-      padEl.appendChild(clrNumBtn);
-
-      canvas.parentNode.insertBefore(padEl, canvas.nextSibling);
-
-      canvas.addEventListener('click', (e) => {
-        if (!selectedNum) return;
-        const rect = canvas.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-        const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-        const ctx = canvas.getContext('2d');
-        ctx.save();
-        ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
-        ctx.fillStyle = '#fbbf24';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(selectedNum, x, y);
-        ctx.restore();
-        selectedNum = null;
-        statusSpan.textContent = '✓ تم وضع الرقم — اختر رقماً آخر أو أكمل الرسم';
-      }, true);
-    }
-
-    const obs = new MutationObserver(buildMiniNumPad);
-    obs.observe(document.body, { childList: true, subtree: true });
-    if (document.readyState !== 'loading') buildMiniNumPad();
-    else document.addEventListener('DOMContentLoaded', buildMiniNumPad);
-  })();
-</script>
-<script>
-  (function () {
-    let pickedDigits = '';
-    let straightMode = false;
-    let anchorPt = null;
-    let baseSnapshot = null;
-
-    function getCanvasPos(canvas, ev) {
-      const rect = canvas.getBoundingClientRect();
-      const t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]);
-      const cx = t ? t.clientX : ev.clientX;
-      const cy = t ? t.clientY : ev.clientY;
-      return {
-        x: ((cx - rect.left) / Math.max(1, rect.width)) * canvas.width,
-        y: ((cy - rect.top) / Math.max(1, rect.height)) * canvas.height
-      };
-    }
-
-    function placePickedNumberAt(canvas, pt) {
-      if (!pickedDigits) return false;
-      const ctx = canvas.getContext('2d');
-      ctx.save();
-      ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
-      ctx.fillStyle = '#fbbf24';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(pickedDigits, pt.x, pt.y);
-      ctx.restore();
-      pickedDigits = '';
-      const st = document.getElementById('laithNumPadStatus');
-      if (st) st.textContent = '✓ نزل الرقم بمكانه — اختر رقماً جديداً أو ارسم';
-      return true;
-    }
-
-    function enhanceSketchAndPad() {
-      const canvas = document.getElementById('orderModalSketchCanvas');
-      const clearBtn = document.getElementById('clearOrdSketchBtn');
-      if (!canvas || !clearBtn) return;
-
-      if (!document.getElementById('laithStraightLineBtn')) {
-        const lineBtn = document.createElement('button');
-        lineBtn.id = 'laithStraightLineBtn';
-        lineBtn.type = 'button';
-        lineBtn.className = 'btn btn-xs btn-ghost';
-        lineBtn.textContent = '📏 خط مستقيم: مطفأ';
-        lineBtn.addEventListener('click', () => {
-          straightMode = !straightMode;
-          lineBtn.className = 'btn btn-xs ' + (straightMode ? 'btn-emerald' : 'btn-ghost');
-          lineBtn.textContent = straightMode ? '📏 خط مستقيم: شغال' : '📏 خط مستقيم: مطفأ';
-        });
-        clearBtn.parentNode.insertBefore(lineBtn, clearBtn);
-      }
-
-      const pad = document.getElementById('laithMiniNumPad');
-      if (pad && !pad.dataset.touchWired) {
-        pad.dataset.touchWired = '1';
-        const st = document.getElementById('laithNumPadStatus');
-        pad.querySelectorAll('button').forEach(btn => {
-          const txt = btn.textContent.trim();
-          if (/^[0-9]$/.test(txt)) {
-            btn.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              pickedDigits += txt;
-              if (st) st.textContent = `📍 الرقم: [ ${pickedDigits} ] — المس النقطة بالرسمة`;
-            });
-          } else if (txt.includes('تصفير')) {
-            btn.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              pickedDigits = '';
-              if (st) st.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
-            });
-          }
-        });
-      }
-
-      if (!canvas.dataset.laithFixed) {
-        canvas.dataset.laithFixed = '1';
-        const ctx = canvas.getContext('2d');
-
-        canvas.addEventListener('pointerdown', (e) => {
-          const pt = getCanvasPos(canvas, e);
-          if (pickedDigits) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            placePickedNumberAt(canvas, pt);
-            return;
-          }
-          if (straightMode) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            anchorPt = pt;
-            baseSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            canvas.setPointerCapture(e.pointerId);
-          }
-        }, true);
-
-        canvas.addEventListener('pointermove', (e) => {
-          if (!straightMode || !anchorPt || !baseSnapshot) return;
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          const pt = getCanvasPos(canvas, e);
-          ctx.putImageData(baseSnapshot, 0, 0);
-          ctx.save();
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 3.5;
-          ctx.strokeStyle = '#fbbf24';
-          ctx.beginPath();
-          ctx.moveTo(anchorPt.x, anchorPt.y);
-          ctx.lineTo(pt.x, pt.y);
-          ctx.stroke();
-          ctx.restore();
-        }, true);
-
-        canvas.addEventListener('pointerup', (e) => {
-          if (!straightMode || !anchorPt) return;
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          anchorPt = null;
-          baseSnapshot = null;
-        }, true);
-      }
-    }
-
-    const observer = new MutationObserver(enhanceSketchAndPad);
-    observer.observe(document.body, { childList: true, subtree: true });
-    if (document.readyState !== 'loading') enhanceSketchAndPad();
-    else document.addEventListener('DOMContentLoaded', enhanceSketchAndPad);
-  })();
-</script>
-  <script>
-  (function () {
-    let valBuf = '';
-
-    function rebuildCleanNumPad() {
-      const canvas = document.getElementById('orderModalSketchCanvas');
-      const oldPad = document.getElementById('laithMiniNumPad');
-      if (!canvas) return;
-
-      if (oldPad) oldPad.remove();
-
-      const pad = document.createElement('div');
-      pad.id = 'laithMiniNumPad';
-      pad.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;background:#080b11;border:1px solid rgba(251,191,36,0.45);';
-
-      const st = document.createElement('span');
-      st.id = 'laithNumPadStatus';
-      st.className = 'xs bold';
-      st.style.cssText = 'color:#fcd34d;margin-left:6px;';
-      st.textContent = '🔢 اختر الرقم أو الفاصلة ثم المس مكانه:';
-      pad.appendChild(st);
-
-      const keys = ['0','1','2','3','4','5','6','7','8','9','.'];
-      keys.forEach(k => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn btn-xs ' + (k === '.' ? 'btn-sky' : 'btn-ghost');
-        b.textContent = k;
-        b.style.cssText = 'min-width:30px;padding:5px 7px;font-weight:900;';
-        b.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (k === '.' && valBuf.includes('.')) return;
-          valBuf += k;
-          st.textContent = `📍 القيمة: [ ${valBuf} ] — المس مكانها بالرسمة`;
-        });
-        pad.appendChild(b);
-      });
-
-      const clrBtn = document.createElement('button');
-      clrBtn.type = 'button';
-      clrBtn.className = 'btn btn-xs btn-crimson';
-      clrBtn.textContent = 'تصفير';
-      clrBtn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        valBuf = '';
-        st.textContent = '🔢 اختر الرقم أو الفاصلة ثم المس مكانه:';
-      });
-      pad.appendChild(clrBtn);
-
-      canvas.parentNode.insertBefore(pad, canvas.nextSibling);
-
-      if (!canvas.dataset.cleanStampBound) {
-        canvas.dataset.cleanStampBound = '1';
-        canvas.addEventListener('pointerdown', (e) => {
-          if (!valBuf) return;
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          const rect = canvas.getBoundingClientRect();
-          const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
-          const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
-          const ctx = canvas.getContext('2d');
-          ctx.save();
-          ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
-          ctx.fillStyle = '#fbbf24';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(valBuf, x, y);
-          ctx.restore();
-          valBuf = '';
-          st.textContent = '✓ تم وضع القياس — اختر قياساً آخر أو ارسم';
-        }, true);
-      }
-    }
-
-    const mo = new MutationObserver(rebuildCleanNumPad);
-    mo.observe(document.body, { childList: true, subtree: true });
-    if (document.readyState !== 'loading') rebuildCleanNumPad();
-    else document.addEventListener('DOMContentLoaded', rebuildCleanNumPad);
-  })();
-</script>
+  </script>
 </body>
 </html>
