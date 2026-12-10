@@ -539,30 +539,32 @@
       object-fit: cover;
       border: 1.5px solid var(--gold-400);
     }
-    /* Paper & Pen Freehand Sketchpad Canvas */
     .sketch-pad-wrap {
       background: #070b14;
       border: 1.5px solid rgba(251, 191, 36, 0.55);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 10px;
     }
     .sketch-canvas {
       width: 100%;
-      height: 230px;
+      height: 210px;
       background: #0f172a;
       border-radius: 12px;
-      border: 1px dashed rgba(148, 163, 184, 0.35);
+      border: 1px dashed rgba(148, 163, 184, 0.38);
       display: block;
       touch-action: none;
       cursor: crosshair;
     }
-    .dept-note-box {
-      padding: 8px 10px;
+    .dept-notes-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+      padding: 7px 9px;
       border-radius: 11px;
-      background: #080b11;
-      border: 1px solid rgba(251, 191, 36, 0.24);
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
       font-size: 11px;
-      line-height: 1.55;
     }
   </style>
 </head>
@@ -701,7 +703,7 @@
     <div id="launcherGrid" class="poster-grid-2x6"></div>
   </section>
 
-  <!-- VIEW 2: WORKSHOPS, CALCULATORS, SKETCHPAD, INVENTORIES, PURCHASES, PRICES -->
+  <!-- VIEW 2: WORKSHOPS, CALCULATORS, INVENTORIES, PURCHASES, PRICES -->
   <section id="workspaceView" class="app-main hidden stack-md">
     <div id="workspaceHeaderCard" class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -716,34 +718,12 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button id="toggleSketchpadBtn" type="button" class="btn btn-sm btn-emerald hidden">✏️ ورقة وقلم (رسم حر)</button>
           <button id="toggleSmartCalcBtn" type="button" class="btn btn-sm btn-sky hidden">📐 حاسبة التصنيع ومخطط القص والقياسات</button>
           <button id="toggleQuickAddMatWsBtn" type="button" class="btn btn-sm btn-gold hidden">+ إضافة مادة جديدة للقسم</button>
           <div id="wsSearchWrap" style="min-width:210px;flex:1;max-width:300px;">
             <input id="wsSearchInput" type="text" placeholder="بحث برقم الطلب، الموديل، الزبون..." class="inp" />
           </div>
         </div>
-      </div>
-
-      <!-- PAPER & PEN FREEHAND SKETCHPAD (FOR CUTOUTS / CHISEL / DETAILS) -->
-      <div id="workshopSketchpadPanel" class="sketch-pad-wrap hidden stack-sm" style="margin-top:12px;">
-        <div class="flex-between">
-          <div>
-            <strong class="small" style="color:var(--gold-300);">✏️ لوحة «ورقة وقلم» للرسم اليدوي الحر</strong>
-            <span class="xs muted" style="margin-right:8px;">ارسم خلعة العضاضة أو أي تفصيل يدوي واحفظه مباشرة كصورة ضمن الطلبية</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" data-pen-color="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
-            <button type="button" data-pen-color="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
-            <button type="button" data-pen-color="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
-            <button type="button" data-pen-color="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
-            <select id="sketchOrderTargetSelect" class="sel" style="width:auto;padding:5px 8px;font-size:11px;"></select>
-            <button type="button" id="saveSketchToOrderBtn" class="btn btn-xs btn-emerald">💾 حفظ الرسمة للطلبية</button>
-            <button type="button" id="clearSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
-            <button type="button" id="closeSketchpadBtn" class="btn btn-xs btn-ghost">✕</button>
-          </div>
-        </div>
-        <canvas id="workshopSketchCanvas" class="sketch-canvas" width="900" height="230"></canvas>
       </div>
 
       <div id="lowStockAlertBar" class="hidden" style="margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(225,29,72,0.16);border:1px solid rgba(251,113,133,0.45);">
@@ -1290,7 +1270,7 @@
     </div>
   </section>
 
-  <!-- MODALS -->
+  <!-- ORDER EDITOR MODAL WITH PAPER & PEN SKETCHPAD + MULTI-PHOTOS + DEPARTMENT NOTES -->
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
@@ -1357,7 +1337,7 @@
 
         <!-- DEDICATED DEPARTMENT NOTES: SOFA / ROOM / UPHOLSTERY -->
         <div style="padding:12px;border-radius:14px;background:rgba(245,158,11,0.08);border:1px solid var(--border-gold);" class="stack-sm">
-          <div class="xs bold" style="color:var(--gold-300);">📝 ملاحظات خاصة لكل قسم (طقم / غرفة / تنجيد)</div>
+          <div class="xs bold" style="color:var(--gold-300);">📝 ملاحظات خاصة لكل قسم (طقم / غرفة / تنجيد) — تصل مباشرة لكل ورشة</div>
           <div class="grid-3">
             <div>
               <label class="lbl">ملاحظات الطقم / النجارة</label>
@@ -1389,11 +1369,29 @@
           </div>
         </div>
 
+        <!-- FREEHAND PAPER & PEN SKETCHPAD DIRECTLY INSIDE ORDER CREATION -->
+        <div class="sketch-pad-wrap stack-sm">
+          <div class="flex-between">
+            <div>
+              <span class="xs bold" style="color:var(--gold-300);">✏️ ورقة وقلم (ارسم خلعة العضاضة أو التفصيل اليدوي هنا مرة واحدة):</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <button type="button" data-ord-pen="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
+              <button type="button" data-ord-pen="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
+              <button type="button" data-ord-pen="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
+              <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
+              <button type="button" id="attachOrdSketchBtn" class="btn btn-xs btn-emerald">+ إضافة الرسمة لصور الطلبية</button>
+              <button type="button" id="clearOrdSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
+            </div>
+          </div>
+          <canvas id="orderModalSketchCanvas" class="sketch-canvas" width="760" height="210"></canvas>
+        </div>
+
         <!-- MULTIPLE PHOTOS / DRAWINGS / VIDEOS FOR ORDER -->
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
           <div class="flex-between">
-            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة)</span>
-            <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ إضافة صور / فيديو</label>
+            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة — تظهر للنجار والمنجد مباشرة)</span>
+            <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ اختيار صور / فيديو من الجهاز</label>
             <input id="ordMediaFileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
           </div>
           <div id="ordDraftMediaPreview" class="grid-4"></div>
@@ -1412,7 +1410,7 @@
 
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
           <button type="button" id="cancelOrderModalBtn" class="btn btn-sm btn-ghost">إلغاء</button>
-          <button type="submit" class="btn btn-sm btn-gold">💾 حفظ الطلبية</button>
+          <button type="submit" class="btn btn-sm btn-gold">💾 حفظ الطلبية وإرسالها للورشة</button>
         </div>
       </form>
     </div>
@@ -1595,9 +1593,8 @@
       let firebasePushTimer = null;
       let calcReferencePhotoUrl = '';
       let customAddedPieces = [];
-      let activePenColor = '#fbbf24';
-      let isDrawingSketch = false;
-      let lastSketchPt = null;
+      let orderSketchColor = '#fbbf24';
+      let orderSketchHasStroke = false;
 
       function setSyncPillState(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
@@ -1809,7 +1806,7 @@
       // =====================================================================
       const SECTIONS_META = [
         { key: 'admin', title: 'الإدارة العامة (أبو ليث)', subtitle: 'الطلبيات والاعتمادات والتكاليف', icon: '👑', cls: 'tile-admin' },
-        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والرسم اليدوي', icon: '🛋️', cls: '' },
+        { key: 'sofa_carpentry', title: 'نجارة الطقومة', subtitle: 'هياكل الأطقم وطبعة الجنب والصالونات', icon: '🛋️', cls: '' },
         { key: 'room_carpentry', title: 'نجارة غرف ونجارة عامة', subtitle: 'غرف النوم والخزائن ومخطط قص الألواح', icon: '🛏️', cls: '' },
         { key: 'upholstery', title: 'قسم التنجيد', subtitle: 'مراحل التنجيد والإسفنج والقماش والداكرون', icon: '🧵', cls: '' },
         { key: 'inv_mfg', title: 'مستودع بضاعة للتصنيع', subtitle: 'جرد وتعديل الخامات وتنبيه النواقص', icon: '📦', cls: '' },
@@ -1857,7 +1854,7 @@
       };
 
       // =====================================================================
-      // 4. INITIAL DATA, ZERO-START & STATE MANAGEMENT (PRODUCTION FOCUSED)
+      // 4. INITIAL DATA, ZERO-START & STATE MANAGEMENT
       // =====================================================================
       function dateOffset(days) {
         const d = new Date();
@@ -2129,16 +2126,24 @@
       }
 
       // =====================================================================
-      // 5B. PAPER & PEN SKETCHPAD CONTROLLER
+      // 6. FREEHAND PAPER & PEN SKETCHPAD IN ORDER EDITOR
       // =====================================================================
-      function initSketchpadCanvas() {
-        const canvas = document.getElementById('workshopSketchCanvas');
+      function initOrderSketchCanvas() {
+        const canvas = document.getElementById('orderModalSketchCanvas');
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = orderSketchColor;
+        orderSketchHasStroke = false;
 
-        const getPos = (ev) => {
+        let drawing = false;
+        let lastPt = null;
+
+        function getPt(ev) {
           const rect = canvas.getBoundingClientRect();
           const clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
           const clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
@@ -2146,62 +2151,72 @@
             x: ((clientX - rect.left) / rect.width) * canvas.width,
             y: ((clientY - rect.top) / rect.height) * canvas.height
           };
-        };
+        }
 
-        const startDraw = (ev) => {
+        function startDraw(ev) {
           ev.preventDefault();
-          isDrawingSketch = true;
-          lastSketchPt = getPos(ev);
-        };
-
-        const moveDraw = (ev) => {
-          if (!isDrawingSketch || !lastSketchPt) return;
-          ev.preventDefault();
-          const pt = getPos(ev);
-          ctx.strokeStyle = activePenColor;
-          ctx.lineWidth = 3.5;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
+          drawing = true;
+          lastPt = getPt(ev);
+          ctx.strokeStyle = orderSketchColor;
           ctx.beginPath();
-          ctx.moveTo(lastSketchPt.x, lastSketchPt.y);
+          ctx.moveTo(lastPt.x, lastPt.y);
+          ctx.lineTo(lastPt.x + 0.4, lastPt.y + 0.4);
+          ctx.stroke();
+          orderSketchHasStroke = true;
+        }
+
+        function moveDraw(ev) {
+          if (!drawing) return;
+          ev.preventDefault();
+          const pt = getPt(ev);
+          ctx.strokeStyle = orderSketchColor;
+          ctx.beginPath();
+          ctx.moveTo(lastPt.x, lastPt.y);
           ctx.lineTo(pt.x, pt.y);
           ctx.stroke();
-          lastSketchPt = pt;
-        };
+          lastPt = pt;
+          orderSketchHasStroke = true;
+        }
 
-        const endDraw = () => {
-          isDrawingSketch = false;
-          lastSketchPt = null;
-        };
+        function endDraw() {
+          drawing = false;
+          lastPt = null;
+        }
 
-        canvas.addEventListener('pointerdown', startDraw);
-        canvas.addEventListener('pointermove', moveDraw);
-        window.addEventListener('pointerup', endDraw);
-        canvas.addEventListener('touchstart', startDraw, { passive: false });
-        canvas.addEventListener('touchmove', moveDraw, { passive: false });
-        canvas.addEventListener('touchend', endDraw);
+        canvas.onpointerdown = startDraw;
+        canvas.onpointermove = moveDraw;
+        canvas.onpointerup = endDraw;
+        canvas.onpointerleave = endDraw;
+        canvas.ontouchstart = startDraw;
+        canvas.ontouchmove = moveDraw;
+        canvas.ontouchend = endDraw;
       }
 
-      function clearSketchCanvas() {
-        const canvas = document.getElementById('workshopSketchCanvas');
+      function clearOrderSketchCanvas() {
+        const canvas = document.getElementById('orderModalSketchCanvas');
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        orderSketchHasStroke = false;
       }
 
-      function populateSketchOrderSelect() {
-        const sel = document.getElementById('sketchOrderTargetSelect');
-        if (!sel) return;
-        if (!db.orders || db.orders.length === 0) {
-          sel.innerHTML = `<option value="">لا توجد طلبية نشطة</option>`;
-          return;
-        }
-        sel.innerHTML = db.orders.map(o => `<option value="${o.id}">#${o.id} — ${o.model}</option>`).join('');
+      function attachOrderSketchToDraft() {
+        const canvas = document.getElementById('orderModalSketchCanvas');
+        if (!canvas) return;
+        const dataUrl = canvas.toDataURL('image/png');
+        draftOrderMedia.push({
+          type: 'image',
+          name: `رسمة-يدوية-${draftOrderMedia.length + 1}.png`,
+          url: dataUrl
+        });
+        renderDraftMediaThumbs();
+        clearOrderSketchCanvas();
+        showToast('تمت إضافة الرسمة إلى صور الطلبية');
       }
 
       // =====================================================================
-      // 6. SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON
+      // 7. SMART CALCULATORS + BASE PHOTO + CUSTOM PIECES + FOAM/FABRIC/DACRON
       // =====================================================================
       function renderCalcRefPhotoPreview() {
         const wrap = document.getElementById('calcRefPhotoPreviewWrap');
@@ -2502,7 +2517,7 @@
       }
 
       // =====================================================================
-      // 7. WHATSAPP DISPATCH
+      // 8. WHATSAPP DISPATCH
       // =====================================================================
       function normalizeSyriaWa(phone) {
         let d = String(phone || '').replace(/\D/g, '');
@@ -2541,7 +2556,7 @@
       }
 
       // =====================================================================
-      // 8. LOGIN, REMEMBER ME & FORGOT PASSWORD
+      // 9. LOGIN, REMEMBER ME & FORGOT PASSWORD
       // =====================================================================
       function syncRememberedUi() {
         const box = document.getElementById('rememberedQuickBox');
@@ -2630,7 +2645,7 @@
       }
 
       // =====================================================================
-      // 9. NAVIGATION & STRICT RBAC VIEW ROUTER
+      // 10. NAVIGATION & STRICT RBAC VIEW ROUTER
       // =====================================================================
       function navigateTo(viewKey) {
         const header = document.getElementById('topHeader');
@@ -2699,7 +2714,7 @@
       }
 
       // =====================================================================
-      // 10. LAUNCHER GRID RENDERING
+      // 11. LAUNCHER GRID RENDERING
       // =====================================================================
       function renderLauncherGrid() {
         const grid = document.getElementById('launcherGrid');
@@ -2749,7 +2764,7 @@
       }
 
       // =====================================================================
-      // 11. WORKSPACE VIEW, DEPT NOTES, MULTI-MEDIA, PAUSE/DELETE & ROUTES
+      // 12. WORKSPACE VIEW + DEPT NOTES + MULTI-PHOTOS + PAUSE/DELETE
       // =====================================================================
       function openMaterialEditorModal(matId) {
         const m = db.inventory.find(x => x.id === matId);
@@ -2777,20 +2792,14 @@
         return true;
       }
 
-      function renderDepartmentNotesHtml(order) {
+      function renderDepartmentNotesHtml(order, wsKey) {
         const n = order.deptNotes || {};
-        const sofaNote = n.sofa || '';
-        const roomNote = n.room || '';
-        const uphNote = n.upholstery || '';
-        if (!sofaNote && !roomNote && !uphNote) return '';
-        return `
-          <div class="dept-note-box stack-sm" style="margin-top:8px;">
-            <div class="bold" style="color:var(--gold-300);">📝 ملاحظات الأقسام الخاصة:</div>
-            ${sofaNote ? `<div>🛋️ <strong>الطقم / النجارة:</strong> ${sofaNote}</div>` : ''}
-            ${roomNote ? `<div>🛏️ <strong>الغرفة:</strong> ${roomNote}</div>` : ''}
-            ${uphNote ? `<div>🧵 <strong>التنجيد:</strong> ${uphNote}</div>` : ''}
-          </div>
-        `;
+        const rows = [];
+        if (n.sofa) rows.push(`<div>🛋️ <strong>ملاحظة الطقم/النجارة:</strong> <span style="color:#fef08a;">${n.sofa}</span></div>`);
+        if (n.room) rows.push(`<div>🛏️ <strong>ملاحظة الغرفة:</strong> <span style="color:#7dd3fc;">${n.room}</span></div>`);
+        if (n.upholstery) rows.push(`<div>🧵 <strong>ملاحظة التنجيد:</strong> <span style="color:#6ee7b7;">${n.upholstery}</span></div>`);
+        if (rows.length === 0) return '';
+        return `<div class="dept-notes-strip">${rows.join('')}</div>`;
       }
 
       function renderMediaStripHtml(order) {
@@ -2798,15 +2807,15 @@
         return `
           <div style="margin-top:10px;padding:9px;border-radius:13px;background:#080b11;border:1px solid rgba(56,189,248,0.3);">
             <div class="flex-between" style="margin-bottom:6px;">
-              <span class="xs bold" style="color:var(--sky-400);">📸 صور / رسومات / فيديو (${list.length})</span>
-              <label for="cardMediaUpload-${order.id}" class="btn btn-xs btn-sky">+ إضافة صور متعددة</label>
+              <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات (${list.length})</span>
+              <label for="cardMediaUpload-${order.id}" class="btn btn-xs btn-sky">+ تصوير / إرفاق</label>
               <input id="cardMediaUpload-${order.id}" type="file" multiple accept="image/*,video/*" data-order-upload="${order.id}" class="hidden" />
             </div>
             ${list.length === 0
-              ? `<div class="xs muted">يمكنك إرفاق أكثر من صورة أو رسمة يدوية لهذه الطلبية</div>`
+              ? `<div class="xs muted">لا توجد صور أو رسومات مرفقة بعد</div>`
               : `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">
                   ${list.map((m, idx) => `
-                    <button type="button" data-open-lb="${order.id}" data-lb-idx="${idx}" style="width:62px;height:48px;border-radius:8px;overflow:hidden;border:1px solid #334155;padding:0;background:#0f172a;cursor:pointer;flex-shrink:0;position:relative;">
+                    <button type="button" data-open-lb="${order.id}" data-lb-idx="${idx}" style="width:62px;height:48px;border-radius:8px;overflow:hidden;border:1px solid #fbbf24;padding:0;background:#0f172a;cursor:pointer;flex-shrink:0;position:relative;">
                       ${m.type === 'video'
                         ? `<video src="${m.url}" style="width:100%;height:100%;object-fit:cover;" muted></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);color:#fff;font-size:12px;">▶</span>`
                         : `<img src="${m.url}" alt="${m.name}" style="width:100%;height:100%;object-fit:cover;" />`
@@ -2830,10 +2839,8 @@
         const ordersGrid = document.getElementById('workspaceOrdersGrid');
         const searchWrap = document.getElementById('wsSearchWrap');
         const calcBtn = document.getElementById('toggleSmartCalcBtn');
-        const sketchBtn = document.getElementById('toggleSketchpadBtn');
         const quickAddMatBtn = document.getElementById('toggleQuickAddMatWsBtn');
         const calcPanel = document.getElementById('smartCalcPanel');
-        const sketchPanel = document.getElementById('workshopSketchpadPanel');
         const lowStockBar = document.getElementById('lowStockAlertBar');
 
         mfgBox.classList.add('hidden');
@@ -2842,10 +2849,8 @@
         ordersGrid.classList.add('hidden');
         searchWrap.classList.add('hidden');
         calcBtn.classList.add('hidden');
-        sketchBtn.classList.add('hidden');
         quickAddMatBtn.classList.add('hidden');
         calcPanel.classList.add('hidden');
-        sketchPanel.classList.add('hidden');
 
         const lowItems = getLowStockItems();
         if (lowItems.length > 0 && (wsKey === 'inv_mfg' || wsKey === 'purchases' || isAdminUser())) {
@@ -2874,7 +2879,7 @@
         if (wsKey === 'material_prices' && isAdminUser()) {
           mpBox.classList.remove('hidden');
           document.getElementById('wsCountPill').textContent = db.inventory.length + ' مادة';
-          document.getElementById('wsSubtitle').textContent = 'تعديل وتسعير الوحدات وحساب التكلفة الفعلية للطلبيات والصالة';
+          document.getElementById('wsSubtitle').textContent = 'تعديل وتسعير الوحدات وحاسبة التكلفة الفعلية للطلبيات والصالة';
           renderMaterialPricesSection();
           return;
         }
@@ -2882,13 +2887,11 @@
         const isWorkshop = ['sofa_carpentry', 'room_carpentry', 'upholstery'].includes(wsKey);
         if (isWorkshop) {
           calcBtn.classList.remove('hidden');
-          sketchBtn.classList.remove('hidden');
           quickAddMatBtn.classList.remove('hidden');
           document.getElementById('calcRoomSection').classList.toggle('hidden', wsKey !== 'room_carpentry');
           document.getElementById('calcSofaSection').classList.toggle('hidden', wsKey === 'room_carpentry');
           renderCalcRefPhotoPreview();
           renderAddedPiecesChips();
-          populateSketchOrderSelect();
         }
 
         searchWrap.classList.remove('hidden');
@@ -3001,8 +3004,7 @@
                 <h4 style="margin:6px 0 2px;font-size:16px;font-weight:900;color:#fff;">${order.model}</h4>
                 <div class="xs muted">${order.customerName} • <span class="ltr">${order.phone}</span></div>
                 <div class="xs" style="color:#cbd5e1;margin-top:6px;line-height:1.55;">${order.specs}</div>
-
-                ${renderDepartmentNotesHtml(order)}
+                ${renderDepartmentNotesHtml(order, wsKey)}
 
                 ${isWorkshop ? `
                   <div style="margin-top:10px;padding:10px;border-radius:14px;background:#080b11;border:1px solid var(--border-subtle);" class="stack-sm">
@@ -3117,7 +3119,7 @@
       }
 
       // =====================================================================
-      // 12. PAYROLL VIEW
+      // 13. PAYROLL VIEW
       // =====================================================================
       function renderPayrollView() {
         const adminFormCard = document.getElementById('adminPayrollFormCard');
@@ -3241,7 +3243,7 @@
       }
 
       // =====================================================================
-      // 13. ADMIN HUB
+      // 14. ADMIN HUB
       // =====================================================================
       function renderAdminHub() {
         const unresolvedResets = db.resetRequests.filter(r => !r.resolved).length;
@@ -3285,6 +3287,7 @@
 
         document.getElementById('statTotalSales').textContent = activeCount + ' طلب';
         document.getElementById('statTotalPaid').textContent = showroomCount + ' قطعة';
+        document.getElementById('statTotalDue').textContent = 'في صالة المعمل';
         document.getElementById('statTotalCost').textContent = formatCurrency(costUsd);
         document.getElementById('statPendingWages').textContent = 'أجور بانتظار اعتمادك: ' + formatCurrency(pendingWagesUsd);
         document.getElementById('statNetProfit').textContent = db.inventory.length + ' صنف';
@@ -3366,8 +3369,7 @@
                     <h4 style="margin:6px 0 2px;font-size:15px;font-weight:900;">${o.model}</h4>
                     <div class="xs muted">${o.customerName} • <span class="ltr">${o.phone}</span> • ${o.area}</div>
                     <div class="xs" style="margin-top:6px;color:#cbd5e1;">${o.specs}</div>
-
-                    ${renderDepartmentNotesHtml(o)}
+                    ${renderDepartmentNotesHtml(o, 'admin')}
 
                     <div style="margin-top:10px;padding:9px;border-radius:12px;background:#080b11;border:1px solid var(--border-subtle);" class="xs stack-sm">
                       <div class="flex-between"><span>تكلفة المواد: <strong>${formatCurrency(c.materialsUsd)}</strong></span><span>أجرة الفني: <strong>${formatCurrency(c.wageUsd)}</strong></span></div>
@@ -3448,7 +3450,7 @@
       }
 
       // =====================================================================
-      // 14. MODALS (ORDER EDITOR, DETAILS, LIGHTBOX)
+      // 15. MODALS (ORDER EDITOR + SKETCHPAD, DETAILS, LIGHTBOX)
       // =====================================================================
       function openOrderEditor(orderId) {
         document.getElementById('orderEditorForm').reset();
@@ -3489,17 +3491,18 @@
 
         renderDraftMediaThumbs();
         document.getElementById('orderModalBackdrop').classList.remove('hidden');
+        setTimeout(initOrderSketchCanvas, 40);
       }
 
       function renderDraftMediaThumbs() {
         const box = document.getElementById('ordDraftMediaPreview');
         if (!box) return;
         if (draftOrderMedia.length === 0) {
-          box.innerHTML = `<div class="xs muted" style="grid-column:1/-1;">لم تُرفق صور أو فيديوهات بعد.</div>`;
+          box.innerHTML = `<div class="xs muted" style="grid-column:1/-1;">لم تُرفق صور أو رسومات بعد.</div>`;
           return;
         }
         box.innerHTML = draftOrderMedia.map((m, i) => `
-          <div style="position:relative;height:68px;border-radius:10px;overflow:hidden;border:1px solid #334155;background:#080b11;">
+          <div style="position:relative;height:68px;border-radius:10px;overflow:hidden;border:1px solid #fbbf24;background:#080b11;">
             ${m.type === 'video'
               ? `<video src="${m.url}" style="width:100%;height:100%;object-fit:cover;" muted></video>`
               : `<img src="${m.url}" style="width:100%;height:100%;object-fit:cover;" />`
@@ -3598,7 +3601,7 @@
               </select>
             </div>
 
-            ${renderDepartmentNotesHtml(o)}
+            ${renderDepartmentNotesHtml(o, 'detail')}
 
             <div style="padding:12px;border-radius:14px;background:#080b11;border:1px solid var(--border-gold);" class="stack-sm">
               <div class="bold" style="color:var(--gold-300);">📊 كشف التكلفة الفعلية والمواد:</div>
@@ -3624,48 +3627,17 @@
       }
 
       // =====================================================================
-      // 15. EVENT DELEGATION & CONTROLLERS
+      // 16. EVENT DELEGATION & CONTROLLERS
       // =====================================================================
       function bindAllEvents() {
-        initSketchpadCanvas();
-
-        document.getElementById('toggleSketchpadBtn').addEventListener('click', () => {
-          const panel = document.getElementById('workshopSketchpadPanel');
-          populateSketchOrderSelect();
-          panel.classList.toggle('hidden');
-        });
-        document.getElementById('closeSketchpadBtn').addEventListener('click', () => {
-          document.getElementById('workshopSketchpadPanel').classList.add('hidden');
-        });
-        document.getElementById('clearSketchBtn').addEventListener('click', clearSketchCanvas);
-
-        document.querySelectorAll('[data-pen-color]').forEach(btn => {
+        document.querySelectorAll('[data-ord-pen]').forEach(btn => {
           btn.addEventListener('click', () => {
-            activePenColor = btn.dataset.penColor;
-            showToast('تم اختيار لون القلم');
+            orderSketchColor = btn.dataset.ordPen;
+            showToast('تم تغيير لون القلم');
           });
         });
-
-        document.getElementById('saveSketchToOrderBtn').addEventListener('click', () => {
-          const targetId = document.getElementById('sketchOrderTargetSelect').value;
-          const o = db.orders.find(x => x.id === targetId);
-          if (!o) {
-            showToast('أضف طلبية أولاً لحفظ الرسمة عليها');
-            return;
-          }
-          const canvas = document.getElementById('workshopSketchCanvas');
-          const dataUrl = canvas.toDataURL('image/png');
-          if (!Array.isArray(o.media)) o.media = [];
-          o.media.push({
-            type: 'image',
-            name: `رسمة-ورقة-وقلم-${o.id}.png`,
-            url: dataUrl
-          });
-          o.history.unshift({ text: '✏️ حفظ رسمة يدوية (ورقة وقلم) ضمن صور الطلبية', time: nowStamp() });
-          saveDb();
-          renderWorkspaceView(activeWorkspaceKey);
-          showToast(`تم حفظ الرسمة ضمن صور الطلبية #${o.id}`);
-        });
+        document.getElementById('clearOrdSketchBtn').addEventListener('click', clearOrderSketchCanvas);
+        document.getElementById('attachOrdSketchBtn').addEventListener('click', attachOrderSketchToDraft);
 
         document.getElementById('headerBrandBtn').addEventListener('click', () => {
           if (!session) return;
@@ -3842,7 +3814,6 @@
           dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, 'أبو ليث', msg);
         });
 
-        // Smart Calculators & Blueprints Buttons
         document.getElementById('toggleSmartCalcBtn').addEventListener('click', () => {
           const panel = document.getElementById('smartCalcPanel');
           const isHidden = panel.classList.contains('hidden');
@@ -3893,7 +3864,6 @@
           generateSofaSideProfilePlan();
         });
 
-        // Quick Add Material Inside Workshop
         document.getElementById('toggleQuickAddMatWsBtn').addEventListener('click', () => {
           const form = document.getElementById('wsQuickNewMatForm');
           const catSel = document.getElementById('wsNewMatCat');
@@ -3920,7 +3890,6 @@
           showToast(`تمت إضافة "${name}" وإدراجها بالقائمة`);
         });
 
-        // Universal In-Place Material Editor Form
         document.getElementById('closeEditMaterialBtn').addEventListener('click', () => {
           document.getElementById('editMaterialBackdrop').classList.add('hidden');
         });
@@ -3967,7 +3936,6 @@
           showToast('تم حذف المادة');
         });
 
-        // Factory Zero Modal Controls
         document.getElementById('openFactoryZeroBtn').addEventListener('click', () => {
           document.getElementById('factoryZeroPassInput').value = '';
           document.getElementById('factoryZeroBackdrop').classList.remove('hidden');
@@ -3986,7 +3954,6 @@
           showToast('تم تصفير كافة العدادات والبيانات إلى (0) بنجاح');
         });
 
-        // Delegated Clicks
         document.addEventListener('click', (e) => {
           if (e.target.closest('#clearCalcRefPhotoBtn')) {
             calcReferencePhotoUrl = '';
@@ -4009,12 +3976,12 @@
             const o = db.orders.find(x => x.id === shareSpecBtn.dataset.shareSpecWa);
             if (o) {
               const dn = o.deptNotes || {};
-              const notesLine = [
+              const notesTxt = [
                 dn.sofa ? `طقم/نجارة: ${dn.sofa}` : '',
                 dn.room ? `غرفة: ${dn.room}` : '',
                 dn.upholstery ? `تنجيد: ${dn.upholstery}` : ''
-              ].filter(Boolean).join(' | ');
-              const msg = `📋 بطاقة تصنيع — معمل الليث لتصنيع المفروشات\nرقم الطلب: #${o.id}\nالقطعة: ${o.model} (${o.category})\nالعميل: ${o.customerName} • ${o.area}\nالمواصفات: ${o.specs}${notesLine ? '\nملاحظات الأقسام: ' + notesLine : ''}\nالفني المسؤول: ${o.artisan}\nموعد التسليم: ${o.deliveryDate}`;
+              ].filter(Boolean).join('\n');
+              const msg = `📋 بطاقة تصنيع — معمل الليث لتصنيع المفروشات\nرقم الطلب: #${o.id}\nالقطعة: ${o.model} (${o.category})\nالعميل: ${o.customerName} • ${o.area}\nالمواصفات: ${o.specs}${notesTxt ? '\nملاحظات الأقسام:\n' + notesTxt : ''}\nالفني المسؤول: ${o.artisan}\nموعد التسليم: ${o.deliveryDate}`;
               dispatchWhatsappNotification(db.whatsapp.phone || WORKSHOP_WHATSAPP, o.artisan || 'ورشة الليث', msg);
             }
             return;
@@ -4552,13 +4519,26 @@
           const pickupDate = document.getElementById('ordPickupInput').value;
           const deliveryDate = document.getElementById('ordDeliveryInput').value;
           const duration = document.getElementById('ordDurationInput').value.trim() || '4 أيام';
+          const wageUsd = Number((document.getElementById('ordWageInput') && document.getElementById('ordWageInput').value) || 0);
+          const extraCostUsd = Number((document.getElementById('ordExtraCostInput') && document.getElementById('ordExtraCostInput').value) || 0);
+
           const deptNotes = {
             sofa: document.getElementById('ordNoteSofaInput').value.trim(),
             room: document.getElementById('ordNoteRoomInput').value.trim(),
             upholstery: document.getElementById('ordNoteUphInput').value.trim()
           };
-          const wageUsd = Number((document.getElementById('ordWageInput') && document.getElementById('ordWageInput').value) || 0);
-          const extraCostUsd = Number((document.getElementById('ordExtraCostInput') && document.getElementById('ordExtraCostInput').value) || 0);
+
+          // Auto-attach unsaved sketch if user drew on the pad and clicked save directly
+          if (orderSketchHasStroke) {
+            const skCanvas = document.getElementById('orderModalSketchCanvas');
+            if (skCanvas) {
+              draftOrderMedia.push({
+                type: 'image',
+                name: `رسمة-يدوية-${draftOrderMedia.length + 1}.png`,
+                url: skCanvas.toDataURL('image/png')
+              });
+            }
+          }
 
           if (editId) {
             const o = db.orders.find(x => x.id === editId);
@@ -4571,13 +4551,13 @@
               o.model = model;
               o.specs = specs;
               o.artisan = artisan;
+              o.deptNotes = deptNotes;
               o.pickupDate = pickupDate;
               o.deliveryDate = deliveryDate;
               o.duration = duration;
-              o.deptNotes = deptNotes;
               o.media = [...draftOrderMedia];
               o.financials = { ...(o.financials || {}), wageUsd, extraCostUsd };
-              o.history.unshift({ text: 'تعديل الطلبية من قبل الإدارة العامة', time: nowStamp() });
+              o.history.unshift({ text: 'تعديل الطلبية والرسومات والملاحظات من الإدارة العامة', time: nowStamp() });
               saveDb();
               document.getElementById('orderModalBackdrop').classList.add('hidden');
               renderAdminOrdersPanel();
@@ -4599,10 +4579,10 @@
             model,
             specs,
             artisan,
+            deptNotes,
             pickupDate,
             deliveryDate,
             duration,
-            deptNotes,
             stage: initStage,
             started: false,
             paused: false,
@@ -4616,10 +4596,11 @@
           });
 
           draftOrderMedia = [];
+          orderSketchHasStroke = false;
           saveDb();
           document.getElementById('orderModalBackdrop').classList.add('hidden');
           renderAdminOrdersPanel();
-          showToast('تمت إضافة الطلبية بنجاح');
+          showToast('تمت إضافة الطلبية وإرسال رسوماتها وملاحظاتها للورشة');
         });
 
         document.getElementById('staffRbacForm').addEventListener('submit', (e) => {
@@ -4768,7 +4749,7 @@
       }
 
       // =====================================================================
-      // 16. INITIALIZATION
+      // 17. INITIALIZATION
       // =====================================================================
       function boot() {
         loadDb();
