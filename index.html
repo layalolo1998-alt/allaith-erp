@@ -4782,6 +4782,75 @@
         boot();
       }
     })();
-  </script>
+  </script><script>
+  (function () {
+    let selectedNum = null;
+    let padEl = null;
+
+    function buildMiniNumPad() {
+      const clearBtn = document.getElementById('clearOrdSketchBtn');
+      const canvas = document.getElementById('orderModalSketchCanvas');
+      if (!clearBtn || !canvas || document.getElementById('laithMiniNumPad')) return;
+
+      padEl = document.createElement('div');
+      padEl.id = 'laithMiniNumPad';
+      padEl.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px;padding:8px;border-radius:12px;background:#080b11;border:1px solid rgba(251,191,36,0.45);';
+
+      const statusSpan = document.createElement('span');
+      statusSpan.id = 'laithNumPadStatus';
+      statusSpan.className = 'xs bold';
+      statusSpan.style.cssText = 'color:#fcd34d;margin-left:6px;';
+      statusSpan.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
+      padEl.appendChild(statusSpan);
+
+      ['0','1','2','3','4','5','6','7','8','9'].forEach(d => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-xs btn-ghost';
+        b.textContent = d;
+        b.style.cssText = 'min-width:30px;padding:5px 7px;font-weight:900;';
+        b.addEventListener('click', () => {
+          selectedNum = (selectedNum || '') + d;
+          statusSpan.textContent = `📍 الرقم المختار: [ ${selectedNum} ] — المس مكانه بالرسمة`;
+        });
+        padEl.appendChild(b);
+      });
+
+      const clrNumBtn = document.createElement('button');
+      clrNumBtn.type = 'button';
+      clrNumBtn.className = 'btn btn-xs btn-crimson';
+      clrNumBtn.textContent = 'تصفير الرقم';
+      clrNumBtn.addEventListener('click', () => {
+        selectedNum = null;
+        statusSpan.textContent = '🔢 اختر رقم ثم المس مكانه بالرسمة:';
+      });
+      padEl.appendChild(clrNumBtn);
+
+      canvas.parentNode.insertBefore(padEl, canvas.nextSibling);
+
+      canvas.addEventListener('click', (e) => {
+        if (!selectedNum) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+        ctx.fillStyle = '#fbbf24';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(selectedNum, x, y);
+        ctx.restore();
+        selectedNum = null;
+        statusSpan.textContent = '✓ تم وضع الرقم — اختر رقماً آخر أو أكمل الرسم';
+      }, true);
+    }
+
+    const obs = new MutationObserver(buildMiniNumPad);
+    obs.observe(document.body, { childList: true, subtree: true });
+    if (document.readyState !== 'loading') buildMiniNumPad();
+    else document.addEventListener('DOMContentLoaded', buildMiniNumPad);
+  })();
+</script>
 </body>
 </html>
