@@ -2,8 +2,9 @@
   'use strict';
 
   const historyStack = [];
-  const MAX_HISTORY = 40;
+  const MAX_HISTORY = 50;
   let lastSavedUrl = '';
+  let lastSaveTime = 0;
 
   function findDrawingCanvas() {
     const canvases = Array.from(document.querySelectorAll('canvas'));
@@ -12,30 +13,38 @@
     return canvases[0];
   }
 
-  function saveSnapshot(canvas) {
+  function saveSnapshot(canvas, force) {
     if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+    const now = Date.now();
+    if (!force && now - lastSaveTime < 250) return;
+
     try {
       const dataUrl = canvas.toDataURL('image/png');
       if (dataUrl && dataUrl !== lastSavedUrl) {
         historyStack.push(dataUrl);
         lastSavedUrl = dataUrl;
+        lastSaveTime = now;
         if (historyStack.length > MAX_HISTORY) historyStack.shift();
       }
     } catch (_) {}
   }
 
-  function restorePreviousSnapshot(canvas) {
-    if (!canvas || historyStack.length <= 1) return false;
-    historyStack.pop();
+  function restoreOneStep(canvas) {
+    if (!canvas || historyStack.length < 2) return false;
+
+    const currentUrl = canvas.toDataURL('image/png');
+    if (historyStack[historyStack.length - 1] === currentUrl) {
+      historyStack.pop();
+    }
+
     const prevUrl = historyStack[historyStack.length - 1];
-    lastSavedUrl = prevUrl || '';
+    if (!prevUrl) return false;
+
+    lastSavedUrl = prevUrl;
+    lastSaveTime = Date.now();
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
-
-    if (!prevUrl) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return true;
-    }
 
     const img = new Image();
     img.onload = function () {
@@ -50,11 +59,15 @@
     const canvas = findDrawingCanvas();
     if (canvas && !canvas.dataset.laithUndoHooked) {
       canvas.dataset.laithUndoHooked = '1';
-      saveSnapshot(canvas);
+      saveSnapshot(canvas, true);
 
-      ['pointerup', 'mouseup', 'touchend', 'click'].forEach(ev => {
+      canvas.addEventListener('pointerdown', () => {
+        saveSnapshot(canvas, true);
+      }, true);
+
+      ['pointerup', 'mouseup', 'touchend'].forEach(ev => {
         canvas.addEventListener(ev, () => {
-          setTimeout(() => saveSnapshot(canvas), 80);
+          setTimeout(() => saveSnapshot(canvas, false), 120);
         }, true);
       });
     }
@@ -65,13 +78,13 @@
         btn.dataset.laithClearStepHooked = '1';
         const handler = (e) => {
           const targetCanvas = findDrawingCanvas();
-          if (!targetCanvas || historyStack.length <= 1) return;
+          if (!targetCanvas || historyStack.length < 2) return;
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === 'function') {
             e.stopImmediatePropagation();
           }
-          restorePreviousSnapshot(targetCanvas);
+          restoreOneStep(targetCanvas);
         };
         ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(ev => {
           btn.addEventListener(ev, handler, true);
