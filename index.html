@@ -4893,14 +4893,13 @@ if (document.readyState === 'loading') {
               payload: { db: db, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
-          });
-          if (!res.ok) {
-            setPill('⚠️ وضع محلي');
+                    if (!res.ok) {
+            setPill('⚠️ خطأ ' + res.status);
             return;
           }
           setPill('☁️ متزامن');
         } catch (e) {
-          setPill('⚠️ وضع محلي');
+          setPill('⚠️ محلي: ' + (e && e.message ? e.message.slice(0, 18) : 'شبكة'));
         } finally {
           busy = false;
         }
@@ -4915,7 +4914,7 @@ if (document.readyState === 'loading') {
             { method: 'GET', headers: HEADERS }
           );
           if (!res.ok) {
-            setPill('☁️ متزامن');
+            setPill('⚠️ سحب ' + res.status);
             return;
           }
           const rows = await res.json();
@@ -4941,7 +4940,7 @@ if (document.readyState === 'loading') {
             return;
           }
         } catch (e) {
-          setPill('⚠️ وضع محلي');
+          setPill('⚠️ سحب: ' + (e && e.message ? e.message.slice(0, 18) : 'شبكة'));
         } finally {
           busy = false;
         }
@@ -4965,3 +4964,4 @@ if (document.readyState === 'loading') {
 </body>
 </html>
 
+         
