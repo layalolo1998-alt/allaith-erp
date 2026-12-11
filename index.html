@@ -4807,21 +4807,23 @@
           renderLightboxContent();
         });
       }
+function boot() {
+  loadDb();
+  renderEmblemAcrossApp();
+  bindAllEvents();
+  navigateTo('login');
+  if (typeof window.initLaithSupabaseSync === 'function') {
+    window.initLaithSupabaseSync();
+  }
+}
 
-      function boot() {
-        loadDb();
-        renderEmblemAcrossApp();
-        bindAllEvents();
-        navigateTo('login');
-        pullDbFromFirebaseOnce();
-      }
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+})();
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
-      } else {
-        boot();
-      }
-    })();<script>
 (function () {
   const SUPABASE_URL = 'https://wcfzoxluzuyodqbgorir.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_1Y_201xp0GROdWaL0HleZA_ADayU_wu';
@@ -4833,78 +4835,123 @@
     'Prefer': 'return=representation'
   };
 
-  function collectLocalData() {
-    const data = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && !k.startsWith('sb_sync_meta_')) {
-        data[k] = localStorage.getItem(k);
-      }
-    }
-    return data;
+  let pushTimer = null;
+  let busy = false;
+
+  function setPill(txt) {
+    const el = document.getElementById('firebaseSyncPill');
+    if (el) el.textContent = txt;
   }
 
-  function applyCloudData(payload) {
+  function collectPayload() {
+    return {
+      db: typeof db !== 'undefined' ? db : null,
+      customLogo: safeStorage.getItem(CUSTOM_LOGO_KEY) || null
+    };
+  }
+
+  function applyPayload(payload) {
     if (!payload || typeof payload !== 'object') return false;
     let changed = false;
-    Object.keys(payload).forEach((k) => {
-      if (localStorage.getItem(k) !== payload[k]) {
-        localStorage.setItem(k, payload[k]);
+    if (payload.customLogo && typeof payload.customLogo === 'string') {
+      if (safeStorage.getItem(CUSTOM_LOGO_KEY) !== payload.customLogo) {
+        safeStorage.setItem(CUSTOM_LOGO_KEY, payload.customLogo);
         changed = true;
       }
-    });
+    }
+    if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
+      db = payload.db;
+      if (typeof normalizeDbShape === 'function') normalizeDbShape();
+      try {
+        safeStorage.setItem(DB_KEY, JSON.stringify(db));
+      } catch (e) {}
+      changed = true;
+    }
+    if (changed && typeof renderEmblemAcrossApp === 'function') {
+      renderEmblemAcrossApp();
+    }
     return changed;
   }
 
-  async function pushToSupabase() {
+  async function pushNow() {
+    if (busy || typeof db === 'undefined' || !db) return;
+    busy = true;
+    setPill('☁️ جاري الرفع...');
     try {
-      const payload = collectLocalData();
-      await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
         method: 'POST',
         headers: { ...HEADERS, 'Prefer': 'resolution=merge-duplicates' },
         body: JSON.stringify([{
           id: ROW_ID,
-          payload,
+          payload: collectPayload(),
           updated_at: new Date().toISOString()
         }])
       });
-    } catch (e) {}
+      setPill(res.ok ? '☁️ متزامن' : '⚠️ تنبيه مزامنة');
+    } catch (e) {
+      setPill('⚠️ وضع محلي');
+    } finally {
+      busy = false;
+    }
   }
 
-  async function pullFromSupabase() {
+  async function pullNow() {
+    if (busy) return;
+    busy = true;
     try {
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(ROW_ID)}&select=payload,updated_at`,
         { method: 'GET', headers: HEADERS }
       );
-      if (!res.ok) return;
+      if (!res.ok) {
+        setPill('☁️ متزامن');
+        return;
+      }
       const rows = await res.json();
       if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
-        const changed = applyCloudData(rows[0].payload);
-        if (changed && !window.__allaithReloadedOnce) {
-          window.__allaithReloadedOnce = true;
-          location.reload();
+        const cDb = rows[0].payload.db;
+        const hasCloud = cDb && (
+          (Array.isArray(cDb.orders) && cDb.orders.length > 0) ||
+          (Array.isArray(cDb.purchases) && cDb.purchases.length > 0) ||
+          (Array.isArray(cDb.workers) && cDb.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
+        );
+        const hasLocal = typeof db !== 'undefined' && db && (
+          (Array.isArray(db.orders) && db.orders.length > 0) ||
+          (Array.isArray(db.purchases) && db.purchases.length > 0) ||
+          (Array.isArray(db.workers) && db.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
+        );
+        if (hasCloud || !hasLocal) {
+          applyPayload(rows[0].payload);
         }
+        setPill('☁️ متزامن');
       } else {
-        await pushToSupabase();
+        busy = false;
+        await pushNow();
+        return;
       }
-    } catch (e) {}
+    } catch (e) {
+      setPill('⚠️ وضع محلي');
+    } finally {
+      busy = false;
+    }
   }
 
-  const origSetItem = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = function (key, value) {
-    origSetItem(key, value);
-    clearTimeout(window.__allaithPushTimer);
-    window.__allaithPushTimer = setTimeout(pushToSupabase, 600);
+  window.scheduleFirebaseSync = function () {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushNow, 600);
   };
 
-  window.addEventListener('load', () => {
-    setTimeout(pullFromSupabase, 400);
-  });
+  window.pullDbFromFirebaseOnce = function () {
+    pullNow();
+  };
+
+  window.initLaithSupabaseSync = function () {
+    setTimeout(pullNow, 400);
+  };
 })();
 </script>
-
-  </script>
-  <script src="./addons.js"></script>
+<script src="./addons.js"></script>
 </body>
 </html>
+
+      
