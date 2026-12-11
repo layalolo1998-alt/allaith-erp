@@ -700,6 +700,7 @@
   <section id="launcherView" class="app-main hidden">
     <div id="launcherGrid" class="poster-grid-2x6"></div>
   </section>
+
   <section id="workspaceView" class="app-main hidden stack-md">
     <div id="workspaceHeaderCard" class="panel panel-gold" style="padding:16px;">
       <div class="flex-between">
@@ -1259,6 +1260,7 @@
       </div>
     </div>
   </section>
+
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
       <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
@@ -1518,7 +1520,7 @@
       </div>
       <div class="small stack-sm" style="color:#e2e8f0;line-height:1.65;">
         <div><strong>أندرويد / تابلت (Chrome):</strong> افتح قائمة المتصفح (⋮) واختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong>.</div>
-        <div><strong>العمل الفوري والمزامنة:</strong> التطبيق متزامن مع قاعدة بيانات المعمل السحابية ويعمل على أجهزتك فوراً.</div>
+        <div><strong>العمل الفوري والمزامنة:</strong> يحفظ التطبيق بياناتك محلياً فوراً ويزامن مع Supabase عند توفر الاتصال.</div>
       </div>
       <button id="downloadHtmlCopyBtn" type="button" class="btn btn-gold" style="width:100%;">⬇️ تحميل نسخة التطبيق (HTML)</button>
     </div>
@@ -1563,334 +1565,14 @@
         }
       };
 
-      const DB_KEY = 'al_laith_royal_erp_v3_db';
-      const REMEMBER_KEY = 'al_laith_royal_erp_v3_remember';
-      const CUSTOM_LOGO_KEY = 'al_laith_royal_erp_v3_logo';
-      const POSTER_PHOTOS_KEY = 'al_laith_royal_erp_v3_posters';
-      const WORKSHOP_WHATSAPP = '0936501473';
-
-      let deferredPwaPrompt = null;
-      let pendingPosterPhotoKey = null;
-      let calcReferencePhotoUrl = '';
-      let customAddedPieces = [];
-      let orderSketchColor = '#fbbf24';
-      let orderSketchHasStroke = false;
-
-      function setSyncPillState(mode, label) {
-        const pill = document.getElementById('firebaseSyncPill');
-        if (!pill) return;
-        pill.className = 'badge ' + (mode === 'ok' ? 'badge-emerald' : mode === 'syncing' ? 'badge-gold' : 'badge-crimson');
-        pill.textContent = label;
-      }
-      window.setLaithSyncPill = setSyncPillState;
-
-      function scheduleCloudSync() {
-        if (typeof window.scheduleLaithSupabaseSync === 'function') {
-          window.scheduleLaithSupabaseSync();
-        }
-      }
-  <div id="orderModalBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card">
-      <div class="flex-between" style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);margin-bottom:14px;">
-        <h3 id="orderModalTitle" style="margin:0;font-size:16px;font-weight:900;color:var(--gold-300);">إضافة / تعديل طلبية تصنيع</h3>
-        <button id="closeOrderModalBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-      </div>
-
-      <form id="orderEditorForm" class="stack-sm">
-        <input id="editOrderIdInput" type="hidden" value="" />
-
-        <div class="grid-2">
-          <div>
-            <label class="lbl">وجهة القطعة *</label>
-            <select id="ordDestSelect" class="sel">
-              <option value="customer">طلبية تفصيل باسم عميل</option>
-              <option value="showroom_stock">قطعة جاهزة لصالة المعمل</option>
-            </select>
-          </div>
-          <div>
-            <label class="lbl">اسم العميل / البيان *</label>
-            <input id="ordCustomerInput" type="text" required placeholder="مثال: محمود الخطيب" class="inp" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label class="lbl">رقم الهاتف *</label>
-            <input id="ordPhoneInput" type="text" required placeholder="0933-000-000" class="inp ltr" />
-          </div>
-          <div>
-            <label class="lbl">العنوان / المنطقة *</label>
-            <input id="ordAreaInput" type="text" required placeholder="دمشق - جرمانا / ريف دمشق" class="inp" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label class="lbl">نوع القطعة وقسم البداية *</label>
-            <select id="ordCategorySelect" class="sel">
-              <option value="طقم سبور">طقم سبور ← نجارة الطقومة</option>
-              <option value="طقم زاوية">طقم زاوية ← نجارة الطقومة</option>
-              <option value="صالون ملكي">صالون ملكي ← نجارة الطقومة</option>
-              <option value="غرفة نوم">غرفة نوم ← نجارة غرف ونجارة عامة</option>
-              <option value="تخت طابقي">تخت طابقي ← نجارة غرف ونجارة عامة</option>
-              <option value="نجارة عامة">نجارة عامة ← نجارة غرف ونجارة عامة</option>
-            </select>
-          </div>
-          <div>
-            <label class="lbl">الموديل والمقاسات *</label>
-            <input id="ordModelInput" type="text" required placeholder="مثال: موديل 25 — تفصيل عند الطلب" class="inp" />
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label class="lbl">مواصفات المواد الأساسية</label>
-            <input id="ordSpecsInput" type="text" value="خشب سويد، زان وقشر سنديان، إسفنج 4 سم سوفت + 6 سم سوبر + داكرون، قماش أوروبي" class="inp" />
-          </div>
-          <div>
-            <label class="lbl">الفني / النجار المسؤول *</label>
-            <input id="ordArtisanInput" type="text" required placeholder="مثال: أبو عبده" class="inp" />
-          </div>
-        </div>
-
-        <div style="padding:12px;border-radius:14px;background:rgba(245,158,11,0.08);border:1px solid var(--border-gold);" class="stack-sm">
-          <div class="xs bold" style="color:var(--gold-300);">📝 ملاحظات خاصة لكل قسم (طقم / غرفة / تنجيد) — تصل مباشرة لكل ورشة</div>
-          <div class="grid-3">
-            <div>
-              <label class="lbl">ملاحظات الطقم / النجارة</label>
-              <input id="ordNoteSofaInput" type="text" placeholder="مثال: خلعة عضاضة، تدعيم زاوية..." class="inp" />
-            </div>
-            <div>
-              <label class="lbl">ملاحظات الغرفة</label>
-              <input id="ordNoteRoomInput" type="text" placeholder="مثال: تقسيم درف، هيدروليك، MDF..." class="inp" />
-            </div>
-            <div>
-              <label class="lbl">ملاحظات التنجيد</label>
-              <input id="ordNoteUphInput" type="text" placeholder="مثال: 4 سم سوفت + 6 سم سوبر + داكرون..." class="inp" />
-            </div>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div>
-            <label class="lbl">موعد الاستلام *</label>
-            <input id="ordPickupInput" type="date" required class="inp ltr" />
-          </div>
-          <div>
-            <label class="lbl">موعد التسليم *</label>
-            <input id="ordDeliveryInput" type="date" required class="inp ltr" />
-          </div>
-          <div>
-            <label class="lbl">المدة المقدرة</label>
-            <input id="ordDurationInput" type="text" placeholder="مثال: 4 أيام" class="inp" />
-          </div>
-        </div>
-
-        <div class="sketch-pad-wrap stack-sm">
-          <div class="flex-between">
-            <span class="xs bold" style="color:var(--gold-300);">✏️ ورقة وقلم (ارسم خلعة العضاضة أو التفصيل اليدوي هنا مرة واحدة):</span>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-              <button type="button" data-ord-pen="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
-              <button type="button" data-ord-pen="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
-              <button type="button" data-ord-pen="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
-              <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
-              <button type="button" id="laithStraightLineBtn" class="btn btn-xs btn-ghost">📏 خط مستقيم: مطفأ</button>
-              <button type="button" id="attachOrdSketchBtn" class="btn btn-xs btn-emerald">+ إضافة الرسمة لصور الطلبية</button>
-              <button type="button" id="clearOrdSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
-            </div>
-          </div>
-          <canvas id="orderModalSketchCanvas" class="sketch-canvas" width="760" height="210"></canvas>
-          <div id="laithMiniNumPad" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px;padding:8px;border-radius:12px;background:#080b11;border:1px solid rgba(251,191,36,0.45);"></div>
-        </div>
-
-        <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
-          <div class="flex-between">
-            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة — تظهر للنجار والمنجد مباشرة)</span>
-            <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ اختيار صور / فيديو من الجهاز</label>
-            <input id="ordMediaFileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
-          </div>
-          <div id="ordDraftMediaPreview" class="grid-4"></div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label class="lbl">أجرة الفني / النجار ($)</label>
-            <input id="ordWageInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
-          </div>
-          <div>
-            <label class="lbl">تكلفة إضافية يدوية ($)</label>
-            <input id="ordExtraCostInput" type="number" min="0" step="any" placeholder="0" class="inp ltr" />
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
-          <button type="button" id="cancelOrderModalBtn" class="btn btn-sm btn-ghost">إلغاء</button>
-          <button type="submit" class="btn btn-sm btn-gold">💾 حفظ الطلبية وإرسالها للورشة</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div id="editMaterialBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card stack-sm" style="max-width:440px;">
-      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
-        <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">✏️ تعديل بيانات المادة مباشرة</h3>
-        <button id="closeEditMaterialBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-      </div>
-      <form id="editMaterialForm" class="stack-sm">
-        <input id="emMatIdHidden" type="hidden" value="" />
-        <div>
-          <label class="lbl">اسم المادة (يُحدّث تلقائياً في كل الأقسام) *</label>
-          <input id="emMatNameInput" type="text" required class="inp" />
-        </div>
-        <div class="grid-2">
-          <div>
-            <label class="lbl">وحدة القياس *</label>
-            <input id="emMatUnitInput" type="text" required class="inp" />
-          </div>
-          <div>
-            <label class="lbl">القسم *</label>
-            <select id="emMatCatInput" class="sel">
-              <option value="wood">نجارة الطقومة</option>
-              <option value="board">نجارة الغرف</option>
-              <option value="upholstery">قسم التنجيد</option>
-              <option value="hardware">إكسسوارات</option>
-              <option value="general">عام</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid-2">
-          <div>
-            <label class="lbl">الرصيد بالمستودع</label>
-            <input id="emMatQtyInput" type="number" min="0" step="any" required class="inp ltr" />
-          </div>
-          <div>
-            <label class="lbl">سعر الوحدة ($)</label>
-            <input id="emMatPriceInput" type="number" min="0" step="any" required class="inp ltr" />
-          </div>
-        </div>
-        <div class="flex-between" style="margin-top:8px;">
-          <button type="button" id="deleteMatInModalBtn" class="btn btn-xs btn-crimson">حذف المادة</button>
-          <button type="submit" class="btn btn-sm btn-gold">💾 حفظ التعديل</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div id="factoryZeroBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card stack-sm" style="max-width:420px;border-color:var(--border-crimson);">
-      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
-        <h3 style="margin:0;font-size:15px;font-weight:900;color:#fda4af;">⚠️ تأكيد تصفير كافة العدادات (البدء من 0)</h3>
-        <button id="closeFactoryZeroBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-      </div>
-      <p class="xs" style="color:#e2e8f0;line-height:1.6;margin:0;">
-        سيتم تصفير جميع الطلبيات والمشتريات وأرصدة المستودعات وسجلات الأجور لتعود كافة العدادات إلى <strong>0</strong>. أدخل كلمة سر المدير للتأكيد:
-      </p>
-      <input id="factoryZeroPassInput" type="password" placeholder="أدخل كلمة سر أبو ليث (1234)" class="inp ltr" />
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
-        <button type="button" id="cancelFactoryZeroBtn" class="btn btn-xs btn-ghost">إلغاء</button>
-        <button type="button" id="confirmFactoryZeroBtn" class="btn btn-xs btn-crimson">🗑️ تأكيد التصفير الكامل الآن</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="detailModalBackdrop" class="modal-backdrop hidden">
-    <div id="detailModalCard" class="panel panel-gold modal-card"></div>
-  </div>
-
-  <div id="lightboxBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card stack-sm" style="max-width:860px;">
-      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
-        <div>
-          <span id="lbTag" class="badge badge-gold"></span>
-          <strong id="lbTitle" style="display:block;font-size:15px;margin-top:3px;"></strong>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <label for="lbAppendMediaInput" class="btn btn-xs btn-sky">+ إضافة صور / فيديو</label>
-          <input id="lbAppendMediaInput" type="file" multiple accept="image/*,video/*" class="hidden" />
-          <button id="closeLightboxBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-        </div>
-      </div>
-      <div id="lbStage" style="width:100%;height:340px;border-radius:16px;background:#06080d;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--border-subtle);"></div>
-      <div class="flex-between">
-        <span id="lbCaption" class="xs muted"></span>
-        <button id="lbDeleteItemBtn" type="button" class="btn btn-xs btn-crimson">حذف الملف</button>
-      </div>
-      <div id="lbThumbs" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;"></div>
-    </div>
-  </div>
-
-  <div id="forgotPassBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card stack-sm" style="max-width:430px;">
-      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
-        <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">🔑 استعادة كلمة المرور من أبو ليث</h3>
-        <button id="closeForgotPassBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-      </div>
-      <form id="forgotPassForm" class="stack-sm">
-        <div>
-          <label class="lbl">الاسم أو رقم الواتساب *</label>
-          <input id="fpIdInput" type="text" required placeholder="اكتب اسمك أو رقم الواتساب" class="inp" />
-        </div>
-        <div>
-          <label class="lbl">ملاحظة إضافية (اختياري)</label>
-          <input id="fpNoteInput" type="text" placeholder="مثال: نسيت كلمة السر الخاصة بي" class="inp" />
-        </div>
-        <button type="submit" class="btn btn-emerald" style="width:100%;">📲 إرسال طلب عبر واتساب 0936501473 وتسجيله للإدارة</button>
-      </form>
-    </div>
-  </div>
-
-  <div id="installGuideBackdrop" class="modal-backdrop hidden">
-    <div class="panel panel-gold modal-card stack-sm" style="max-width:450px;">
-      <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
-        <h3 style="margin:0;font-size:15px;font-weight:900;color:var(--gold-300);">📲 تثبيت تطبيق معمل الليث</h3>
-        <button id="closeInstallGuideBtn" type="button" class="btn btn-xs btn-ghost">✕</button>
-      </div>
-      <div class="small stack-sm" style="color:#e2e8f0;line-height:1.65;">
-        <div><strong>أندرويد / تابلت (Chrome):</strong> افتح قائمة المتصفح (⋮) واختر <strong>«الإضافة إلى الشاشة الرئيسية»</strong> أو <strong>«تثبيت التطبيق»</strong>.</div>
-        <div><strong>العمل الفوري والمزامنة:</strong> التطبيق متزامن مع قاعدة بيانات المعمل السحابية ويعمل على أجهزتك فوراً.</div>
-      </div>
-      <button id="downloadHtmlCopyBtn" type="button" class="btn btn-gold" style="width:100%;">⬇️ تحميل نسخة التطبيق (HTML)</button>
-    </div>
-  </div>
-
-  <script>
-    (function () {
-      'use strict';
-
-      const memoryStore = {};
-      const safeStorage = {
-        getItem(key) {
-          try {
-            const v = window.localStorage.getItem(key);
-            if (v !== null) return v;
-          } catch (e) {}
-          try {
-            const cookies = document.cookie ? document.cookie.split(';') : [];
-            for (let i = 0; i < cookies.length; i++) {
-              const part = cookies[i].trim();
-              if (part.indexOf(encodeURIComponent(key) + '=') === 0) {
-                return decodeURIComponent(part.slice(encodeURIComponent(key).length + 1));
-              }
-            }
-          } catch (e) {}
-          return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
-        },
-        setItem(key, val) {
-          const strVal = String(val);
-          memoryStore[key] = strVal;
-          try { window.localStorage.setItem(key, strVal); } catch (e) {}
-          try {
-            if (strVal.length < 2800) {
-              document.cookie = encodeURIComponent(key) + '=' + encodeURIComponent(strVal) + ';path=/;max-age=2592000;SameSite=Lax';
-            }
-          } catch (e) {}
-        },
-        removeItem(key) {
-          delete memoryStore[key];
-          try { window.localStorage.removeItem(key); } catch (e) {}
-          try { document.cookie = encodeURIComponent(key) + '=;path=/;max-age=0'; } catch (e) {}
-        }
+      const SUPABASE_URL = 'https://wcfzoxluzuyodqbgorir.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_1Y_201xp0GROdWaL0HleZA_ADayU_wu';
+      const SYNC_ROW_ID = 'allaith_erp_main_state';
+      const SYNC_HEADERS = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
       };
 
       const DB_KEY = 'al_laith_royal_erp_v3_db';
@@ -1905,14 +1587,17 @@
       let customAddedPieces = [];
       let orderSketchColor = '#fbbf24';
       let orderSketchHasStroke = false;
+      let cloudPushTimer = null;
+      let cloudSyncBusy = false;
 
-      window.laithSetSyncBadge = function (mode, label) {
+      function setSyncPill(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
         if (!pill) return;
-        const cls = mode === 'ok' ? 'badge-emerald' : mode === 'syncing' ? 'badge-gold' : 'badge-crimson';
+        const cls = mode === 'ok' ? 'badge-emerald' : mode === 'syncing' ? 'badge-gold' : 'badge-sky';
         pill.className = 'badge ' + cls;
         pill.textContent = label;
-      };
+      }
+
       function getRoyalEmblemSvgMarkup() {
         return `<svg viewBox="0 0 800 800" width="800" height="800" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -2193,15 +1878,6 @@
         };
       }
 
-      function zeroAllCountersAndData() {
-        db.orders = [];
-        db.purchases = [];
-        db.resetRequests = [];
-        db.inventory = (db.inventory || []).map(m => ({ ...m, qty: 0 }));
-        db.workers = (db.workers || []).map(w => ({ ...w, logs: [] }));
-        saveDb();
-      }
-
       let db = null;
       let session = null;
       let activeView = 'login';
@@ -2221,6 +1897,15 @@
         if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
       }
 
+      function zeroAllCountersAndData() {
+        db.orders = [];
+        db.purchases = [];
+        db.resetRequests = [];
+        db.inventory = (db.inventory || []).map(m => ({ ...m, qty: 0 }));
+        db.workers = (db.workers || []).map(w => ({ ...w, logs: [] }));
+        saveDb();
+      }
+
       function loadDb() {
         try {
           const raw = safeStorage.getItem(DB_KEY);
@@ -2235,18 +1920,121 @@
         } catch (e) {}
         db = buildDefaultDb();
         normalizeDbShape();
-        try {
-          safeStorage.setItem(DB_KEY, JSON.stringify(db));
-        } catch (e) {}
+        try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
       }
 
       function saveDb() {
         try {
           safeStorage.setItem(DB_KEY, JSON.stringify(db));
         } catch (e) {}
-        if (typeof window.scheduleLaithCloudSync === 'function') {
-          window.scheduleLaithCloudSync();
+        scheduleCloudPush();
+      }
+
+      function applyCloudPayload(payload) {
+        if (!payload || typeof payload !== 'object') return false;
+        let changed = false;
+        if (payload.customLogo && typeof payload.customLogo === 'string') {
+          if (safeStorage.getItem(CUSTOM_LOGO_KEY) !== payload.customLogo) {
+            safeStorage.setItem(CUSTOM_LOGO_KEY, payload.customLogo);
+            changed = true;
+          }
         }
+        if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
+          const prevStr = JSON.stringify(db);
+          const nextStr = JSON.stringify(payload.db);
+          if (prevStr !== nextStr) {
+            db = payload.db;
+            normalizeDbShape();
+            try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+            changed = true;
+          }
+        }
+        if (changed) {
+          renderEmblemAcrossApp();
+          if (session && activeView !== 'login') {
+            navigateTo(activeView);
+          }
+        }
+        return changed;
+      }
+
+      async function pushCloudNow() {
+        if (cloudSyncBusy || !db) return;
+        cloudSyncBusy = true;
+        setSyncPill('syncing', '🔄 جاري المزامنة...');
+        try {
+          const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
+          const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': 'Bearer ' + SUPABASE_KEY,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify([{
+              id: SYNC_ROW_ID,
+              payload: { db: db, customLogo: safeLogo },
+              updated_at: new Date().toISOString()
+            }])
+          });
+          if (!res.ok) {
+            setSyncPill('local', '💾 حفظ محلي');
+            return;
+          }
+          setSyncPill('ok', '☁️ متزامن');
+        } catch (e) {
+          setSyncPill('local', '💾 حفظ محلي');
+        } finally {
+          cloudSyncBusy = false;
+        }
+      }
+
+      async function pullCloudNow() {
+        if (cloudSyncBusy) return;
+        cloudSyncBusy = true;
+        try {
+          const res = await fetch(
+            `${SUPABASE_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(SYNC_ROW_ID)}&select=payload,updated_at`,
+            { method: 'GET', headers: SYNC_HEADERS }
+          );
+          if (!res.ok) {
+            setSyncPill('local', '💾 حفظ محلي');
+            return;
+          }
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+            const cDb = rows[0].payload.db;
+            const hasCloud = cDb && (
+              (Array.isArray(cDb.orders) && cDb.orders.length > 0) ||
+              (Array.isArray(cDb.purchases) && cDb.purchases.length > 0) ||
+              (Array.isArray(cDb.workers) && cDb.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
+            );
+            const hasLocal = db && (
+              (Array.isArray(db.orders) && db.orders.length > 0) ||
+              (Array.isArray(db.purchases) && db.purchases.length > 0) ||
+              (Array.isArray(db.workers) && db.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
+            );
+            if (hasCloud || !hasLocal) {
+              applyCloudPayload(rows[0].payload);
+            }
+            setSyncPill('ok', '☁️ متزامن');
+          } else {
+            cloudSyncBusy = false;
+            await pushCloudNow();
+            return;
+          }
+        } catch (e) {
+          setSyncPill('local', '💾 حفظ محلي');
+        } finally {
+          cloudSyncBusy = false;
+        }
+      }
+
+      function scheduleCloudPush() {
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = setTimeout(pushCloudNow, 600);
       }
 
       function isAdminUser() {
@@ -3058,6 +2846,7 @@
           renderWorkspaceView(viewKey);
         }
       }
+
       function renderLauncherGrid() {
         const grid = document.getElementById('launcherGrid');
         if (!grid) return;
@@ -3202,7 +2991,7 @@
         if (wsKey === 'inv_mfg') {
           mfgBox.classList.remove('hidden');
           document.getElementById('wsCountPill').textContent = db.inventory.length + ' صنف';
-          document.getElementById('wsSubtitle').textContent = 'جرد وتعديل الخامات والألواح والإكسسوارات (اضغط ✏️ لتعديل اسم أي مادة مباشرة)';
+          document.getElementById('wsSubtitle').textContent = 'جرد وتعديل الخامات والألواح والإكسسوارات (اضغط ✏️ لتعديل اسم أو وحدة أو رصيد أي مادة مباشرة)';
           renderMfgInventoryGrid();
           return;
         }
@@ -5087,134 +4876,17 @@
         });
       }
 
-      // ===== محرك المزامنة السحابية الموحد (Supabase / Worker) =====
-      const SUPABASE_URL = 'https://spring-rice-7033.love1992louay.workers.dev';
-      const SUPABASE_KEY = 'sb_publishable_1Y_201xp0GROdWaL0HleZA_ADayU_wu';
-      const ROW_ID = 'allaith_erp_main_state';
-      const SYNC_HEADERS = {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_KEY,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=representation'
-      };
-
-      let cloudPushTimer = null;
-      let cloudSyncBusy = false;
-
-      function applyCloudPayload(payload) {
-        if (!payload || typeof payload !== 'object') return false;
-        let changed = false;
-        if (payload.customLogo && typeof payload.customLogo === 'string') {
-          if (safeStorage.getItem(CUSTOM_LOGO_KEY) !== payload.customLogo) {
-            safeStorage.setItem(CUSTOM_LOGO_KEY, payload.customLogo);
-            changed = true;
-          }
-        }
-        if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
-          const prevStr = JSON.stringify(db);
-          const nextStr = JSON.stringify(payload.db);
-          if (prevStr !== nextStr) {
-            db = payload.db;
-            normalizeDbShape();
-            try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
-            changed = true;
-          }
-        }
-        if (changed) {
-          renderEmblemAcrossApp();
-          if (session && activeView !== 'login') {
-            navigateTo(activeView);
-          }
-        }
-        return changed;
-      }
-
-      async function pushDbToCloudNow() {
-        if (cloudSyncBusy || !db) return;
-        cloudSyncBusy = true;
-        window.laithSetSyncBadge('syncing', '🔄 جاري المزامنة...');
-        try {
-          const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
-          const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': 'Bearer ' + SUPABASE_KEY,
-              'Content-Type': 'application/json',
-              'Prefer': 'resolution=merge-duplicates'
-            },
-            body: JSON.stringify([{
-              id: ROW_ID,
-              payload: { db: db, customLogo: safeLogo },
-              updated_at: new Date().toISOString()
-            }])
-          });
-          if (!res.ok) {
-            window.laithSetSyncBadge('warn', '💾 حفظ محلي (' + res.status + ')');
-            return;
-          }
-          window.laithSetSyncBadge('ok', '☁️ متزامن');
-        } catch (e) {
-          window.laithSetSyncBadge('warn', '💾 حفظ محلي');
-        } finally {
-          cloudSyncBusy = false;
-        }
-      }
-
-      async function pullDbFromCloudNow() {
-        if (cloudSyncBusy) return;
-        cloudSyncBusy = true;
-        window.laithSetSyncBadge('syncing', '🔄 جاري السحب...');
-        try {
-          const res = await fetch(
-            `${SUPABASE_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(ROW_ID)}&select=payload,updated_at`,
-            { method: 'GET', headers: SYNC_HEADERS }
-          );
-          if (!res.ok) {
-            window.laithSetSyncBadge('warn', '💾 حفظ محلي (' + res.status + ')');
-            return;
-          }
-          const rows = await res.json();
-          if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
-            const cDb = rows[0].payload.db;
-            const hasCloud = cDb && (
-              (Array.isArray(cDb.orders) && cDb.orders.length > 0) ||
-              (Array.isArray(cDb.purchases) && cDb.purchases.length > 0) ||
-              (Array.isArray(cDb.workers) && cDb.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
-            );
-            const hasLocal = db && (
-              (Array.isArray(db.orders) && db.orders.length > 0) ||
-              (Array.isArray(db.purchases) && db.purchases.length > 0) ||
-              (Array.isArray(db.workers) && db.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
-            );
-            if (hasCloud || !hasLocal) {
-              applyCloudPayload(rows[0].payload);
-            }
-            window.laithSetSyncBadge('ok', '☁️ متزامن');
-          } else {
-            cloudSyncBusy = false;
-            await pushDbToCloudNow();
-            return;
-          }
-        } catch (e) {
-          window.laithSetSyncBadge('warn', '💾 حفظ محلي');
-        } finally {
-          cloudSyncBusy = false;
-        }
-      }
-
-      window.scheduleLaithCloudSync = function () {
-        clearTimeout(cloudPushTimer);
-        cloudPushTimer = setTimeout(pushDbToCloudNow, 600);
-      };
-
       function boot() {
-        loadDb();
-        renderEmblemAcrossApp();
-        bindAllEvents();
-        navigateTo('login');
-        setTimeout(pullDbFromCloudNow, 400);
+        try {
+          loadDb();
+          renderEmblemAcrossApp();
+          bindAllEvents();
+          navigateTo('login');
+          setSyncPill('local', '💾 حفظ محلي');
+          setTimeout(pullCloudNow, 400);
+        } catch (e) {
+          setSyncPill('local', '💾 حفظ محلي');
+        }
       }
 
       if (document.readyState === 'loading') {
