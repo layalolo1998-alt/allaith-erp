@@ -4873,7 +4873,7 @@ if (document.readyState === 'loading') {
     return changed;
   }
 
-        async function pushNow() {
+          async function pushNow() {
         if (busy || typeof db === 'undefined' || !db) return;
         busy = true;
         setPill('☁️ جاري الرفع...');
@@ -4893,7 +4893,8 @@ if (document.readyState === 'loading') {
               payload: { db: db, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
-                    if (!res.ok) {
+          });
+          if (!res.ok) {
             setPill('⚠️ خطأ ' + res.status);
             return;
           }
@@ -4963,5 +4964,4 @@ if (document.readyState === 'loading') {
   <script src="./addons.js"></script>
 </body>
 </html>
-
-         
+                
