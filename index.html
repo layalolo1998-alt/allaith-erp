@@ -1963,6 +1963,10 @@
         cloudSyncBusy = true;
         setSyncPill('syncing', '🔄 جاري المزامنة...');
         try {
+          if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
+  await window.stripBase64ImagesToStorage(db.orders);
+}
+
           const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
           const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
           const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
