@@ -1984,7 +1984,8 @@
             }])
           });
           if (!res.ok) {
-            setSyncPill('local', '💾 حفظ محلي');
+            setSyncPill('local', 'خطأ ' + res.status);
+
             return;
           }
           setSyncPill('ok', '☁️ متزامن');
