@@ -1566,15 +1566,13 @@
       };
 
       const SUPABASE_URL = 'https://wcfzoxiuzuyodqbgorir.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
+      const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
       const SYNC_ROW_ID = 'allaith_erp_main_state';
       const SYNC_HEADERS = {
         'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_KEY,
         'Content-Type': 'application/json',
         'Prefer': 'return=representation'
       };
-
       const DB_KEY = 'al_laith_royal_erp_v3_db';
       const REMEMBER_KEY = 'al_laith_royal_erp_v3_remember';
       const CUSTOM_LOGO_KEY = 'al_laith_royal_erp_v3_logo';
@@ -1964,8 +1962,8 @@ const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
         setSyncPill('syncing', '🔄 جاري المزامنة...');
         try {
           if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
-  await window.stripBase64ImagesToStorage(db.orders);
-}
+            await window.stripBase64ImagesToStorage(db.orders);
+          }
 
           const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
           const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
@@ -1973,7 +1971,6 @@ const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
             method: 'POST',
             headers: {
               'apikey': SUPABASE_KEY,
-              'Authorization': 'Bearer ' + SUPABASE_KEY,
               'Content-Type': 'application/json',
               'Prefer': 'resolution=merge-duplicates'
             },
@@ -1985,7 +1982,6 @@ const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
           });
           if (!res.ok) {
             setSyncPill('local', 'خطأ ' + res.status);
-
             return;
           }
           setSyncPill('ok', '☁️ متزامن');
@@ -4905,3 +4901,5 @@ const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
   <script src="storage-sync.js"></script>
 </body>
 </html>
+
+
