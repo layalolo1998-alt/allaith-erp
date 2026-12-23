@@ -10,6 +10,38 @@
   window.SUPABASE_ANON_KEY = SUPA_KEY;
   window.SUPABASE_KEY = SUPA_KEY;
 
+  // إصلاح تلقائي لأي طلب مزامنة مع workshop_sync لتجنب خطأ 405
+  const origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    let url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('workshop_sync')) {
+      const opts = init ? Object.assign({}, init) : {};
+      const method = (opts.method || (input && input.method) || 'GET').toUpperCase();
+
+      // تصحيح الرابط دائماً ليتجه إلى Supabase الصحيح
+      if (method === 'GET') {
+        url = `${SUPA_URL}/rest/v1/workshop_sync?id=eq.main&select=*`;
+      } else {
+        url = `${SUPA_URL}/rest/v1/workshop_sync?on_conflict=id`;
+        opts.method = 'POST';
+      }
+
+      opts.headers = Object.assign(
+        {},
+        opts.headers || {},
+        {
+          apikey: SUPA_KEY,
+          Authorization: `Bearer ${SUPA_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        method !== 'GET' ? { Prefer: 'resolution=merge-duplicates,return=minimal' } : {}
+      );
+
+      return origFetch(url, opts);
+    }
+    return origFetch(input, init);
+  };
+
   async function compressImageBeforeUpload(file, maxWidth = 1280, quality = 0.72) {
     if (!file || !file.type || !file.type.startsWith('image/')) return file;
     return new Promise((resolve) => {
@@ -70,7 +102,7 @@
     const baseName = (fileToUpload.name || 'media.bin').replace(/[^a-zA-Z0-9._-]/g, '');
     const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${baseName}`;
 
-    const res = await fetch(`${SUPA_URL}/storage/v1/object/${STORAGE_BUCKET}/${path}`, {
+    const res = await origFetch(`${SUPA_URL}/storage/v1/object/${STORAGE_BUCKET}/${path}`, {
       method: 'POST',
       headers: {
         apikey: SUPA_KEY,
