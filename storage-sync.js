@@ -5,12 +5,13 @@
   const SUPA_URL = 'https://wcfzoxiuzuyodqbgorir.supabase.co';
   const SUPA_KEY = 'sb_publishable_1Y_201xp0GROdWaL0HleZA_ADayU_wu';
   const STORAGE_BUCKET = 'workshop-media';
+  const SYNC_ROW_ID = 'allaith_erp_main_state';
 
   window.SUPABASE_URL = SUPA_URL;
   window.SUPABASE_ANON_KEY = SUPA_KEY;
   window.SUPABASE_KEY = SUPA_KEY;
 
-  // إصلاح تلقائي لأي طلب مزامنة مع workshop_sync لتجنب خطأ 405
+  // إصلاح تلقائي لأي طلب مزامنة مع workshop_sync ليتجه دائماً إلى Supabase الصحيح وبنفس المعرف
   const origFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     let url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -18,9 +19,8 @@
       const opts = init ? Object.assign({}, init) : {};
       const method = (opts.method || (input && input.method) || 'GET').toUpperCase();
 
-      // تصحيح الرابط دائماً ليتجه إلى Supabase الصحيح
       if (method === 'GET') {
-        url = `${SUPA_URL}/rest/v1/workshop_sync?id=eq.main&select=*`;
+        url = `${SUPA_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(SYNC_ROW_ID)}&select=payload,updated_at`;
       } else {
         url = `${SUPA_URL}/rest/v1/workshop_sync?on_conflict=id`;
         opts.method = 'POST';
