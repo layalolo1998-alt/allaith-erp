@@ -4903,46 +4903,5 @@
   </script>
   <script src="./addons.js"></script>
   <script src="storage-sync.js"></script>
-<script>
-/* === ربط المزامنة السحابية بالتخزين الخارجي تلقائياً === */
-(function () {
-  if (typeof window.SUPABASE_URL === 'undefined' && typeof SUPABASE_URL !== 'undefined') {
-    window.SUPABASE_URL = SUPABASE_URL;
-  }
-  if (typeof window.SUPABASE_ANON_KEY === 'undefined' && typeof SUPABASE_KEY !== 'undefined') {
-    window.SUPABASE_ANON_KEY = SUPABASE_KEY;
-  }
-
-  window.stripBase64ImagesToStorage = async function (ordersList) {
-    if (!Array.isArray(ordersList) || typeof window.uploadToWorkshopStorage !== 'function') {
-      return ordersList;
-    }
-    for (const order of ordersList) {
-      if (!order) continue;
-      if (Array.isArray(order.images)) {
-        for (let i = 0; i < order.images.length; i++) {
-          const item = order.images[i];
-          if (typeof item === 'string' && item.startsWith('data:image/')) {
-            try {
-              order.images[i] = await window.uploadToWorkshopStorage(item, 'orders');
-            } catch (e) {
-              console.warn('تعذر رفع صورة، بقيت محلية مؤقتاً:', e.message);
-            }
-          }
-        }
-      }
-      if (typeof order.sketch === 'string' && order.sketch.startsWith('data:image/')) {
-        try {
-          order.sketch = await window.uploadToWorkshopStorage(order.sketch, 'sketches');
-        } catch (e) {
-          console.warn('تعذر رفع رسمة، بقيت محلية مؤقتاً:', e.message);
-        }
-      }
-    }
-    return ordersList;
-  };
-})();
-</script>
-
 </body>
 </html>
