@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const SUPA_URL = 'https://wcfzoxluzuyodqbgorir.supabase.co';
+  const SUPA_URL = 'https://wcfzoxiuzuyodqbgorir.supabase.co';
   const SUPA_KEY = 'sb_publishable_1Y_201xp0GROdWaL0HleZA_ADayU_wu';
   const STORAGE_BUCKET = 'workshop-media';
 
@@ -92,7 +92,6 @@
   window.uploadToWorkshopStorage = uploadToWorkshopStorage;
   window.compressImageBeforeUpload = compressImageBeforeUpload;
 
-  // تحويل كل الصور/الرسومات/الفيديوهات داخل order.media إلى روابط خارجية خفيفة
   window.stripBase64ImagesToStorage = async function (ordersList) {
     if (!Array.isArray(ordersList)) return ordersList;
     for (const order of ordersList) {
@@ -111,34 +110,5 @@
       }
     }
     return ordersList;
-  };
-
-  // تشخيص فوري لأي خطأ شبكة مع Supabase وعرضه مكان كلمة "حفظ محلي"
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async function (...args) {
-    const urlStr = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-    const isSupaSync = urlStr.includes('workshop_sync');
-    try {
-      const response = await origFetch(...args);
-      if (isSupaSync && !response.ok) {
-        const pill = document.getElementById('firebaseSyncPill');
-        if (pill) {
-          pill.className = 'badge badge-crimson';
-          pill.textContent = 'خطأ ' + response.status;
-        }
-      }
-      return response;
-    } catch (err) {
-      if (isSupaSync) {
-        setTimeout(() => {
-          const pill = document.getElementById('firebaseSyncPill');
-          if (pill) {
-            pill.className = 'badge badge-crimson';
-            pill.textContent = 'خطأ شبكة: ' + (err && err.message ? err.message : 'فشل الاتصال');
-          }
-        }, 50);
-      }
-      throw err;
-    }
   };
 })();
