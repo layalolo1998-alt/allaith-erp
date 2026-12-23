@@ -1687,6 +1687,7 @@
         const map = getSavedPosterPhotosMap();
         map[sectionKey] = dataUrl;
         safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(map));
+        scheduleCloudPush();
       }
 
       function getActiveEmblemUrl() {
@@ -1936,6 +1937,10 @@
             safeStorage.setItem(CUSTOM_LOGO_KEY, payload.customLogo);
             changed = true;
           }
+          if (payload.posterPhotos && typeof payload.posterPhotos === 'object') {
+  safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(payload.posterPhotos));
+  changed = true;
+}
         }
         if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
           const prevStr = JSON.stringify(db);
@@ -1976,7 +1981,7 @@
             },
             body: JSON.stringify([{
               id: SYNC_ROW_ID,
-              payload: { db: db, customLogo: safeLogo },
+              payload: { db: db, customLogo: safeLogo, posterPhotos: getSavedPosterPhotosMap() },
               updated_at: new Date().toISOString()
             }])
           });
