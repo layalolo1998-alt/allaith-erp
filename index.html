@@ -1682,12 +1682,14 @@
         } catch (e) {}
         return {};
       }
-
-      function savePosterPhotoForSection(sectionKey, dataUrl) {
-        const map = getSavedPosterPhotosMap();
-        map[sectionKey] = dataUrl;
-        safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(map));
+            function savePosterPhotoForSection(sectionKey, dataUrl) {
+        try {
+          const map = getSavedPosterPhotosMap();
+          map[sectionKey] = dataUrl;
+          safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(map));
+        } catch (e) {}
         scheduleCloudPush();
+      }
       }
 
       function getActiveEmblemUrl() {
