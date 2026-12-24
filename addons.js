@@ -270,10 +270,20 @@
 
   const ADMIN_NAMES = ['أبو ليث', 'أبو قصي'];
 
-  function isAdminUser() {
+  function getActiveIdentityText() {
     const bodyText = document.body ? document.body.innerText : '';
     const savedUser = (localStorage.getItem('laith_saved_login_user') || '').trim();
-    return ADMIN_NAMES.some(name => bodyText.includes(name) || savedUser.includes(name));
+    const badgeText = Array.from(
+      document.querySelectorAll('#currentUserBadge, .user-badge, [data-user-name], header, nav')
+    )
+      .map(el => el.textContent || '')
+      .join(' ');
+    return `${bodyText} ${savedUser} ${badgeText}`;
+  }
+
+  function isAdminUser() {
+    const identity = getActiveIdentityText();
+    return ADMIN_NAMES.some(name => identity.includes(name));
   }
 
   function getCurrentWorkerName() {
@@ -281,34 +291,49 @@
     return pill ? pill.textContent.trim() : '';
   }
 
-  function applyWorkerPrivacy() {
-    const isAdmin = isAdminUser();
+  function unhideAdminControls() {
+    const hiddenSelectors = [
+      '#laithWorkerCalcWidget',
+      '#payrollActionForm',
+      '[data-admin-only]',
+      '.admin-only',
+      '.manager-only'
+    ];
+    document.querySelectorAll(hiddenSelectors.join(',')).forEach(el => {
+      el.style.display = '';
+      el.hidden = false;
+    });
+
+    document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card').forEach(card => {
+      card.style.display = '';
+      card.hidden = false;
+    });
+  }
+
+  function applyAccessRules() {
     const calcWidget = document.getElementById('laithWorkerCalcWidget');
     const actionForm = document.getElementById('payrollActionForm');
     const cards = document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card');
 
-    if (!isAdmin) {
-      if (calcWidget) calcWidget.style.display = 'none';
-      if (actionForm) actionForm.style.display = 'none';
+    if (isAdminUser()) {
+      unhideAdminControls();
+      return;
+    }
 
-      const myName = getCurrentWorkerName();
-      if (myName) {
-        cards.forEach(card => {
-          const text = card.textContent || '';
-          card.style.display = text.includes(myName) ? '' : 'none';
-        });
-      }
-    } else {
-      if (calcWidget) calcWidget.style.display = '';
-      if (actionForm) actionForm.style.display = '';
+    if (calcWidget) calcWidget.style.display = 'none';
+    if (actionForm) actionForm.style.display = 'none';
+
+    const myName = getCurrentWorkerName();
+    if (myName) {
       cards.forEach(card => {
-        card.style.display = '';
+        const text = card.textContent || '';
+        card.style.display = text.includes(myName) ? '' : 'none';
       });
     }
   }
 
-  setInterval(applyWorkerPrivacy, 700);
-  applyWorkerPrivacy();
+  setInterval(applyAccessRules, 600);
+  applyAccessRules();
 })();
 
 /* === حفظ الاسم وكلمة السر محلياً (مع دعم لوحة الأرقام وتغيير النص) === */
