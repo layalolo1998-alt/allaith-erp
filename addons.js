@@ -72,25 +72,23 @@
       });
     }
 
-    document.querySelectorAll('button').forEach(btn => {
-      const txt = (btn.textContent || '').trim();
-      if (txt === 'مسح' && !btn.dataset.laithClearStepHooked) {
-        btn.dataset.laithClearStepHooked = '1';
-        const handler = (e) => {
-          const targetCanvas = findDrawingCanvas();
-          if (!targetCanvas || historyStack.length < 2) return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof e.stopImmediatePropagation === 'function') {
-            e.stopImmediatePropagation();
-          }
-          restoreOneStep(targetCanvas);
-        };
-        ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(ev => {
-          btn.addEventListener(ev, handler, true);
-        });
-      }
-    });
+    const clearSketchBtn = document.getElementById('clearOrdSketchBtn');
+    if (clearSketchBtn && !clearSketchBtn.dataset.laithClearStepHooked) {
+      clearSketchBtn.dataset.laithClearStepHooked = '1';
+      const handler = (e) => {
+        const targetCanvas = findDrawingCanvas();
+        if (!targetCanvas || historyStack.length < 2) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') {
+          e.stopImmediatePropagation();
+        }
+        restoreOneStep(targetCanvas);
+      };
+      ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(ev => {
+        clearSketchBtn.addEventListener(ev, handler, true);
+      });
+    }
   }
 
   bindCanvasAndEraser();
@@ -168,6 +166,11 @@
     let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
     if (mins < 0) mins += 1440;
     return Number((mins / 60).toFixed(2));
+  }
+
+  function getSelectedWorkerStartDate() {
+    const startInp = document.getElementById('stStartDateInput');
+    return startInp && startInp.value ? startInp.value : '';
   }
 
   function mountLaithWorkerCalc() {
@@ -267,14 +270,16 @@
         endInp.value = data.tOut;
         endInp.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      if (valInput) {
+      if (!isOutPass && valInput) {
         valInput.value = data.total;
         valInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
       if (noteInput) {
+        const stDate = getSelectedWorkerStartDate();
+        const startNote = stDate ? ` • بدء العمل ${stDate}` : '';
         noteInput.value = isOutPass
-          ? `طلعة ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})`
-          : `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})`;
+          ? `طلعة ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})${startNote}`
+          : `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})${startNote}`;
         noteInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
