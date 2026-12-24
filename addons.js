@@ -334,22 +334,70 @@ const adminHint = admins.some(name => bodyText.includes(name));
       }
       passInp.dataset.autoFilled = '1';
     }
+/* === حفظ الاسم وكلمة السر (مع دعم لوحة الأرقام وتغيير النص) === */
+(function () {
+  'use strict';
+  const STORAGE_KEY_USER = 'laith_saved_login_user';
+  const STORAGE_KEY_PASS = 'laith_saved_login_pass';
 
-    // حفظ الاسم وكلمة السر عند الضغط على زر "دخول إلى النظام"
-    const loginBtns = Array.from(document.querySelectorAll('button')).filter(b =>
-      (b.textContent || '').includes('دخول إلى النظام')
-    );
-    loginBtns.forEach(btn => {
-      if (btn.dataset.saveBound) return;
-      btn.dataset.saveBound = '1';
-      btn.addEventListener('click', () => {
-        if (userInp.value) localStorage.setItem(STORAGE_KEY_USER, userInp.value.trim());
-        if (passInp.value) localStorage.setItem(STORAGE_KEY_PASS, passInp.value);
-      });
+  function updateRememberLabel() {
+    document.querySelectorAll('label, span, div').forEach(el => {
+      if (el.children.length === 0 && (el.textContent || '').trim() === 'حفظ الاسم فقط') {
+        el.textContent = 'حفظ الاسم وكلمة السر';
+      }
+    });
+  }
+
+  function findInputs() {
+    const userInp = document.querySelector('#loginUser, #loginName, input[placeholder*="أبو ليث"], input[type="text"]');
+    const passInp = document.querySelector('#loginPass, #loginPin, #loginPassword, input[type="password"], input[placeholder*="كلمة السر"]');
+    return { userInp, passInp };
+  }
+
+  function setupAutoFillLogin() {
+    updateRememberLabel();
+    const { userInp, passInp } = findInputs();
+    if (!userInp || !passInp) return;
+
+    // تعبئة البيانات المحفوظة مرة واحدة
+    if (!passInp.dataset.autoFilled) {
+      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
+      const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
+      if (savedUser) {
+        userInp.value = savedUser;
+        userInp.dispatchEvent(new Event('input', { bubbles: true }));
+        userInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (savedPass) {
+        passInp.value = savedPass;
+        passInp.dispatchEvent(new Event('input', { bubbles: true }));
+        passInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      passInp.dataset.autoFilled = '1';
+    }
+
+    // حفظ فوري عند أي تغيير بالحقول أو عند الضغط على لوحة الأرقام أو زر الدخول
+    const saveNow = () => {
+      if (userInp.value) localStorage.setItem(STORAGE_KEY_USER, userInp.value.trim());
+      if (passInp.value) localStorage.setItem(STORAGE_KEY_PASS, passInp.value);
+    };
+
+    if (!passInp.dataset.saveBound) {
+      passInp.dataset.saveBound = '1';
+      userInp.addEventListener('input', saveNow);
+      passInp.addEventListener('input', saveNow);
+    }
+
+    document.querySelectorAll('button').forEach(btn => {
+      if (btn.dataset.laithBtnBound) return;
+      const txt = (btn.textContent || '').trim();
+      if (txt.includes('دخول إلى النظام') || /^[0-9]$/.test(txt) || txt.includes('مسح')) {
+        btn.dataset.laithBtnBound = '1';
+        btn.addEventListener('click', () => setTimeout(saveNow, 150));
+      }
     });
   }
 
   setInterval(setupAutoFillLogin, 600);
   setupAutoFillLogin();
 })();
-
