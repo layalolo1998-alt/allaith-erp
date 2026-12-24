@@ -629,19 +629,6 @@
         </div>
       </div>
 
-      <div id="rememberedQuickBox" class="hidden" style="margin-top:14px;padding:10px 12px;border-radius:14px;background:rgba(245,158,11,0.12);border:1px solid var(--border-gold);">
-        <div class="flex-between">
-          <div>
-            <div class="xs bold" style="color:var(--gold-300);">⚡ دخول فوري محفوظ</div>
-            <div id="rememberedUserLabel" class="small black" style="color:#fff;"></div>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button id="instantRememberedLoginBtn" type="button" class="btn btn-xs btn-gold">دخول فوري</button>
-            <button id="clearRememberedBtn" type="button" class="btn btn-xs btn-ghost">مسح</button>
-          </div>
-        </div>
-      </div>
-
       <form id="loginForm" class="stack-sm" style="margin-top:16px;">
         <div>
           <label class="lbl">الاسم أو رقم الواتساب *</label>
@@ -673,8 +660,8 @@
 
         <div class="flex-between" style="margin-top:4px;">
           <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#e2e8f0;cursor:pointer;">
-            <input id="rememberMeCheckbox" type="checkbox" checked style="width:16px;height:16px;accent-color:#f59e0b;" />
-            <span>☑️ تذكر الدخول</span>
+            <input id="rememberMeCheckbox" type="checkbox" style="width:16px;height:16px;accent-color:#f59e0b;" />
+            <span>حفظ الاسم فقط</span>
           </label>
           <button id="openForgotPassBtn" type="button" style="background:none;border:none;color:var(--gold-300);font-size:12px;font-weight:800;cursor:pointer;text-decoration:underline;">
             🔑 نسيت كلمة المرور؟
@@ -1377,7 +1364,7 @@
 
         <div style="padding:12px;border-radius:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);" class="stack-sm">
           <div class="flex-between">
-            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (متعددة — تظهر للنجار والمنجد مباشرة)</span>
+            <span class="xs bold" style="color:var(--sky-400);">📸 صور ورسومات وفيديوهات الطلبية (تُضغط الصور تلقائياً للرفع السريع)</span>
             <label for="ordMediaFileInput" class="btn btn-xs btn-sky">+ اختيار صور / فيديو من الجهاز</label>
             <input id="ordMediaFileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
           </div>
@@ -1458,7 +1445,7 @@
       <p class="xs" style="color:#e2e8f0;line-height:1.6;margin:0;">
         سيتم تصفير جميع الطلبيات والمشتريات وأرصدة المستودعات وسجلات الأجور لتعود كافة العدادات إلى <strong>0</strong>. أدخل كلمة سر المدير للتأكيد:
       </p>
-      <input id="factoryZeroPassInput" type="password" placeholder="أدخل كلمة سر أبو ليث (1234)" class="inp ltr" />
+      <input id="factoryZeroPassInput" type="password" placeholder="أدخل كلمة سر أبو ليث" class="inp ltr" />
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
         <button type="button" id="cancelFactoryZeroBtn" class="btn btn-xs btn-ghost">إلغاء</button>
         <button type="button" id="confirmFactoryZeroBtn" class="btn btn-xs btn-crimson">🗑️ تأكيد التصفير الكامل الآن</button>
@@ -1570,11 +1557,13 @@
       const SYNC_ROW_ID = 'allaith_erp_main_state';
       const SYNC_HEADERS = {
         'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
         'Content-Type': 'application/json',
         'Prefer': 'return=representation'
       };
+
       const DB_KEY = 'al_laith_royal_erp_v3_db';
-      const REMEMBER_KEY = 'al_laith_royal_erp_v3_remember';
+      const REMEMBER_NAME_KEY = 'al_laith_royal_erp_v3_rem_name';
       const CUSTOM_LOGO_KEY = 'al_laith_royal_erp_v3_logo';
       const POSTER_PHOTOS_KEY = 'al_laith_royal_erp_v3_posters';
       const WORKSHOP_WHATSAPP = '0936501473';
@@ -1587,6 +1576,7 @@
       let orderSketchHasStroke = false;
       let cloudPushTimer = null;
       let cloudSyncBusy = false;
+      let cloudPushQueued = false;
 
       function setSyncPill(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
@@ -1594,6 +1584,31 @@
         const cls = mode === 'ok' ? 'badge-emerald' : mode === 'syncing' ? 'badge-gold' : 'badge-sky';
         pill.className = 'badge ' + cls;
         pill.textContent = label;
+      }
+
+      function compressImageDataUrl(dataUrl, maxSide, quality, cb) {
+        try {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            const limit = maxSide || 900;
+            if (w > limit || h > limit) {
+              if (w > h) { h = Math.round((h * limit) / w); w = limit; }
+              else { w = Math.round((w * limit) / h); h = limit; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            cb(canvas.toDataURL('image/jpeg', quality || 0.68));
+          };
+          img.onerror = () => cb(dataUrl);
+          img.src = dataUrl;
+        } catch (e) {
+          cb(dataUrl);
+        }
       }
 
       function getRoyalEmblemSvgMarkup() {
@@ -1687,7 +1702,6 @@
         const map = getSavedPosterPhotosMap();
         map[sectionKey] = dataUrl;
         safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(map));
-        scheduleCloudPush();
       }
 
       function getActiveEmblemUrl() {
@@ -1937,10 +1951,6 @@
             safeStorage.setItem(CUSTOM_LOGO_KEY, payload.customLogo);
             changed = true;
           }
-          if (payload.posterPhotos && typeof payload.posterPhotos === 'object') {
-  safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(payload.posterPhotos));
-  changed = true;
-}
         }
         if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
           const prevStr = JSON.stringify(db);
@@ -1962,8 +1972,13 @@
       }
 
       async function pushCloudNow() {
-        if (cloudSyncBusy || !db) return;
+        if (!db) return;
+        if (cloudSyncBusy) {
+          cloudPushQueued = true;
+          return;
+        }
         cloudSyncBusy = true;
+        cloudPushQueued = false;
         setSyncPill('syncing', '🔄 جاري المزامنة...');
         try {
           if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
@@ -1976,12 +1991,13 @@
             method: 'POST',
             headers: {
               'apikey': SUPABASE_KEY,
+              'Authorization': 'Bearer ' + SUPABASE_KEY,
               'Content-Type': 'application/json',
               'Prefer': 'resolution=merge-duplicates'
             },
             body: JSON.stringify([{
               id: SYNC_ROW_ID,
-              payload: { db: db, customLogo: safeLogo, posterPhotos: getSavedPosterPhotosMap() },
+              payload: { db: db, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
           });
@@ -1994,6 +2010,9 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
+          if (cloudPushQueued) {
+            setTimeout(pushCloudNow, 150);
+          }
         }
       }
 
@@ -2035,12 +2054,15 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
+          if (cloudPushQueued) {
+            setTimeout(pushCloudNow, 150);
+          }
         }
       }
 
       function scheduleCloudPush() {
         clearTimeout(cloudPushTimer);
-        cloudPushTimer = setTimeout(pushCloudNow, 600);
+        cloudPushTimer = setTimeout(pushCloudNow, 150);
       }
 
       function isAdminUser() {
@@ -2356,10 +2378,10 @@
       function attachOrderSketchToDraft() {
         const canvas = document.getElementById('orderModalSketchCanvas');
         if (!canvas) return;
-        const dataUrl = canvas.toDataURL('image/png');
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
         draftOrderMedia.push({
           type: 'image',
-          name: `رسمة-يدوية-${draftOrderMedia.length + 1}.png`,
+          name: `رسمة-يدوية-${draftOrderMedia.length + 1}.jpg`,
           url: dataUrl
         });
         renderDraftMediaThumbs();
@@ -2702,27 +2724,19 @@
       }
 
       function syncRememberedUi() {
-        const box = document.getElementById('rememberedQuickBox');
-        const lbl = document.getElementById('rememberedUserLabel');
         const idInp = document.getElementById('loginIdInput');
         const passInp = document.getElementById('loginPassInput');
         const chk = document.getElementById('rememberMeCheckbox');
-
+        if (passInp) passInp.value = '';
         try {
-          const raw = safeStorage.getItem(REMEMBER_KEY);
-          if (raw) {
-            const saved = JSON.parse(raw);
-            if (saved && saved.identifier && saved.password) {
-              chk.checked = true;
-              if (!idInp.value) idInp.value = saved.identifier;
-              if (!passInp.value) passInp.value = saved.password;
-              box.classList.remove('hidden');
-              lbl.textContent = `${saved.identifier} • ${saved.label || 'حساب محفوظ'}`;
-              return;
-            }
+          const savedName = safeStorage.getItem(REMEMBER_NAME_KEY);
+          if (savedName && idInp) {
+            idInp.value = savedName;
+            if (chk) chk.checked = true;
+          } else if (chk) {
+            chk.checked = false;
           }
         } catch (e) {}
-        box.classList.add('hidden');
       }
 
       function attemptLogin(idRaw, passRaw, rememberChecked) {
@@ -2734,15 +2748,8 @@
         if (adminNames.includes(idClean) && passClean === String(db.admin.password).trim()) {
           session = { type: 'admin' };
           errEl.classList.add('hidden');
-          if (rememberChecked) {
-            safeStorage.setItem(REMEMBER_KEY, JSON.stringify({
-              identifier: db.admin.name,
-              password: db.admin.password,
-              label: 'المدير العام — أبو ليث'
-            }));
-          } else {
-            safeStorage.removeItem(REMEMBER_KEY);
-          }
+          if (rememberChecked) safeStorage.setItem(REMEMBER_NAME_KEY, db.admin.name);
+          else safeStorage.removeItem(REMEMBER_NAME_KEY);
           navigateTo('launcher');
           showToast(`أهلاً بك ${db.admin.name} — تم فتح النظام الكامل`);
           return true;
@@ -2759,15 +2766,8 @@
         if (matched) {
           session = { type: 'worker', workerId: matched.id };
           errEl.classList.add('hidden');
-          if (rememberChecked) {
-            safeStorage.setItem(REMEMBER_KEY, JSON.stringify({
-              identifier: matched.whatsapp || matched.name,
-              password: matched.password,
-              label: matched.name
-            }));
-          } else {
-            safeStorage.removeItem(REMEMBER_KEY);
-          }
+          if (rememberChecked) safeStorage.setItem(REMEMBER_NAME_KEY, matched.whatsapp || matched.name);
+          else safeStorage.removeItem(REMEMBER_NAME_KEY);
           const firstScope = (Array.isArray(matched.allowedScopes) && matched.allowedScopes.length > 0)
             ? matched.allowedScopes[0]
             : 'payroll_holidays';
@@ -3642,13 +3642,24 @@
         if (files.length === 0) return;
         const out = [];
         let count = 0;
+        function finishOne(item) {
+          out.push(item);
+          count++;
+          if (count === files.length) done(out);
+        }
         files.forEach(file => {
           const isVid = file.type && file.type.startsWith('video/');
+          if (isVid) {
+            const reader = new FileReader();
+            reader.onload = ev => finishOne({ type: 'video', name: file.name || 'فيديو', url: ev.target.result });
+            reader.readAsDataURL(file);
+            return;
+          }
           const reader = new FileReader();
           reader.onload = ev => {
-            out.push({ type: isVid ? 'video' : 'image', name: file.name || 'ملف', url: ev.target.result });
-            count++;
-            if (count === files.length) done(out);
+            compressImageDataUrl(ev.target.result, 900, 0.68, (compressedUrl) => {
+              finishOne({ type: 'image', name: file.name || 'صورة', url: compressedUrl });
+            });
           };
           reader.readAsDataURL(file);
         });
@@ -3854,10 +3865,12 @@
           if (file && pendingPosterPhotoKey) {
             const reader = new FileReader();
             reader.onload = ev => {
-              savePosterPhotoForSection(pendingPosterPhotoKey, ev.target.result);
-              pendingPosterPhotoKey = null;
-              renderLauncherGrid();
-              showToast('تم تحديث صورة الأيقونة بنجاح');
+              compressImageDataUrl(ev.target.result, 700, 0.72, (compressed) => {
+                savePosterPhotoForSection(pendingPosterPhotoKey, compressed);
+                pendingPosterPhotoKey = null;
+                renderLauncherGrid();
+                showToast('تم تحديث صورة الأيقونة بنجاح');
+              });
             };
             reader.readAsDataURL(file);
           }
@@ -3872,11 +3885,13 @@
           if (!file) return;
           const reader = new FileReader();
           reader.onload = ev => {
-            calcReferencePhotoUrl = ev.target.result;
-            renderCalcRefPhotoPreview();
-            if (activeWorkspaceKey === 'room_carpentry') generateRoomCuttingPlan();
-            else generateSofaSideProfilePlan();
-            showToast('تم تحميل الصورة الأساسية وتحديث المخطط');
+            compressImageDataUrl(ev.target.result, 800, 0.7, (compressed) => {
+              calcReferencePhotoUrl = compressed;
+              renderCalcRefPhotoPreview();
+              if (activeWorkspaceKey === 'room_carpentry') generateRoomCuttingPlan();
+              else generateSofaSideProfilePlan();
+              showToast('تم تحميل الصورة الأساسية وتحديث المخطط');
+            });
           };
           reader.readAsDataURL(file);
           e.target.value = '';
@@ -3904,23 +3919,6 @@
             document.getElementById('loginPassInput').value,
             document.getElementById('rememberMeCheckbox').checked
           );
-        });
-
-        document.getElementById('instantRememberedLoginBtn').addEventListener('click', () => {
-          try {
-            const saved = JSON.parse(safeStorage.getItem(REMEMBER_KEY) || '{}');
-            if (saved.identifier && saved.password) {
-              attemptLogin(saved.identifier, saved.password, true);
-            }
-          } catch (e) {}
-        });
-
-        document.getElementById('clearRememberedBtn').addEventListener('click', () => {
-          safeStorage.removeItem(REMEMBER_KEY);
-          document.getElementById('loginIdInput').value = '';
-          document.getElementById('loginPassInput').value = '';
-          syncRememberedUi();
-          showToast('تم مسح بيانات الدخول المحفوظة');
         });
 
         document.getElementById('openForgotPassBtn').addEventListener('click', () => {
@@ -4666,8 +4664,8 @@
             if (skCanvas) {
               draftOrderMedia.push({
                 type: 'image',
-                name: `رسمة-يدوية-${draftOrderMedia.length + 1}.png`,
-                url: skCanvas.toDataURL('image/png')
+                name: `رسمة-يدوية-${draftOrderMedia.length + 1}.jpg`,
+                url: skCanvas.toDataURL('image/jpeg', 0.72)
               });
             }
           }
@@ -4802,10 +4800,12 @@
           if (!file) return;
           const reader = new FileReader();
           reader.onload = ev => {
-            safeStorage.setItem(CUSTOM_LOGO_KEY, ev.target.result);
-            renderEmblemAcrossApp();
-            saveDb();
-            showToast('تم تحديث شعار التطبيق وأيقونته');
+            compressImageDataUrl(ev.target.result, 512, 0.78, (compressed) => {
+              safeStorage.setItem(CUSTOM_LOGO_KEY, compressed);
+              renderEmblemAcrossApp();
+              saveDb();
+              showToast('تم تحديث شعار التطبيق وأيقونته');
+            });
           };
           reader.readAsDataURL(file);
           e.target.value = '';
@@ -4889,7 +4889,7 @@
           bindAllEvents();
           navigateTo('login');
           setSyncPill('local', '💾 حفظ محلي');
-          setTimeout(pullCloudNow, 400);
+          setTimeout(pullCloudNow, 250);
         } catch (e) {
           setSyncPill('local', '💾 حفظ محلي');
         }
