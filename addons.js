@@ -116,7 +116,7 @@
         <strong style="color:#fbbf24;">🔄 يوجد تحديث جديد للبرنامج (${newVer})</strong>
         ${note ? `<div style="font-size:12px;color:#d1d5db;margin-top:2px;">${note}</div>` : ''}
       </div>
-      <button id="laithUpdateNowBtn" style="background:#f59e0b;color:#111827;border:none;border:none;border-radius:8px;padding:8px 14px;font-weight:bold;cursor:pointer;white-space:nowrap;">تحديث الآن</button>
+      <button id="laithUpdateNowBtn" style="background:#f59e0b;color:#111827;border:none;border-radius:8px;padding:8px 14px;font-weight:bold;cursor:pointer;white-space:nowrap;">تحديث الآن</button>
     `;
     document.body.appendChild(bar);
 
@@ -289,10 +289,10 @@
       list.push(cleanName);
       localStorage.setItem(CUSTOM_ADMINS_KEY, JSON.stringify(list));
     }
-    if (phone && pass) {
+    if (phone || pass) {
       try {
         const creds = JSON.parse(localStorage.getItem(CUSTOM_CREDS_KEY) || '{}');
-        creds[cleanName] = { phone: phone.trim(), pass };
+        creds[cleanName] = { phone: (phone || '').trim(), pass: pass || '' };
         localStorage.setItem(CUSTOM_CREDS_KEY, JSON.stringify(creds));
       } catch (_) {}
     }
@@ -324,22 +324,35 @@
     return pill ? pill.textContent.trim() : '';
   }
 
+  function unlockElement(el) {
+    if (!el) return;
+    el.hidden = false;
+    if (el.style.display === 'none') el.style.display = '';
+    if (el.style.visibility === 'hidden') el.style.visibility = 'visible';
+    if (el.style.opacity === '0') el.style.opacity = '1';
+    if ('disabled' in el && el.disabled && !el.dataset.laithKeepDisabled) {
+      el.disabled = false;
+    }
+  }
+
   function unhideAdminControls() {
-    const hiddenSelectors = [
+    const adminSelectors = [
       '#laithWorkerCalcWidget',
       '#payrollActionForm',
       '[data-admin-only]',
       '.admin-only',
-      '.manager-only'
+      '.manager-only',
+      '#payrollCards .card',
+      '#payrollWorkersList > div',
+      '.worker-card'
     ];
-    document.querySelectorAll(hiddenSelectors.join(',')).forEach(el => {
-      el.style.display = '';
-      el.hidden = false;
-    });
+    document.querySelectorAll(adminSelectors.join(',')).forEach(unlockElement);
 
-    document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card').forEach(card => {
-      card.style.display = '';
-      card.hidden = false;
+    document.querySelectorAll('button, [role="button"], a, section, .tab, .nav-item').forEach(el => {
+      if (el.dataset.laithWorkerHidden === '1') {
+        delete el.dataset.laithWorkerHidden;
+        unlockElement(el);
+      }
     });
   }
 
@@ -353,14 +366,22 @@
       return;
     }
 
-    if (calcWidget) calcWidget.style.display = 'none';
-    if (actionForm) actionForm.style.display = 'none';
+    if (calcWidget) {
+      calcWidget.style.display = 'none';
+      calcWidget.dataset.laithWorkerHidden = '1';
+    }
+    if (actionForm) {
+      actionForm.style.display = 'none';
+      actionForm.dataset.laithWorkerHidden = '1';
+    }
 
     const myName = getCurrentWorkerName();
     if (myName) {
       cards.forEach(card => {
         const text = card.textContent || '';
-        card.style.display = text.includes(myName) ? '' : 'none';
+        const shouldShow = text.includes(myName);
+        card.style.display = shouldShow ? '' : 'none';
+        if (!shouldShow) card.dataset.laithWorkerHidden = '1';
       });
     }
   }
