@@ -263,4 +263,50 @@
   setInterval(mountLaithWorkerCalc, 800);
   mountLaithWorkerCalc();
 })();
-   
+   /* === حماية بوابة العمال: إخفاء الحاسبة وفورم التسجيل وحسابات الآخرين عن غير الأدمن === */
+(function () {
+  'use strict';
+
+  function isAdminUser() {
+    // يتحقق من اسم المستخدم الظاهر بالشريط العلوي أو في التخزين المحلي
+    const bodyText = document.body ? document.body.innerText : '';
+    const admins = ['أبو ليث', 'أبو قصي'];
+const adminHint = admins.some(name => bodyText.includes(name));
+    return adminHint;
+  }
+
+  function getCurrentWorkerName() {
+    // يحاول قراءة اسم العامل المسجّل دخول من الشريط العلوي إن وُجد
+    const pill = document.querySelector('#currentUserBadge, .user-badge, [data-user-name]');
+    return pill ? pill.textContent.trim() : '';
+  }
+
+  function applyWorkerPrivacy() {
+    const isAdmin = isAdminUser();
+
+    // 1. الحاسبة الصفراء وفورم تسجيل الدوام
+    const calcWidget = document.getElementById('laithWorkerCalcWidget');
+    const actionForm = document.getElementById('payrollActionForm');
+
+    if (!isAdmin) {
+      if (calcWidget) calcWidget.style.display = 'none';
+      if (actionForm) actionForm.style.display = 'none';
+
+      // 2. إخفاء بطاقات باقي العمال إذا أمكن تحديد اسم العامل
+      const myName = getCurrentWorkerName();
+      if (myName) {
+        document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card').forEach(card => {
+          const text = card.textContent || '';
+          card.style.display = text.includes(myName) ? '' : 'none';
+        });
+      }
+    } else {
+      if (calcWidget) calcWidget.style.display = '';
+      if (actionForm) actionForm.style.display = '';
+    }
+  }
+
+  setInterval(applyWorkerPrivacy, 700);
+  applyWorkerPrivacy();
+})();
+
