@@ -996,7 +996,7 @@
       <div class="flex-between">
         <div>
           <h2 id="payrollHeading" style="margin:0;font-size:18px;font-weight:900;color:var(--gold-300);">💰 بوابة العمال والعطل والغيابات</h2>
-          <p id="payrollSubheading" class="xs muted" style="margin:3px 0 0;">حساب الدوام بالساعة (إجا - راح) واليوم والقطعة، خصم الغياب تلقائياً، وتسجيل السحوبات وتسكير الحساب</p>
+          <p id="payrollSubheading" class="xs muted" style="margin:3px 0 0;">حساب الدوام بالساعة (إجا - راح) وطلعات الخارج واليوم والقطعة، خصم الغياب تلقائياً، وتسجيل السحوبات وتسكير الحساب</p>
         </div>
         <div id="adminPayrollTools" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="postTodayFullForAllBtn" type="button" class="btn btn-sm btn-emerald">⚡ ترحيل دوام اليوم للكل</button>
@@ -1006,7 +1006,7 @@
     </div>
 
     <div id="adminPayrollFormCard" class="panel panel-gold hidden" style="padding:16px;">
-      <h3 style="margin:0 0 10px;font-size:14px;font-weight:900;color:var(--emerald-400);">⚡ تسجيل دوام (من - إلى) / غياب (خصم آلي) / دفعة / تسكير حساب</h3>
+      <h3 style="margin:0 0 10px;font-size:14px;font-weight:900;color:var(--emerald-400);">⚡ تسجيل دوام (من - إلى) / طلعة خارج المعمل / غياب (خصم آلي) / دفعة / تسكير حساب</h3>
       <form id="payrollActionForm" class="grid-4" style="align-items:end;">
         <div>
           <label class="lbl">العامل *</label>
@@ -1017,6 +1017,7 @@
           <select id="paTypeSelect" class="sel">
             <option value="full_day">✅ دوام يوم كامل</option>
             <option value="hours">⏱️ دوام بالساعات (إجا - راح)</option>
+            <option value="out_pass">🚶 طلعة برّا المعمل (خصم مدة الطلعة)</option>
             <option value="absence_day">⚠️ غياب يوم كامل (خصم آلي)</option>
             <option value="absence_hours">⚠️ غياب بالساعات (خصم آلي)</option>
             <option value="holiday">🗓️ عطلة / إجازة (بدون خصم)</option>
@@ -1025,7 +1026,7 @@
           </select>
         </div>
         <div id="paTimeRangeWrap" class="hidden">
-          <label class="lbl">من الساعة (إجا) / إلى الساعة (راح)</label>
+          <label id="paTimeRangeLabel" class="lbl">من الساعة / إلى الساعة</label>
           <div style="display:flex;gap:6px;">
             <input id="paStartTimeInput" type="time" value="10:00" class="inp ltr" />
             <input id="paEndTimeInput" type="time" value="15:00" class="inp ltr" />
@@ -1145,7 +1146,7 @@
               </div>
             </div>
 
-            <div class="grid-2">
+            <div class="grid-3">
               <div>
                 <label class="lbl">أيام الأسبوع</label>
                 <input id="stDaysInput" type="number" min="1" max="7" value="6" required class="inp ltr" />
@@ -1153,6 +1154,10 @@
               <div>
                 <label class="lbl">ساعات اليوم</label>
                 <input id="stHoursInput" type="number" min="1" max="16" value="9" required class="inp ltr" />
+              </div>
+              <div>
+                <label class="lbl">تاريخ بدء العمل *</label>
+                <input id="stStartDateInput" type="date" required class="inp ltr" />
               </div>
             </div>
 
@@ -1814,6 +1819,14 @@
         return d.toISOString().split('T')[0];
       }
 
+      function isFridayDateStr(dateStr) {
+        if (!dateStr) return false;
+        const parts = String(dateStr).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return false;
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        return dt.getDay() === 5;
+      }
+
       function nowStamp() {
         const d = new Date();
         return d.toLocaleDateString('ar-SY', { day: 'numeric', month: 'short' }) + ' - ' +
@@ -1831,6 +1844,7 @@
       }
 
       function buildDefaultDb() {
+        const defaultStart = dateOffset(0);
         return {
           admin: {
             name: 'أبو ليث',
@@ -1866,6 +1880,7 @@
               weeklyWageUsd: 0,
               daysPerWeek: 6,
               hoursPerDay: 9,
+              startDate: defaultStart,
               allowedScopes: ['sofa_carpentry', 'payroll_holidays'],
               logs: []
             },
@@ -1877,6 +1892,7 @@
               weeklyWageUsd: 0,
               daysPerWeek: 6,
               hoursPerDay: 9,
+              startDate: defaultStart,
               allowedScopes: ['room_carpentry', 'payroll_holidays'],
               logs: []
             },
@@ -1888,6 +1904,7 @@
               weeklyWageUsd: 120,
               daysPerWeek: 6,
               hoursPerDay: 9,
+              startDate: defaultStart,
               allowedScopes: ['upholstery', 'payroll_holidays'],
               logs: []
             },
@@ -1899,6 +1916,7 @@
               weeklyWageUsd: 96,
               daysPerWeek: 6,
               hoursPerDay: 9,
+              startDate: defaultStart,
               allowedScopes: ['payroll_holidays'],
               logs: []
             }
@@ -1923,6 +1941,11 @@
         if (!Array.isArray(db.purchases)) db.purchases = [];
         if (!Array.isArray(db.orders)) db.orders = [];
         if (!Array.isArray(db.workers)) db.workers = [];
+        db.workers = db.workers.map(w => ({
+          ...w,
+          startDate: w.startDate || dateOffset(0),
+          logs: Array.isArray(w.logs) ? w.logs : []
+        }));
         if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
       }
 
@@ -2151,6 +2174,10 @@
             const h = Number(l.hours || 0);
             workedHours += h;
             timeEarnedUsd += Number(l.amountUsd || (h * rates.hourRate));
+          } else if (l.type === 'out_pass') {
+            const outH = Number(l.hours || 0);
+            workedHours = Math.max(0, Number((workedHours - outH).toFixed(2)));
+            absenceDeductUsd += Number(l.amountUsd || (outH * rates.hourRate));
           } else if (l.type === 'absence_day') {
             absenceDays += 1;
             absenceDeductUsd += Number(l.amountUsd || rates.dayRate);
@@ -2183,7 +2210,7 @@
         const netUsd = Number((earnedUsd - absenceDeductUsd - withdrawnUsd).toFixed(2));
         return {
           rates,
-          workedHours: Number(workedHours.toFixed(1)),
+          workedHours: Number(workedHours.toFixed(2)),
           fullDays,
           absenceDays,
           timeEarnedUsd: Number(timeEarnedUsd.toFixed(2)),
@@ -3280,10 +3307,16 @@
 
       function syncPayrollFieldVisibility() {
         const type = document.getElementById('paTypeSelect').value;
-        const isHours = type === 'hours';
-        document.getElementById('paTimeRangeWrap').classList.toggle('hidden', !isHours);
-        document.getElementById('paValueWrap').classList.toggle('hidden', isHours);
-        document.getElementById('paDateForHoursInput').classList.toggle('hidden', !isHours);
+        const usesRange = type === 'hours' || type === 'out_pass';
+        const lbl = document.getElementById('paTimeRangeLabel');
+        if (lbl) {
+          lbl.textContent = type === 'out_pass'
+            ? 'من الساعة (طلع برّا) / إلى الساعة (رجع)'
+            : 'من الساعة (إجا) / إلى الساعة (راح)';
+        }
+        document.getElementById('paTimeRangeWrap').classList.toggle('hidden', !usesRange);
+        document.getElementById('paValueWrap').classList.toggle('hidden', usesRange);
+        document.getElementById('paDateForHoursInput').classList.toggle('hidden', !usesRange);
       }
 
       function renderPayrollView() {
@@ -3301,7 +3334,7 @@
         let targetWorkers = db.workers;
         if (isAdminUser()) {
           if (headingEl) headingEl.textContent = '💰 بوابة العمال والعطل والغيابات';
-          if (subheadingEl) subheadingEl.textContent = 'حساب الدوام بالساعة (إجا - راح) واليوم والقطعة المعتمدة، خصم الغياب تلقائياً، وتسجيل السحوبات وتسكير الحساب';
+          if (subheadingEl) subheadingEl.textContent = 'حساب الدوام بالساعة (إجا - راح) وطلعات الخارج واليوم والقطعة المعتمدة، خصم الغياب تلقائياً، وتسجيل السحوبات وتسكير الحساب';
           adminFormCard.classList.remove('hidden');
           adminTools.classList.remove('hidden');
           const prevVal = sel.value;
@@ -3338,6 +3371,7 @@
             : approvedOrdersHtml + pendingOrdersHtml + (w.logs || []).map(l => {
                 const tag = l.type === 'full_day' ? '✅ يوم كامل'
                   : l.type === 'hours' ? `⏱️ ${l.hours} س${l.startTime && l.endTime ? ` (${l.startTime}-${l.endTime})` : ''}`
+                  : l.type === 'out_pass' ? `🚶 طلعة ${l.hours} س${l.startTime && l.endTime ? ` (${l.startTime}-${l.endTime})` : ''}`
                   : l.type === 'absence_day' ? '⚠️ غياب يوم (خصم)'
                   : l.type === 'absence_hours' ? `⚠️ غياب ${l.hours} س (خصم)`
                   : l.type === 'holiday' ? '🗓️ عطلة/إجازة'
@@ -3356,7 +3390,7 @@
               <div class="flex-between">
                 <div>
                   <h4 style="margin:0;font-size:16px;font-weight:900;">${w.name}</h4>
-                  <div class="xs muted ltr">${w.whatsapp}</div>
+                  <div class="xs muted ltr">${w.whatsapp} • بدء العمل: ${w.startDate || '—'}</div>
                 </div>
                 <span class="badge badge-gold">${bal.rates.weekly > 0 ? 'أسبوعية: ' + formatCurrency(bal.rates.weekly) : 'حساب بالقطعة / الإنجاز'}</span>
               </div>
@@ -3373,7 +3407,7 @@
                 ${bal.pieceApprovedUsd > 0 ? `<div class="flex-between"><span>أجور القطع المعتمدة من أبو ليث:</span><strong style="color:var(--emerald-400);">+${formatCurrency(bal.pieceApprovedUsd)}</strong></div>` : ''}
                 ${bal.piecePendingUsd > 0 ? `<div class="flex-between"><span>أجور بانتظار اعتماد أبو ليث:</span><strong style="color:var(--gold-300);">${formatCurrency(bal.piecePendingUsd)} (معلّق)</strong></div>` : ''}
                 ${bal.timeEarnedUsd > 0 ? `<div class="flex-between"><span>المستحق عن الدوام:</span><strong style="color:var(--emerald-400);">+${formatCurrency(bal.timeEarnedUsd)}</strong></div>` : ''}
-                <div class="flex-between"><span>خصم الغيابات الآلي:</span><strong style="color:#fda4af;">-${formatCurrency(bal.absenceDeductUsd)} (${bal.absenceDays} أيام)</strong></div>
+                <div class="flex-between"><span>خصم الغيابات وطلعات الخارج:</span><strong style="color:#fda4af;">-${formatCurrency(bal.absenceDeductUsd)} (${bal.absenceDays} أيام)</strong></div>
                 <div class="flex-between"><span>السحوبات / التسكير:</span><strong style="color:#fda4af;">-${formatCurrency(bal.withdrawnUsd)}</strong></div>
                 <div class="flex-between" style="padding-top:6px;border-top:1px solid var(--border-subtle);font-size:14px;">
                   <strong style="color:var(--gold-300);">الرصيد الصافي المتبقي:</strong>
@@ -3401,19 +3435,37 @@
         const hint = document.getElementById('paLiveCalcHint');
         if (!w || !hint) return;
         const r = computeWorkerRates(w);
+        const chosenDate = type === 'hours' || type === 'out_pass'
+          ? (document.getElementById('paDateForHoursInput').value || dateOffset(0))
+          : (document.getElementById('paDateInput').value || dateOffset(0));
+
+        if (isFridayDateStr(chosenDate) && type === 'full_day') {
+          hint.textContent = `⚠️ التاريخ المختار يوم جمعة (عطلة) — يُفضّل اختيار «عطلة / إجازة» بدل دوام يوم كامل.`;
+          return;
+        }
+        if (w.startDate && chosenDate < w.startDate && ['full_day', 'hours', 'out_pass', 'absence_day', 'absence_hours'].includes(type)) {
+          hint.textContent = `⚠️ التاريخ المختار قبل تاريخ بدء عمل العامل (${w.startDate}).`;
+          return;
+        }
+
         if (type === 'full_day') hint.textContent = `سيُضاف أجر يوم كامل (${formatCurrency(r.dayRate)}) — ويستبدل أي دوام يوم كامل مكرر لنفس التاريخ.`;
         else if (type === 'hours') {
           const st = document.getElementById('paStartTimeInput').value || '10:00';
           const en = document.getElementById('paEndTimeInput').value || '15:00';
           const hrs = calcTimeRangeHours(st, en);
           hint.textContent = `⏱️ من ${st} إلى ${en} = ${hrs} ساعات × ${formatCurrency(r.hourRate)} = ${formatCurrency(hrs * r.hourRate)} (بدون تكرار مع اليوم الكامل لنفس التاريخ)`;
+        } else if (type === 'out_pass') {
+          const st = document.getElementById('paStartTimeInput').value || '11:00';
+          const en = document.getElementById('paEndTimeInput').value || '12:15';
+          const hrs = calcTimeRangeHours(st, en);
+          hint.textContent = `🚶 طلعة من ${st} إلى ${en} = ${hrs} ساعة × ${formatCurrency(r.hourRate)} = خصم ${formatCurrency(hrs * r.hourRate)}`;
         } else if (type === 'absence_day') hint.textContent = `سيُخصم آلياً ${formatCurrency((val || 1) * r.dayRate)} مقابل غياب ${val || 1} يوم`;
         else if (type === 'absence_hours') hint.textContent = `سيُخصم آلياً ${formatCurrency(val * r.hourRate)} مقابل غياب ${val} ساعات`;
         else if (type === 'advance') hint.textContent = `سيُخصم سلفة / دفعة نقدية بقيمة ${formatCurrency(val)}`;
         else if (type === 'settle') {
           const bal = computeWorkerBalance(w);
           hint.textContent = `تسكير الحساب وصرف ${formatCurrency(val > 0 ? val : Math.max(0, bal.netUsd))}`;
-        } else hint.textContent = 'تسجيل عطلة / إجازة بدون خصم مالي';
+        } else hint.textContent = '🗓️ تسجيل عطلة / إجازة بدون خصم مالي';
       }
 
       function renderAdminHub() {
@@ -3557,6 +3609,9 @@
       }
 
       function renderAdminRbacPanel() {
+        const startInp = document.getElementById('stStartDateInput');
+        if (startInp && !startInp.value) startInp.value = dateOffset(0);
+
         const rrCard = document.getElementById('passwordResetRequestsCard');
         const rrList = document.getElementById('passwordResetRequestsList');
         const pendingResets = db.resetRequests.filter(r => !r.resolved);
@@ -3605,7 +3660,7 @@
                   <button type="button" data-del-staff="${w.id}" class="btn btn-xs btn-crimson">حذف</button>
                 </div>
               </div>
-              <div class="xs" style="color:var(--gold-300);">كلمة السر: <strong class="ltr">${w.password}</strong> • الأسبوعية: <strong>${formatCurrency(w.weeklyWageUsd)}</strong></div>
+              <div class="xs" style="color:var(--gold-300);">كلمة السر: <strong class="ltr">${w.password}</strong> • الأسبوعية: <strong>${formatCurrency(w.weeklyWageUsd)}</strong> • بدء العمل: <strong class="ltr">${w.startDate || '—'}</strong></div>
               <div class="xs muted">الأقسام المسموحة: ${labels || 'بوابة العمال'}</div>
             </div>
           `;
@@ -4415,7 +4470,7 @@
             const w = db.workers.find(x => x.id === waWkBtn.dataset.waWorkerBal);
             if (w) {
               const bal = computeWorkerBalance(w);
-              const msg = `السلام عليكم ${w.name}\nكشف حسابك — معمل الليث لتصنيع المفروشات (${db.whatsapp.phone || WORKSHOP_WHATSAPP})\n⏱️ الساعات: ${bal.workedHours} س\n✅ المستحق: ${formatCurrency(bal.earnedUsd)}\n⚠️ خصم الغياب: -${formatCurrency(bal.absenceDeductUsd)}\n💵 السحوبات: -${formatCurrency(bal.withdrawnUsd)}\n💰 الصافي المتبقي: ${formatCurrency(bal.netUsd)}`;
+              const msg = `السلام عليكم ${w.name}\nكشف حسابك — معمل الليث لتصنيع المفروشات (${db.whatsapp.phone || WORKSHOP_WHATSAPP})\n⏱️ الساعات: ${bal.workedHours} س\n✅ المستحق: ${formatCurrency(bal.earnedUsd)}\n⚠️ خصم الغياب والطلعات: -${formatCurrency(bal.absenceDeductUsd)}\n💵 السحوبات: -${formatCurrency(bal.withdrawnUsd)}\n💰 الصافي المتبقي: ${formatCurrency(bal.netUsd)}`;
               dispatchWhatsappNotification(w.whatsapp, w.name, msg);
             }
             return;
@@ -4434,6 +4489,7 @@
               document.getElementById('stWeeklyInput').value = w.weeklyWageUsd || 0;
               document.getElementById('stDaysInput').value = w.daysPerWeek || 6;
               document.getElementById('stHoursInput').value = w.hoursPerDay || 9;
+              document.getElementById('stStartDateInput').value = w.startDate || dateOffset(0);
               document.querySelectorAll('input[name="stScope"]').forEach(cb => {
                 cb.checked = Array.isArray(w.allowedScopes) && w.allowedScopes.includes(cb.value);
               });
@@ -4446,6 +4502,7 @@
             document.getElementById('rbacFormTitle').textContent = '➕ إضافة / تعديل عامل أو نجار';
             document.getElementById('cancelEditStaffBtn').classList.add('hidden');
             document.getElementById('staffRbacForm').reset();
+            document.getElementById('stStartDateInput').value = dateOffset(0);
             return;
           }
 
@@ -4532,7 +4589,7 @@
             updatePayrollLiveHint();
           }
 
-          if (['paWorkerSelect', 'paStartTimeInput', 'paEndTimeInput'].includes(e.target.id)) {
+          if (['paWorkerSelect', 'paStartTimeInput', 'paEndTimeInput', 'paDateInput', 'paDateForHoursInput'].includes(e.target.id)) {
             updatePayrollLiveHint();
           }
         });
@@ -4632,7 +4689,7 @@
           if (!w) return;
           const type = document.getElementById('paTypeSelect').value;
           const val = Number(document.getElementById('paValueInput').value || 0);
-          const date = type === 'hours'
+          const date = (type === 'hours' || type === 'out_pass')
             ? (document.getElementById('paDateForHoursInput').value || dateOffset(0))
             : (document.getElementById('paDateInput').value || dateOffset(0));
           const rawNote = document.getElementById('paNoteInput').value.trim();
@@ -4655,6 +4712,12 @@
             amountUsd = Number((hours * r.hourRate).toFixed(2));
             note = `${rawNote ? rawNote + ' • ' : ''}إجا ${startTime} - راح ${endTime} (${hours} س)`;
             w.logs = (w.logs || []).filter(l => !(l.date === date && (l.type === 'full_day' || l.type === 'hours')));
+          } else if (type === 'out_pass') {
+            startTime = document.getElementById('paStartTimeInput').value || '11:00';
+            endTime = document.getElementById('paEndTimeInput').value || '12:15';
+            hours = calcTimeRangeHours(startTime, endTime);
+            amountUsd = Number((hours * r.hourRate).toFixed(2));
+            note = `${rawNote ? rawNote + ' • ' : ''}طلعة من ${startTime} إلى ${endTime} (${hours} س)`;
           } else if (type === 'absence_day') {
             const days = val > 0 ? val : 1;
             hours = days * r.hours;
@@ -4680,10 +4743,19 @@
 
         document.getElementById('postTodayFullForAllBtn').addEventListener('click', () => {
           const today = dateOffset(0);
+          if (isFridayDateStr(today)) {
+            showToast('اليوم جمعة (عطلة) — لم يتم ترحيل دوام تلقائي');
+            return;
+          }
           let count = 0;
+          let skippedStart = 0;
           db.workers.forEach(w => {
             const r = computeWorkerRates(w);
             if (r.weekly <= 0) return;
+            if (w.startDate && today < w.startDate) {
+              skippedStart++;
+              return;
+            }
             if (!Array.isArray(w.logs)) w.logs = [];
             const alreadyHas = w.logs.some(l => l.date === today && ['full_day', 'hours', 'absence_day', 'holiday'].includes(l.type));
             if (alreadyHas) return;
@@ -4699,7 +4771,11 @@
           });
           saveDb();
           renderPayrollView();
-          showToast(count > 0 ? `✓ تم ترحيل دوام اليوم الكامل لـ ${count} عامل` : 'جميع العمال إلهم حركة مسجلة اليوم');
+          if (count > 0) {
+            showToast(`✓ تم ترحيل دوام اليوم الكامل لـ ${count} عامل${skippedStart > 0 ? ` (واستُبعد ${skippedStart} قبل تاريخ بدء عملهم)` : ''}`);
+          } else {
+            showToast(skippedStart > 0 ? 'لم يُرحَّل دوام لمن لم يبدأ عملهم بعد' : 'جميع العمال إلهم حركة مسجلة اليوم');
+          }
         });
 
         document.getElementById('newWeekResetBtn').addEventListener('click', () => {
@@ -4827,6 +4903,7 @@
           const weeklyWageUsd = normalizeWeeklyInputToUsd(rawWeekly);
           const daysPerWeek = Math.max(1, Number(document.getElementById('stDaysInput').value || 6));
           const hoursPerDay = Math.max(1, Number(document.getElementById('stHoursInput').value || 9));
+          const startDate = document.getElementById('stStartDateInput').value || dateOffset(0);
           const allowedScopes = Array.from(document.querySelectorAll('input[name="stScope"]:checked')).map(x => x.value);
           if (allowedScopes.length === 0) allowedScopes.push('payroll_holidays');
 
@@ -4839,6 +4916,7 @@
               w.weeklyWageUsd = weeklyWageUsd;
               w.daysPerWeek = daysPerWeek;
               w.hoursPerDay = hoursPerDay;
+              w.startDate = startDate;
               w.allowedScopes = allowedScopes;
             }
             document.getElementById('editStaffIdHidden').value = '';
@@ -4853,12 +4931,14 @@
               weeklyWageUsd,
               daysPerWeek,
               hoursPerDay,
+              startDate,
               allowedScopes,
               logs: []
             });
           }
           saveDb();
           e.target.reset();
+          document.getElementById('stStartDateInput').value = dateOffset(0);
           renderAdminRbacPanel();
           showToast('تم حفظ بيانات العامل والصلاحيات');
         });
