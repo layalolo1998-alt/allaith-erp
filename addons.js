@@ -481,21 +481,26 @@
   hideWorkshopWhatsappBadge();
 })();
 
-/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع حقيقي للخطوة السابقة === */
+/* === زر "رجوع" مدمج بلا تغطية أي نص ولا يخرج من البرنامج نهائياً === */
 (function () {
   'use strict';
 
+  function isVis(el) {
+    if (!el) return false;
+    const st = window.getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0' && r.width > 0 && r.height > 0;
+  }
+
   function stepBackInsideApp() {
+    // 1. إغلاق أي نافذة أو مودال مفتوح
     const visiblePopups = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open'))
-      .filter(el => {
-        const st = window.getComputedStyle(el);
-        return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0';
-      });
+      .filter(isVis);
 
     if (visiblePopups.length > 0) {
       const topPopup = visiblePopups[visiblePopups.length - 1];
       const closeBtn = topPopup.querySelector('button[aria-label*="close"], button[aria-label*="إغلاق"], .close, [data-dismiss]');
-      if (closeBtn) {
+      if (closeBtn && isVis(closeBtn)) {
         closeBtn.click();
         return;
       }
@@ -503,20 +508,25 @@
       return;
     }
 
-    const explicitBack = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
-      if (el.id === 'laithBackBtn') return false;
+    // 2. إغلاق أي زر إغلاق أو عودة صريح ظاهر داخل الشاشة
+    const explicitClose = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
+      if (el.id === 'laithBackBtn' || !isVis(el)) return false;
       const t = (el.textContent || '').trim();
-      const r = el.getBoundingClientRect();
-      return (t === '×' || t === '✕' || t === 'إغلاق' || t === 'عودة') && r.width > 0 && r.height > 0;
+      return t === '×' || t === '✕' || t === 'إغلاق' || t === 'عودة';
     });
-
-    if (explicitBack) {
-      explicitBack.click();
+    if (explicitClose) {
+      explicitClose.click();
       return;
     }
 
-    if (window.history.length > 1) {
-      window.history.back();
+    // 3. إذا كنا بقسم فرعي وفي زر "الصفحة الرئيسية" ظاهر، نرجع للصفحة الرئيسية داخل التطبيق
+    const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
+      if (!isVis(el)) return false;
+      const t = (el.textContent || '').trim();
+      return t === 'الصفحة الرئيسية' || t.includes('الصفحة الرئيسية');
+    });
+    if (homeBtn) {
+      homeBtn.click();
     }
   }
 
