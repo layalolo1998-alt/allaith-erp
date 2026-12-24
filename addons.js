@@ -488,45 +488,11 @@
   hideWorkshopWhatsappBadge();
 })();
 
-/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع للخطوة السابقة داخل التطبيق فقط === */
+/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع حقيقي للخطوة السابقة === */
 (function () {
   'use strict';
 
-  const stepHistory = [];
-  let lastSignature = '';
-  let lastPushTime = 0;
-
-  function getScreenSignature() {
-    const visibleModals = Array.from(document.querySelectorAll('[role="dialog"], .modal, .drawer, form'))
-      .filter(el => {
-        const st = window.getComputedStyle(el);
-        const r = el.getBoundingClientRect();
-        return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0' && r.width > 120 && r.height > 80;
-      })
-      .map(el => (el.id || el.innerText.slice(0, 40)).trim());
-
-    const activeSection = Array.from(document.querySelectorAll('h1, h2, h3'))
-      .map(h => (h.textContent || '').trim())
-      .filter(Boolean)
-      .slice(0, 3)
-      .join('|');
-
-    return `${activeSection}::${visibleModals.join(',')}`;
-  }
-
-  function recordCurrentStep() {
-    if (!document.body) return;
-    const sig = getScreenSignature();
-    const now = Date.now();
-    if (sig && sig !== lastSignature && now - lastPushTime > 300) {
-      lastSignature = sig;
-      lastPushTime = now;
-      stepHistory.push(sig);
-      if (stepHistory.length > 30) stepHistory.shift();
-    }
-  }
-
-  function stepBackToPreviousScreen() {
+  function stepBackInsideApp() {
     const visiblePopups = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open'))
       .filter(el => {
         const st = window.getComputedStyle(el);
@@ -538,25 +504,10 @@
       const closeBtn = topPopup.querySelector('button[aria-label*="close"], button[aria-label*="إغلاق"], .close, [data-dismiss]');
       if (closeBtn) {
         closeBtn.click();
-        return true;
+        return;
       }
       topPopup.style.display = 'none';
-      return true;
-    }
-
-    const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
-      const t = (el.textContent || '').trim();
-      const r = el.getBoundingClientRect();
-      return t.includes('الصفحة الرئيسية') && r.width > 0 && r.height > 0;
-    });
-
-    if (stepHistory.length > 1) {
-      stepHistory.pop();
-      const prevSig = stepHistory[stepHistory.length - 1] || '';
-      if (homeBtn && prevSig.includes('نجارة الطقومة')) {
-        homeBtn.click();
-        return true;
-      }
+      return;
     }
 
     const explicitBack = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
@@ -568,10 +519,12 @@
 
     if (explicitBack) {
       explicitBack.click();
-      return true;
+      return;
     }
 
-    return false;
+    if (window.history.length > 1) {
+      window.history.back();
+    }
   }
 
   function findTopToolbarContainer() {
@@ -598,7 +551,7 @@
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        stepBackToPreviousScreen();
+        stepBackInsideApp();
       });
     }
 
@@ -621,11 +574,7 @@
     } catch (_) {}
   }
 
-  setInterval(() => {
-    recordCurrentStep();
-    mountBackButton();
-  }, 900);
-  recordCurrentStep();
+  setInterval(mountBackButton, 1000);
   mountBackButton();
 })();
 
@@ -685,7 +634,6 @@
   }
 
   function findVisiblePersonalSection() {
-    // إذا كانت شاشة الدخول ظاهرة بوضوح، لا نعرض الكشف تحتها
     const loginSubmitBtn = Array.from(document.querySelectorAll('button')).find(
       b => (b.textContent || '').trim().includes('دخول إلى النظام') && isElementVisible(b)
     );
@@ -699,8 +647,7 @@
     });
     if (!heading) return null;
 
-    const scope = heading.closest('section') || heading.parentElement;
-    return scope && isElementVisible(scope) ? { heading, scope } : null;
+    return { heading, scope: document.body };
   }
 
   function detectActiveAccountInfo(scope) {
@@ -790,7 +737,7 @@
     const found = findVisiblePersonalSection();
     const existingBox = document.getElementById('laithDetailedStatementBox');
 
-    if (!found || !found.scope || !found.scope.parentElement) {
+    if (!found) {
       if (existingBox) existingBox.remove();
       return;
     }
@@ -801,22 +748,25 @@
       return;
     }
 
-    const anchor = Array.from(found.scope.querySelectorAll('div,p,span')).find(el =>
+    const anchor = Array.from(document.querySelectorAll('div,p,span')).find(el =>
       el.children.length === 0 && (el.textContent || '').includes('لا توجد حركات مسجلة بعد') && isElementVisible(el)
-    ) || found.scope.lastElementChild;
+    );
+
+    if (!anchor || !anchor.parentElement) {
+      if (existingBox) existingBox.remove();
+      return;
+    }
 
     let box = existingBox;
     if (!box) {
       box = document.createElement('div');
       box.id = 'laithDetailedStatementBox';
       box.style.cssText =
-        'margin-top:14px;padding:14px;border-radius:14px;background:#0b1220;border:1.5px solid #f59e0b;color:#f8fafc;direction:rtl;font-family:inherit;';
+        'margin-top:14px;padding:14px;border-radius:14px;background:#0b1220;border:1.5px solid #f59e0b;color:#f8fafc;direction:rtl;font-family:inherit;width:100%;box-sizing:border-box;';
     }
 
-    if (anchor && anchor.parentElement) {
-      if (box.parentElement !== anchor.parentElement || box.previousElementSibling !== anchor) {
-        anchor.parentElement.insertBefore(box, anchor.nextSibling);
-      }
+    if (box.parentElement !== anchor.parentElement || box.previousElementSibling !== anchor) {
+      anchor.parentElement.insertBefore(box, anchor.nextSibling);
     }
 
     const currency = getWorkerCurrency(info.name);
@@ -857,7 +807,7 @@
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
         <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
           <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
           <option value="دوام / ساعات">دوام / ساعات (+)</option>
