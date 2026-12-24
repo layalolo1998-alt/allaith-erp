@@ -1134,7 +1134,7 @@
                 <input id="stPassInput" type="text" required placeholder="مثال: 1111" class="inp ltr" />
               </div>
               <div>
-                <label class="lbl">الأسبوعية ($) (0 للنجار بالقطعة)</label>
+                <label class="lbl">الأسبوعية (ل.س أو $) (0 للنجار بالقطعة)</label>
                 <input id="stWeeklyInput" type="number" min="0" step="any" value="0" required class="inp ltr" />
               </div>
             </div>
@@ -2077,6 +2077,16 @@
           return syp.toLocaleString('en-US') + ' ل.س';
         }
         return '$' + (Number.isInteger(num) ? num.toLocaleString('en-US') : num.toFixed(2));
+      }
+
+      function normalizeWeeklyInputToUsd(rawVal) {
+        const num = Math.max(0, Number(rawVal || 0));
+        if (!num) return 0;
+        const rate = Math.max(1, Number((db && db.admin && db.admin.fxRate) || 15000));
+        if (num >= rate * 5) {
+          return Number((num / rate).toFixed(2));
+        }
+        return num;
       }
 
       function computeOrderCostUsd(order) {
@@ -3366,7 +3376,7 @@
         else if (type === 'hours') hint.textContent = `سيُضاف ${val} ساعات × ${formatCurrency(r.hourRate)} = ${formatCurrency(val * r.hourRate)}`;
         else if (type === 'absence_day') hint.textContent = `سيُخصم آلياً ${formatCurrency((val || 1) * r.dayRate)} مقابل غياب ${val || 1} يوم`;
         else if (type === 'absence_hours') hint.textContent = `سيُخصم آلياً ${formatCurrency(val * r.hourRate)} مقابل غياب ${val} ساعات`;
-        else if (type === 'advance') hint.textContent = `سيُخصم سلفة نقدية بقيمة ${formatCurrency(val)}`;
+        else if (type === 'advance') hint.textContent = `سيُخصم سلفة / دفعة نقدية بقيمة ${formatCurrency(val)}`;
         else if (type === 'settle') {
           const bal = computeWorkerBalance(w);
           hint.textContent = `تسكير الحساب وصرف ${formatCurrency(val > 0 ? val : Math.max(0, bal.netUsd))}`;
@@ -3595,7 +3605,7 @@
           document.getElementById('ordModelInput').value = o.model || '';
           document.getElementById('ordSpecsInput').value = o.specs || '';
           document.getElementById('ordArtisanInput').value = o.artisan || '';
-          document.getElementById('ordPickupInput').value = o.pickupDate || dateOffset(1);
+          document.getElementById('ordPickupInput').value = o.pickupDate || dateOffset(0);
           document.getElementById('ordDeliveryInput').value = o.deliveryDate || dateOffset(4);
           document.getElementById('ordDurationInput').value = o.duration || '';
 
@@ -3610,7 +3620,7 @@
           draftOrderMedia = Array.isArray(o.media) ? JSON.parse(JSON.stringify(o.media)) : [];
         } else {
           document.getElementById('orderModalTitle').textContent = '➕ إضافة طلبية تصنيع جديدة';
-          document.getElementById('ordPickupInput').value = dateOffset(1);
+          document.getElementById('ordPickupInput').value = dateOffset(0);
           document.getElementById('ordDeliveryInput').value = dateOffset(4);
         }
 
@@ -4358,7 +4368,7 @@
             if (w) {
               const bal = computeWorkerBalance(w);
               const payUsd = Math.max(0, bal.netUsd);
-              w.logs.unshift({ id: 'WL-' + Date.now(), date: dateOffset(0), type: 'settle', hours: 0, amountUsd: payUsd, note: 'تسكير حساب وصرف المستحق' });
+              w.logs.unshift({ id: 'WL-' + Date.now(), date: dateOffset(0), type: 'settle', hours: 0, amountUsd: payUsd, note: `تسكير حساب وصرف المستحق (${nowStamp()})` });
               saveDb();
               renderPayrollView();
               const msg = `السلام عليكم ${w.name}\nمن: معمل الليث لتصنيع المفروشات (${db.whatsapp.phone || WORKSHOP_WHATSAPP})\n🔒 تم تسكير حسابك وصرف مبلغ (${formatCurrency(payUsd)}). الرصيد المتبقي الآن: ${formatCurrency(0)}.`;
@@ -4585,7 +4595,8 @@
           const type = document.getElementById('paTypeSelect').value;
           const val = Number(document.getElementById('paValueInput').value || 0);
           const date = document.getElementById('paDateInput').value || dateOffset(0);
-          const note = document.getElementById('paNoteInput').value.trim();
+          const rawNote = document.getElementById('paNoteInput').value.trim();
+          const note = rawNote ? `${rawNote} (${nowStamp()})` : nowStamp();
           const r = computeWorkerRates(w);
 
           let amountUsd = 0;
@@ -4739,7 +4750,8 @@
           const name = document.getElementById('stNameInput').value.trim();
           const whatsapp = document.getElementById('stWaInput').value.trim();
           const password = document.getElementById('stPassInput').value.trim();
-          const weeklyWageUsd = Number(document.getElementById('stWeeklyInput').value || 0);
+          const rawWeekly = Number(document.getElementById('stWeeklyInput').value || 0);
+          const weeklyWageUsd = normalizeWeeklyInputToUsd(rawWeekly);
           const daysPerWeek = Math.max(1, Number(document.getElementById('stDaysInput').value || 6));
           const hoursPerDay = Math.max(1, Number(document.getElementById('stHoursInput').value || 8));
           const allowedScopes = Array.from(document.querySelectorAll('input[name="stScope"]:checked')).map(x => x.value);
