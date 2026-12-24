@@ -302,22 +302,15 @@
     return Array.from(new Set([...BASE_ADMINS, ...getCustomAdmins()]));
   }
 
-  function getActiveIdentityText() {
-    const bodyText = document.body ? document.body.innerText : '';
+  window.laithIsCurrentUserAdmin = function () {
+    const admins = getAllAdmins();
     const savedUser = (localStorage.getItem('laith_saved_login_user') || '').trim();
-    const badgeText = Array.from(
-      document.querySelectorAll('#currentUserBadge, .user-badge, [data-user-name], header, nav')
-    )
+    const topText = Array.from(document.querySelectorAll('header, nav, .topbar, .header, #currentUserBadge, .user-badge'))
       .map(el => el.textContent || '')
       .join(' ');
-    return `${bodyText} ${savedUser} ${badgeText}`;
-  }
-
-  function isAdminUser() {
-    const admins = getAllAdmins();
-    const identity = getActiveIdentityText();
+    const identity = `${savedUser} ${topText}`;
     return admins.some(name => name && identity.includes(name));
-  }
+  };
 
   function getCurrentWorkerName() {
     const pill = document.querySelector('#currentUserBadge, .user-badge, [data-user-name]');
@@ -361,7 +354,7 @@
     const actionForm = document.getElementById('payrollActionForm');
     const cards = document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card');
 
-    if (isAdminUser()) {
+    if (window.laithIsCurrentUserAdmin()) {
       unhideAdminControls();
       return;
     }
@@ -578,7 +571,7 @@
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + اختيار عملة الحساب (ل.س أو $) + إرسال واتساب === */
+/* === كشف كامل باليوم والساعة + اختيار عملة الحساب (ل.س أو $) + حماية تعديل العامل === */
 (function () {
   'use strict';
 
@@ -631,6 +624,14 @@
     const st = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0' && rect.width > 0 && rect.height > 0;
+  }
+
+  function isLoggedInAsAdmin() {
+    if (typeof window.laithIsCurrentUserAdmin === 'function') {
+      return window.laithIsCurrentUserAdmin();
+    }
+    const savedUser = (localStorage.getItem('laith_saved_login_user') || '').trim();
+    return savedUser === 'أبو ليث' || savedUser === 'أبو قصي';
   }
 
   function findVisiblePersonalSection() {
@@ -766,6 +767,8 @@
       return;
     }
 
+    const canEdit = isLoggedInAsAdmin();
+
     let box = existingBox;
     if (!box) {
       box = document.createElement('div');
@@ -801,32 +804,44 @@
             </tr>
           `;
         }).join('')
-      : `<tr><td colspan="5" style="padding:12px;text-align:center;color:#94a3b8;font-size:13px;">لا توجد حركات مسجلة بعد — أضف حركة من الأسفل ليظهر سجل اليوم والساعة</td></tr>`;
+      : `<tr><td colspan="5" style="padding:12px;text-align:center;color:#94a3b8;font-size:13px;">لا توجد حركات مسجلة بعد</td></tr>`;
 
-    box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-        <div>
-          <div style="font-weight:bold;color:#fbbf24;font-size:15px;">📑 الكشف التفصيلي باليوم والساعة (${info.name})</div>
-          <div style="font-size:12px;color:#94a3b8;">تحكم بعملة الحساب لكل شخص بشكل مستقل (ليرة سورية أو دولار)</div>
-        </div>
+    const currencyControlsHtml = canEdit
+      ? `
         <div style="display:flex;align-items:center;gap:6px;">
           <span style="font-size:12px;color:#cbd5e1;">عملة الحساب:</span>
           <button id="laithCurSypBtn" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;font-weight:bold;cursor:pointer;background:${currency === 'SYP' ? '#f59e0b' : '#0f172a'};color:${currency === 'SYP' ? '#020617' : '#fbbf24'};">ل.س</button>
           <button id="laithCurUsdBtn" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;font-weight:bold;cursor:pointer;background:${currency === 'USD' ? '#f59e0b' : '#0f172a'};color:${currency === 'USD' ? '#020617' : '#fbbf24'};">$</button>
         </div>
+      `
+      : `<div style="font-size:12px;color:#cbd5e1;background:#0f172a;padding:5px 10px;border-radius:8px;border:1px solid #334155;">عملة الحساب: <strong>${currency === 'SYP' ? 'ل.س' : '$'}</strong></div>`;
+
+    const addControlsHtml = canEdit
+      ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
+          <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
+            <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
+            <option value="دوام / ساعات">دوام / ساعات (+)</option>
+            <option value="سحب / دفعة">سحب / دفعة (-)</option>
+            <option value="غياب / خصم">غياب / خصم (-)</option>
+          </select>
+          <input id="laithLogAmount" type="number" step="any" placeholder="${currency === 'SYP' ? 'القيمة بالليرة (مثال 50000)' : 'القيمة بالدولار (مثال 20)'}" class="inp ltr" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (اختياري)" class="inp" style="padding:7px;border-radius:8px;" />
+          <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل بالوقت الحالي</button>
+        </div>
+      `
+      : `<div style="margin-bottom:10px;font-size:12px;color:#94a3b8;">🔒 عرض كشف الحساب الخاص بك فقط (إضافة وتعديل الحركات متاحة للإدارة فقط)</div>`;
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <div style="font-weight:bold;color:#fbbf24;font-size:15px;">📑 الكشف التفصيلي باليوم والساعة (${info.name})</div>
+          <div style="font-size:12px;color:#94a3b8;">${canEdit ? 'تحكم بعملة الحساب وتسجيل الحركات باليوم والساعة' : 'سجل الحركات والأجور الموثق باليوم والساعة'}</div>
+        </div>
+        ${currencyControlsHtml}
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
-        <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
-          <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
-          <option value="دوام / ساعات">دوام / ساعات (+)</option>
-          <option value="سحب / دفعة">سحب / دفعة (-)</option>
-          <option value="غياب / خصم">غياب / خصم (-)</option>
-        </select>
-        <input id="laithLogAmount" type="number" step="any" placeholder="${currency === 'SYP' ? 'القيمة بالليرة (مثال 50000)' : 'القيمة بالدولار (مثال 20)'}" class="inp ltr" style="padding:7px;border-radius:8px;" />
-        <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (اختياري)" class="inp" style="padding:7px;border-radius:8px;" />
-        <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل بالوقت الحالي</button>
-      </div>
+      ${addControlsHtml}
 
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;text-align:right;">
@@ -849,29 +864,31 @@
       </div>
     `;
 
-    document.getElementById('laithCurSypBtn').onclick = () => {
-      setWorkerCurrency(info.name, 'SYP');
-      renderStatementWidget();
-    };
-    document.getElementById('laithCurUsdBtn').onclick = () => {
-      setWorkerCurrency(info.name, 'USD');
-      renderStatementWidget();
-    };
-    document.getElementById('laithAddLogBtn').onclick = () => {
-      const typeVal = document.getElementById('laithLogType').value;
-      const rawAmt = Number(document.getElementById('laithLogAmount').value) || 0;
-      const noteVal = (document.getElementById('laithLogNote').value || '').trim();
-      if (!rawAmt) return;
-      const isDeduction = typeVal.includes('سحب') || typeVal.includes('غياب');
-      const signedAmt = isDeduction ? -Math.abs(rawAmt) : Math.abs(rawAmt);
-      addWorkerLog(info.name, {
-        type: typeVal,
-        note: noteVal,
-        amount: signedAmt,
-        currency
-      });
-      renderStatementWidget();
-    };
+    if (canEdit) {
+      document.getElementById('laithCurSypBtn').onclick = () => {
+        setWorkerCurrency(info.name, 'SYP');
+        renderStatementWidget();
+      };
+      document.getElementById('laithCurUsdBtn').onclick = () => {
+        setWorkerCurrency(info.name, 'USD');
+        renderStatementWidget();
+      };
+      document.getElementById('laithAddLogBtn').onclick = () => {
+        const typeVal = document.getElementById('laithLogType').value;
+        const rawAmt = Number(document.getElementById('laithLogAmount').value) || 0;
+        const noteVal = (document.getElementById('laithLogNote').value || '').trim();
+        if (!rawAmt) return;
+        const isDeduction = typeVal.includes('سحب') || typeVal.includes('غياب');
+        const signedAmt = isDeduction ? -Math.abs(rawAmt) : Math.abs(rawAmt);
+        addWorkerLog(info.name, {
+          type: typeVal,
+          note: noteVal,
+          amount: signedAmt,
+          currency
+        });
+        renderStatementWidget();
+      };
+    }
 
     const waText = buildWhatsappText(info, currency, logs);
     document.getElementById('laithCopyWaBtn').onclick = () => {
@@ -894,6 +911,7 @@
     form.dataset.laithLogHooked = '1';
 
     form.addEventListener('submit', () => {
+      if (!isLoggedInAsAdmin()) return;
       const found = findVisiblePersonalSection();
       if (!found) return;
       const info = detectActiveAccountInfo(found.scope);
