@@ -156,86 +156,111 @@
   const appleIcon = document.getElementById('pwaAppleIcon');
   if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
 })();
-/* === إضافة حساب ساعات الحضور والانصراف تلقائياً للعمال (addons.js) === */
+ /* === حاسبة دوام العمال بالساعات والليرة السورية (مستقلة داخل addons.js) === */
 (function () {
   'use strict';
 
-  function initTimeCalculatorAddon() {
-    const form = document.getElementById('payrollActionForm');
-    const typeSel = document.getElementById('paTypeSelect');
-    const valInput = document.getElementById('paValueInput');
-    const noteInput = document.getElementById('paNoteInput');
-    if (!form || !typeSel || !valInput || document.getElementById('laithTimeInOutBox')) return;
+  function mountLaithWorkerCalc() {
+    if (document.getElementById('laithWorkerCalcWidget')) return;
 
-    // إنشاء صندوق اختيار ساعة الدخول وساعة الخروج
-    const box = document.createElement('div');
-    box.id = 'laithTimeInOutBox';
-    box.className = 'hidden';
-    box.style.cssText = 'grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:10px 12px;border-radius:12px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.35);margin-top:6px;';
-    box.innerHTML = `
-      <div style="flex:1;min-width:130px;">
-        <label class="lbl" style="color:#7dd3fc;">🕘 ساعة الحضور (إجا)</label>
-        <input id="laithTimeIn" type="time" value="09:00" class="inp ltr" />
+    // نحاول نلاقي فورم العمال أو قسم بوابة العمال
+    const target =
+      document.getElementById('payrollActionForm') ||
+      Array.from(document.querySelectorAll('h2,h3,div,section')).find(el =>
+        el.textContent && el.textContent.includes('بوابة العمال والعطل والغيابات')
+      );
+    if (!target) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'laithWorkerCalcWidget';
+    wrap.style.cssText =
+      'margin:12px 0;padding:14px;border-radius:14px;background:#0b1220;border:1.5px solid #f59e0b;color:#f8fafc;direction:rtl;font-family:inherit;';
+
+    wrap.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+        <div style="font-weight:bold;color:#fbbf24;font-size:15px;">⏱️ حاسبة الدوام السريعة (بالساعات والليرة السورية)</div>
+        <div style="font-size:12px;color:#94a3b8;">مستقلة عن الدولار وسعر الصرف</div>
       </div>
-      <div style="flex:1;min-width:130px;">
-        <label class="lbl" style="color:#7dd3fc;">🕔 ساعة الانصراف (راح)</label>
-        <input id="laithTimeOut" type="time" value="17:00" class="inp ltr" />
-      </div>
-      <div style="flex:1.4;min-width:170px;">
-        <div id="laithTimeCalcPreview" class="xs bold" style="color:#34d399;padding:9px 10px;border-radius:10px;background:#080b11;border:1px solid #1e293b;text-align:center;">
-          المدة: 8 ساعات
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+        <div>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">الأسبوعية (ل.س)</label>
+          <input id="lwcWeekly" type="number" value="700000" class="inp ltr" style="width:100%;" />
         </div>
+        <div>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">أيام الأسبوع</label>
+          <input id="lwcDays" type="number" value="6" class="inp ltr" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕘 ساعة الحضور (إجا)</label>
+          <input id="lwcIn" type="time" value="09:00" class="inp ltr" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕕 ساعة الانصراف (راح)</label>
+          <input id="lwcOut" type="time" value="18:00" class="inp ltr" style="width:100%;" />
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div id="lwcResult" style="font-size:14px;font-weight:bold;color:#34d399;"></div>
+        <button id="lwcApplyBtn" type="button" style="background:#f59e0b;color:#020617;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;cursor:pointer;">
+          ⬇️ تعبئة بالفورم
+        </button>
       </div>
     `;
 
-    form.appendChild(box);
+    target.parentNode.insertBefore(wrap, target);
 
-    const timeInEl = document.getElementById('laithTimeIn');
-    const timeOutEl = document.getElementById('laithTimeOut');
-    const previewEl = document.getElementById('laithTimeCalcPreview');
+    const elWeekly = document.getElementById('lwcWeekly');
+    const elDays = document.getElementById('lwcDays');
+    const elIn = document.getElementById('lwcIn');
+    const elOut = document.getElementById('lwcOut');
+    const elRes = document.getElementById('lwcResult');
+    const elBtn = document.getElementById('lwcApplyBtn');
 
-    function calcHours() {
-      const tIn = timeInEl.value;
-      const tOut = timeOutEl.value;
-      if (!tIn || !tOut) return;
+    function calc() {
+      const weekly = Number(elWeekly.value) || 0;
+      const days = Math.max(1, Number(elDays.value) || 6);
+      const [h1, m1] = (elIn.value || '09:00').split(':').map(Number);
+      const [h2, m2] = (elOut.value || '18:00').split(':').map(Number);
+      let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if (mins < 0) mins += 1440;
+      const hours = Number((mins / 60).toFixed(2));
+      const dayPay = weekly / days;
+      const hourPay = dayPay / 9; // على أساس دوام قياسي 9 ساعات
+      const total = Math.round(hours * hourPay);
 
-      const [h1, m1] = tIn.split(':').map(Number);
-      const [h2, m2] = tOut.split(':').map(Number);
+      elRes.textContent = `المدة: ${hours} ساعة | المستحق اليوم: ${total.toLocaleString('en-US')} ل.س`;
+      return { hours, total, tIn: elIn.value, tOut: elOut.value };
+    }
 
-      let diffMin = (h2 * 60 + m2) - (h1 * 60 + m1);
-      // في حال الدوام عبر منتصف الليل
-      if (diffMin < 0) diffMin += 24 * 60;
+    [elWeekly, elDays, elIn, elOut].forEach(el => {
+      el.addEventListener('input', calc);
+      el.addEventListener('change', calc);
+    });
 
-      const hours = Number((diffMin / 60).toFixed(2));
-      valInput.value = hours;
-      valInput.dispatchEvent(new Event('input', { bubbles: true }));
-
-      previewEl.textContent = `⏱️ صافي الدوام: ${hours} ساعة (من ${tIn} إلى ${tOut})`;
-      if (noteInput && (!noteInput.value || noteInput.value.startsWith('دوام من '))) {
-        noteInput.value = `دوام من ${tIn} إلى ${tOut}`;
+    elBtn.addEventListener('click', () => {
+      const data = calc();
+      const valInput = document.getElementById('paValueInput');
+      const noteInput = document.getElementById('paNoteInput');
+      const typeSel = document.getElementById('paTypeSelect');
+      if (typeSel) {
+        typeSel.value = 'hours';
+        typeSel.dispatchEvent(new Event('change', { bubbles: true }));
       }
-    }
+      if (valInput) {
+        valInput.value = data.hours;
+        valInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (noteInput) {
+        noteInput.value = `دوام من ${data.tIn} إلى ${data.tOut} (${data.total.toLocaleString('en-US')} ل.س)`;
+      }
+    });
 
-    function toggleBoxVisibility() {
-      const show = typeSel.value === 'hours';
-      box.classList.toggle('hidden', !show);
-      if (show) calcHours();
-    }
-
-    typeSel.addEventListener('change', toggleBoxVisibility);
-    timeInEl.addEventListener('change', calcHours);
-    timeInEl.addEventListener('input', calcHours);
-    timeOutEl.addEventListener('change', calcHours);
-    timeOutEl.addEventListener('input', calcHours);
-
-    toggleBoxVisibility();
+    calc();
   }
 
-  // التأكد من تركيب الإضافة حتى بعد التنقل بين الأقسام
-  setInterval(initTimeCalculatorAddon, 800);
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initTimeCalculatorAddon);
-  } else {
-    initTimeCalculatorAddon();
-  }
+  setInterval(mountLaithWorkerCalc, 800);
+  mountLaithWorkerCalc();
 })();
+   
