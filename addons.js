@@ -264,14 +264,16 @@
   mountLaithWorkerCalc();
 })();
 
-/* === حماية بوابة العمال: إخفاء الحاسبة وفورم التسجيل وحسابات الآخرين عن غير الأدمن === */
+/* === صلاحيات الأدمن الكاملة لـ أبو ليث وأبو قصي وعزل العمال === */
 (function () {
   'use strict';
 
+  const ADMIN_NAMES = ['أبو ليث', 'أبو قصي'];
+
   function isAdminUser() {
     const bodyText = document.body ? document.body.innerText : '';
-    const admins = ['أبو ليث', 'أبو قصي'];
-    return admins.some(name => bodyText.includes(name));
+    const savedUser = (localStorage.getItem('laith_saved_login_user') || '').trim();
+    return ADMIN_NAMES.some(name => bodyText.includes(name) || savedUser.includes(name));
   }
 
   function getCurrentWorkerName() {
@@ -283,6 +285,7 @@
     const isAdmin = isAdminUser();
     const calcWidget = document.getElementById('laithWorkerCalcWidget');
     const actionForm = document.getElementById('payrollActionForm');
+    const cards = document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card');
 
     if (!isAdmin) {
       if (calcWidget) calcWidget.style.display = 'none';
@@ -290,7 +293,7 @@
 
       const myName = getCurrentWorkerName();
       if (myName) {
-        document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card').forEach(card => {
+        cards.forEach(card => {
           const text = card.textContent || '';
           card.style.display = text.includes(myName) ? '' : 'none';
         });
@@ -298,6 +301,9 @@
     } else {
       if (calcWidget) calcWidget.style.display = '';
       if (actionForm) actionForm.style.display = '';
+      cards.forEach(card => {
+        card.style.display = '';
+      });
     }
   }
 
