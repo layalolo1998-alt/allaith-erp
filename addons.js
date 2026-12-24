@@ -467,6 +467,144 @@
   mountFullAdminCheckbox();
 })();
 
+/* === إخفاء شارة "واتساب المعمل" ورقمها عن واجهة الأقسام === */
+(function () {
+  'use strict';
+
+  function hideWorkshopWhatsappBadge() {
+    if (!document.body) return;
+    document.querySelectorAll('a, button, div, span, p').forEach(el => {
+      if (el.id === 'laithUpdateBar' || el.id === 'laithDetailedStatementBox' || el.id === 'laithBackFloatingBtn') return;
+      const txt = (el.textContent || '').trim();
+      if ((txt.includes('واتساب المعمل') || txt.includes('0936501473')) && txt.length < 70) {
+        const target = el.closest('a, button') || el;
+        target.style.setProperty('display', 'none', 'important');
+        target.hidden = true;
+      }
+    });
+  }
+
+  setInterval(hideWorkshopWhatsappBadge, 600);
+  hideWorkshopWhatsappBadge();
+})();
+
+/* === زر "رجوع" داخل التطبيق + رجوع خطوة لورا عند ضغط رجوع المتصفح/الجوال === */
+(function () {
+  'use strict';
+
+  const navStack = [];
+  let ignoringPop = false;
+
+  function findCloseOrBackControls() {
+    const candidates = Array.from(document.querySelectorAll('button, [role="button"], a'));
+    return candidates.filter(el => {
+      if (el.id === 'laithBackFloatingBtn') return false;
+      const t = (el.textContent || '').trim();
+      const aria = (el.getAttribute('aria-label') || '').trim();
+      return (
+        t === '×' ||
+        t === '✕' ||
+        t === 'إغلاق' ||
+        t === 'رجوع' ||
+        t === 'عودة' ||
+        t.includes('رجوع') ||
+        aria.includes('close') ||
+        aria.includes('back')
+      );
+    });
+  }
+
+  function stepBackInsideApp() {
+    const openModals = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open')).filter(el => {
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    });
+
+    if (openModals.length > 0) {
+      const topModal = openModals[openModals.length - 1];
+      const closeInside = topModal.querySelector('button[aria-label*="close"], .close, [data-dismiss]');
+      if (closeInside) {
+        closeInside.click();
+        return true;
+      }
+      topModal.style.display = 'none';
+      return true;
+    }
+
+    const controls = findCloseOrBackControls();
+    for (let i = controls.length - 1; i >= 0; i--) {
+      const btn = controls[i];
+      const rect = btn.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < window.innerHeight) {
+        const txt = (btn.textContent || '').trim();
+        if (txt === '×' || txt === '✕' || txt === 'إغلاق' || txt === 'رجوع' || txt === 'عودة') {
+          btn.click();
+          return true;
+        }
+      }
+    }
+
+    if (navStack.length > 1) {
+      navStack.pop();
+      const prev = navStack[navStack.length - 1];
+      if (prev && prev.hash && window.location.hash !== prev.hash) {
+        window.location.hash = prev.hash;
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function mountBackButton() {
+    if (document.getElementById('laithBackFloatingBtn')) return;
+    if (!document.body) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'laithBackFloatingBtn';
+    btn.type = 'button';
+    btn.textContent = '↩️ رجوع';
+    btn.style.cssText =
+      'position:fixed;top:12px;left:12px;z-index:999990;background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:7px 12px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.4);font-family:inherit;direction:rtl;';
+
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const handled = stepBackInsideApp();
+      if (!handled && window.history.length > 1) {
+        window.history.back();
+      }
+    });
+
+    document.body.appendChild(btn);
+  }
+
+  if (!window.location.hash.includes('laithNav')) {
+    try {
+      window.history.replaceState({ laithNav: 1 }, '', window.location.pathname + window.location.search + '#laithNav=1');
+      window.history.pushState({ laithNav: 2 }, '', window.location.pathname + window.location.search + '#laithNav=2');
+      navStack.push({ hash: '#laithNav=1' }, { hash: '#laithNav=2' });
+    } catch (_) {}
+  }
+
+  window.addEventListener('popstate', () => {
+    if (ignoringPop) {
+      ignoringPop = false;
+      return;
+    }
+    const handled = stepBackInsideApp();
+    if (handled) {
+      try {
+        ignoringPop = true;
+        window.history.pushState({ laithNav: Date.now() }, '', window.location.href);
+      } catch (_) {}
+    }
+  });
+
+  setInterval(mountBackButton, 800);
+  mountBackButton();
+})();
+
 /* === كشف كامل باليوم والساعة + اختيار عملة الحساب (ل.س أو $) + إرسال واتساب === */
 (function () {
   'use strict';
