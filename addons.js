@@ -309,4 +309,47 @@ const adminHint = admins.some(name => bodyText.includes(name));
   setInterval(applyWorkerPrivacy, 700);
   applyWorkerPrivacy();
 })();
+/* === حفظ تسجيل الدخول (الاسم + كلمة السر) محلياً لتسهيل الدخول === */
+(function () {
+  'use strict';
+  const STORAGE_KEY_USER = 'laith_saved_login_user';
+  const STORAGE_KEY_PASS = 'laith_saved_login_pass';
+
+  function setupAutoFillLogin() {
+    const userInp = document.querySelector('input[placeholder*="أبو ليث"], input[type="text"], #loginUser, #loginName');
+    const passInp = document.querySelector('input[type="password"], input[placeholder*="كلمة السر"], #loginPass');
+    if (!userInp || !passInp) return;
+
+    // تعبئة البيانات المحفوظة مرة واحدة عند فتح صفحة الدخول
+    if (!passInp.dataset.autoFilled) {
+      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
+      const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
+      if (savedUser && !userInp.value) {
+        userInp.value = savedUser;
+        userInp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (savedPass && !passInp.value) {
+        passInp.value = savedPass;
+        passInp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      passInp.dataset.autoFilled = '1';
+    }
+
+    // حفظ الاسم وكلمة السر عند الضغط على زر "دخول إلى النظام"
+    const loginBtns = Array.from(document.querySelectorAll('button')).filter(b =>
+      (b.textContent || '').includes('دخول إلى النظام')
+    );
+    loginBtns.forEach(btn => {
+      if (btn.dataset.saveBound) return;
+      btn.dataset.saveBound = '1';
+      btn.addEventListener('click', () => {
+        if (userInp.value) localStorage.setItem(STORAGE_KEY_USER, userInp.value.trim());
+        if (passInp.value) localStorage.setItem(STORAGE_KEY_PASS, passInp.value);
+      });
+    });
+  }
+
+  setInterval(setupAutoFillLogin, 600);
+  setupAutoFillLogin();
+})();
 
