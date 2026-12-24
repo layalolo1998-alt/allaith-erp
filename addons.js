@@ -527,7 +527,6 @@
   }
 
   function stepBackToPreviousScreen() {
-    // 1. إذا في نافذة أو فورم منبثق ظاهر بوضوح، نسكره أولاً ليرجع للشاشة اللي قبله
     const visiblePopups = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open'))
       .filter(el => {
         const st = window.getComputedStyle(el);
@@ -545,7 +544,6 @@
       return true;
     }
 
-    // 2. إذا كان في زر "الصفحة الرئيسية" ونحن في قسم فرعي والخطوة السابقة كانت الرئيسية
     const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
       const t = (el.textContent || '').trim();
       const r = el.getBoundingClientRect();
@@ -561,7 +559,6 @@
       }
     }
 
-    // 3. زر عودة/إغلاق صريح ظاهر داخل الشاشة الحالية فقط
     const explicitBack = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
       if (el.id === 'laithBackBtn') return false;
       const t = (el.textContent || '').trim();
@@ -618,7 +615,6 @@
     }
   }
 
-  // إزالة #laithNav إذا كان موجوداً من نسخة سابقة ليبقى الرابط نظيفاً
   if (window.location.hash && window.location.hash.includes('laithNav')) {
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -681,11 +677,33 @@
     return currency === 'SYP' ? `${sign}${abs} ل.س` : `${sign}$${abs}`;
   }
 
-  function detectActiveAccountInfo() {
-    const personalSection = Array.from(document.querySelectorAll('h2,h3,div,section')).find(el =>
-      el.textContent && el.textContent.includes('حسابي وأجرتي الشخصية')
+  function isElementVisible(el) {
+    if (!el) return false;
+    const st = window.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0' && rect.width > 0 && rect.height > 0;
+  }
+
+  function findVisiblePersonalSection() {
+    // إذا كانت شاشة الدخول ظاهرة بوضوح، لا نعرض الكشف تحتها
+    const loginSubmitBtn = Array.from(document.querySelectorAll('button')).find(
+      b => (b.textContent || '').trim().includes('دخول إلى النظام') && isElementVisible(b)
     );
-    const scope = personalSection ? (personalSection.closest('section') || personalSection.parentElement || document.body) : document.body;
+    if (loginSubmitBtn) return null;
+
+    const heading = Array.from(document.querySelectorAll('h1,h2,h3,h4,div,section')).find(el => {
+      const txt = (el.textContent || '').trim();
+      if (!txt.includes('حسابي وأجرتي الشخصية')) return false;
+      if (txt.length > 250) return false;
+      return isElementVisible(el);
+    });
+    if (!heading) return null;
+
+    const scope = heading.closest('section') || heading.parentElement;
+    return scope && isElementVisible(scope) ? { heading, scope } : null;
+  }
+
+  function detectActiveAccountInfo(scope) {
     const rawLines = (scope.innerText || '')
       .split('\n')
       .map(s => s.trim())
@@ -701,7 +719,7 @@
       }
     }
     if (!name) {
-      name = (localStorage.getItem('laith_saved_login_user') || 'حساب العامل').trim();
+      name = (localStorage.getItem('laith_saved_login_user') || '').trim();
     }
     return { name, phone, scope };
   }
@@ -769,20 +787,36 @@
   }
 
   function renderStatementWidget() {
-    const info = detectActiveAccountInfo();
-    const anchor = Array.from(document.querySelectorAll('div,p,span')).find(el =>
-      el.children.length === 0 && (el.textContent || '').includes('لا توجد حركات مسجلة بعد')
-    ) || info.scope;
+    const found = findVisiblePersonalSection();
+    const existingBox = document.getElementById('laithDetailedStatementBox');
 
-    if (!anchor || !anchor.parentElement) return;
+    if (!found || !found.scope || !found.scope.parentElement) {
+      if (existingBox) existingBox.remove();
+      return;
+    }
 
-    let box = document.getElementById('laithDetailedStatementBox');
+    const info = detectActiveAccountInfo(found.scope);
+    if (!info.name) {
+      if (existingBox) existingBox.remove();
+      return;
+    }
+
+    const anchor = Array.from(found.scope.querySelectorAll('div,p,span')).find(el =>
+      el.children.length === 0 && (el.textContent || '').includes('لا توجد حركات مسجلة بعد') && isElementVisible(el)
+    ) || found.scope.lastElementChild;
+
+    let box = existingBox;
     if (!box) {
       box = document.createElement('div');
       box.id = 'laithDetailedStatementBox';
       box.style.cssText =
         'margin-top:14px;padding:14px;border-radius:14px;background:#0b1220;border:1.5px solid #f59e0b;color:#f8fafc;direction:rtl;font-family:inherit;';
-      anchor.parentElement.insertBefore(box, anchor.nextSibling);
+    }
+
+    if (anchor && anchor.parentElement) {
+      if (box.parentElement !== anchor.parentElement || box.previousElementSibling !== anchor) {
+        anchor.parentElement.insertBefore(box, anchor.nextSibling);
+      }
     }
 
     const currency = getWorkerCurrency(info.name);
@@ -901,7 +935,9 @@
     form.dataset.laithLogHooked = '1';
 
     form.addEventListener('submit', () => {
-      const info = detectActiveAccountInfo();
+      const found = findVisiblePersonalSection();
+      if (!found) return;
+      const info = detectActiveAccountInfo(found.scope);
       const valInput = document.getElementById('paValueInput');
       const noteInput = document.getElementById('paNoteInput');
       const typeSel = document.getElementById('paTypeSelect');
