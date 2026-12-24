@@ -474,7 +474,7 @@
   function hideWorkshopWhatsappBadge() {
     if (!document.body) return;
     document.querySelectorAll('a, button, div, span, p').forEach(el => {
-      if (el.id === 'laithUpdateBar' || el.id === 'laithDetailedStatementBox' || el.id === 'laithBackFloatingBtn') return;
+      if (el.id === 'laithUpdateBar' || el.id === 'laithDetailedStatementBox' || el.id === 'laithBackBtn') return;
       const txt = (el.textContent || '').trim();
       if ((txt.includes('واتساب المعمل') || txt.includes('0936501473')) && txt.length < 70) {
         const target = el.closest('a, button') || el;
@@ -488,7 +488,7 @@
   hideWorkshopWhatsappBadge();
 })();
 
-/* === زر "رجوع" داخل التطبيق + رجوع خطوة لورا عند ضغط رجوع المتصفح/الجوال === */
+/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع خطوة لورا عند ضغط رجوع المتصفح/الجوال === */
 (function () {
   'use strict';
 
@@ -498,7 +498,7 @@
   function findCloseOrBackControls() {
     const candidates = Array.from(document.querySelectorAll('button, [role="button"], a'));
     return candidates.filter(el => {
-      if (el.id === 'laithBackFloatingBtn') return false;
+      if (el.id === 'laithBackBtn') return false;
       const t = (el.textContent || '').trim();
       const aria = (el.getAttribute('aria-label') || '').trim();
       return (
@@ -556,16 +556,36 @@
     return false;
   }
 
+  function findTopToolbarContainer() {
+    const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el =>
+      (el.textContent || '').trim().includes('الصفحة الرئيسية')
+    );
+    if (homeBtn && homeBtn.parentElement) {
+      return { parent: homeBtn.parentElement, beforeEl: homeBtn.nextSibling, inline: true };
+    }
+    return null;
+  }
+
   function mountBackButton() {
-    if (document.getElementById('laithBackFloatingBtn')) return;
+    const existing = document.getElementById('laithBackBtn');
+    if (existing) existing.remove();
     if (!document.body) return;
 
     const btn = document.createElement('button');
-    btn.id = 'laithBackFloatingBtn';
+    btn.id = 'laithBackBtn';
     btn.type = 'button';
     btn.textContent = '↩️ رجوع';
-    btn.style.cssText =
-      'position:fixed;top:12px;left:12px;z-index:999990;background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:7px 12px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.4);font-family:inherit;direction:rtl;';
+
+    const toolbar = findTopToolbarContainer();
+    if (toolbar) {
+      btn.style.cssText =
+        'background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:6px 12px;font-weight:bold;font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;';
+      toolbar.parent.insertBefore(btn, toolbar.beforeEl);
+    } else {
+      btn.style.cssText =
+        'position:fixed;bottom:14px;left:14px;z-index:999990;background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:6px 11px;font-weight:bold;font-size:12px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,0.4);font-family:inherit;';
+      document.body.appendChild(btn);
+    }
 
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -575,8 +595,6 @@
         window.history.back();
       }
     });
-
-    document.body.appendChild(btn);
   }
 
   if (!window.location.hash.includes('laithNav')) {
@@ -601,7 +619,7 @@
     }
   });
 
-  setInterval(mountBackButton, 800);
+  setInterval(mountBackButton, 1200);
   mountBackButton();
 })();
 
