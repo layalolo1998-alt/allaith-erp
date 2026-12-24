@@ -156,3 +156,86 @@
   const appleIcon = document.getElementById('pwaAppleIcon');
   if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
 })();
+/* === إضافة حساب ساعات الحضور والانصراف تلقائياً للعمال (addons.js) === */
+(function () {
+  'use strict';
+
+  function initTimeCalculatorAddon() {
+    const form = document.getElementById('payrollActionForm');
+    const typeSel = document.getElementById('paTypeSelect');
+    const valInput = document.getElementById('paValueInput');
+    const noteInput = document.getElementById('paNoteInput');
+    if (!form || !typeSel || !valInput || document.getElementById('laithTimeInOutBox')) return;
+
+    // إنشاء صندوق اختيار ساعة الدخول وساعة الخروج
+    const box = document.createElement('div');
+    box.id = 'laithTimeInOutBox';
+    box.className = 'hidden';
+    box.style.cssText = 'grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:10px 12px;border-radius:12px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.35);margin-top:6px;';
+    box.innerHTML = `
+      <div style="flex:1;min-width:130px;">
+        <label class="lbl" style="color:#7dd3fc;">🕘 ساعة الحضور (إجا)</label>
+        <input id="laithTimeIn" type="time" value="09:00" class="inp ltr" />
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <label class="lbl" style="color:#7dd3fc;">🕔 ساعة الانصراف (راح)</label>
+        <input id="laithTimeOut" type="time" value="17:00" class="inp ltr" />
+      </div>
+      <div style="flex:1.4;min-width:170px;">
+        <div id="laithTimeCalcPreview" class="xs bold" style="color:#34d399;padding:9px 10px;border-radius:10px;background:#080b11;border:1px solid #1e293b;text-align:center;">
+          المدة: 8 ساعات
+        </div>
+      </div>
+    `;
+
+    form.appendChild(box);
+
+    const timeInEl = document.getElementById('laithTimeIn');
+    const timeOutEl = document.getElementById('laithTimeOut');
+    const previewEl = document.getElementById('laithTimeCalcPreview');
+
+    function calcHours() {
+      const tIn = timeInEl.value;
+      const tOut = timeOutEl.value;
+      if (!tIn || !tOut) return;
+
+      const [h1, m1] = tIn.split(':').map(Number);
+      const [h2, m2] = tOut.split(':').map(Number);
+
+      let diffMin = (h2 * 60 + m2) - (h1 * 60 + m1);
+      // في حال الدوام عبر منتصف الليل
+      if (diffMin < 0) diffMin += 24 * 60;
+
+      const hours = Number((diffMin / 60).toFixed(2));
+      valInput.value = hours;
+      valInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+      previewEl.textContent = `⏱️ صافي الدوام: ${hours} ساعة (من ${tIn} إلى ${tOut})`;
+      if (noteInput && (!noteInput.value || noteInput.value.startsWith('دوام من '))) {
+        noteInput.value = `دوام من ${tIn} إلى ${tOut}`;
+      }
+    }
+
+    function toggleBoxVisibility() {
+      const show = typeSel.value === 'hours';
+      box.classList.toggle('hidden', !show);
+      if (show) calcHours();
+    }
+
+    typeSel.addEventListener('change', toggleBoxVisibility);
+    timeInEl.addEventListener('change', calcHours);
+    timeInEl.addEventListener('input', calcHours);
+    timeOutEl.addEventListener('change', calcHours);
+    timeOutEl.addEventListener('input', calcHours);
+
+    toggleBoxVisibility();
+  }
+
+  // التأكد من تركيب الإضافة حتى بعد التنقل بين الأقسام
+  setInterval(initTimeCalculatorAddon, 800);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTimeCalculatorAddon);
+  } else {
+    initTimeCalculatorAddon();
+  }
+})();
