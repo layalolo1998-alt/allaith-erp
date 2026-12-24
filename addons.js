@@ -488,69 +488,90 @@
   hideWorkshopWhatsappBadge();
 })();
 
-/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع خطوة لورا عند ضغط رجوع المتصفح/الجوال === */
+/* === زر "رجوع" مدمج بلا تغطية أي نص + رجوع للخطوة السابقة داخل التطبيق فقط === */
 (function () {
   'use strict';
 
-  const navStack = [];
-  let ignoringPop = false;
+  const stepHistory = [];
+  let lastSignature = '';
+  let lastPushTime = 0;
 
-  function findCloseOrBackControls() {
-    const candidates = Array.from(document.querySelectorAll('button, [role="button"], a'));
-    return candidates.filter(el => {
-      if (el.id === 'laithBackBtn') return false;
-      const t = (el.textContent || '').trim();
-      const aria = (el.getAttribute('aria-label') || '').trim();
-      return (
-        t === '×' ||
-        t === '✕' ||
-        t === 'إغلاق' ||
-        t === 'رجوع' ||
-        t === 'عودة' ||
-        t.includes('رجوع') ||
-        aria.includes('close') ||
-        aria.includes('back')
-      );
-    });
+  function getScreenSignature() {
+    const visibleModals = Array.from(document.querySelectorAll('[role="dialog"], .modal, .drawer, form'))
+      .filter(el => {
+        const st = window.getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0' && r.width > 120 && r.height > 80;
+      })
+      .map(el => (el.id || el.innerText.slice(0, 40)).trim());
+
+    const activeSection = Array.from(document.querySelectorAll('h1, h2, h3'))
+      .map(h => (h.textContent || '').trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .join('|');
+
+    return `${activeSection}::${visibleModals.join(',')}`;
   }
 
-  function stepBackInsideApp() {
-    const openModals = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open')).filter(el => {
-      const style = window.getComputedStyle(el);
-      return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
-    });
+  function recordCurrentStep() {
+    if (!document.body) return;
+    const sig = getScreenSignature();
+    const now = Date.now();
+    if (sig && sig !== lastSignature && now - lastPushTime > 300) {
+      lastSignature = sig;
+      lastPushTime = now;
+      stepHistory.push(sig);
+      if (stepHistory.length > 30) stepHistory.shift();
+    }
+  }
 
-    if (openModals.length > 0) {
-      const topModal = openModals[openModals.length - 1];
-      const closeInside = topModal.querySelector('button[aria-label*="close"], .close, [data-dismiss]');
-      if (closeInside) {
-        closeInside.click();
+  function stepBackToPreviousScreen() {
+    // 1. إذا في نافذة أو فورم منبثق ظاهر بوضوح، نسكره أولاً ليرجع للشاشة اللي قبله
+    const visiblePopups = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open'))
+      .filter(el => {
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0';
+      });
+
+    if (visiblePopups.length > 0) {
+      const topPopup = visiblePopups[visiblePopups.length - 1];
+      const closeBtn = topPopup.querySelector('button[aria-label*="close"], button[aria-label*="إغلاق"], .close, [data-dismiss]');
+      if (closeBtn) {
+        closeBtn.click();
         return true;
       }
-      topModal.style.display = 'none';
+      topPopup.style.display = 'none';
       return true;
     }
 
-    const controls = findCloseOrBackControls();
-    for (let i = controls.length - 1; i >= 0; i--) {
-      const btn = controls[i];
-      const rect = btn.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < window.innerHeight) {
-        const txt = (btn.textContent || '').trim();
-        if (txt === '×' || txt === '✕' || txt === 'إغلاق' || txt === 'رجوع' || txt === 'عودة') {
-          btn.click();
-          return true;
-        }
+    // 2. إذا كان في زر "الصفحة الرئيسية" ونحن في قسم فرعي والخطوة السابقة كانت الرئيسية
+    const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
+      const t = (el.textContent || '').trim();
+      const r = el.getBoundingClientRect();
+      return t.includes('الصفحة الرئيسية') && r.width > 0 && r.height > 0;
+    });
+
+    if (stepHistory.length > 1) {
+      stepHistory.pop();
+      const prevSig = stepHistory[stepHistory.length - 1] || '';
+      if (homeBtn && prevSig.includes('نجارة الطقومة')) {
+        homeBtn.click();
+        return true;
       }
     }
 
-    if (navStack.length > 1) {
-      navStack.pop();
-      const prev = navStack[navStack.length - 1];
-      if (prev && prev.hash && window.location.hash !== prev.hash) {
-        window.location.hash = prev.hash;
-        return true;
-      }
+    // 3. زر عودة/إغلاق صريح ظاهر داخل الشاشة الحالية فقط
+    const explicitBack = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
+      if (el.id === 'laithBackBtn') return false;
+      const t = (el.textContent || '').trim();
+      const r = el.getBoundingClientRect();
+      return (t === '×' || t === '✕' || t === 'إغلاق' || t === 'عودة') && r.width > 0 && r.height > 0;
+    });
+
+    if (explicitBack) {
+      explicitBack.click();
+      return true;
     }
 
     return false;
@@ -561,65 +582,54 @@
       (el.textContent || '').trim().includes('الصفحة الرئيسية')
     );
     if (homeBtn && homeBtn.parentElement) {
-      return { parent: homeBtn.parentElement, beforeEl: homeBtn.nextSibling, inline: true };
+      return { parent: homeBtn.parentElement, beforeEl: homeBtn.nextSibling };
     }
     return null;
   }
 
   function mountBackButton() {
-    const existing = document.getElementById('laithBackBtn');
-    if (existing) existing.remove();
     if (!document.body) return;
-
-    const btn = document.createElement('button');
-    btn.id = 'laithBackBtn';
-    btn.type = 'button';
-    btn.textContent = '↩️ رجوع';
-
+    let btn = document.getElementById('laithBackBtn');
     const toolbar = findTopToolbarContainer();
+
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'laithBackBtn';
+      btn.type = 'button';
+      btn.textContent = '↩️ رجوع';
+
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        stepBackToPreviousScreen();
+      });
+    }
+
     if (toolbar) {
       btn.style.cssText =
         'background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:6px 12px;font-weight:bold;font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;';
-      toolbar.parent.insertBefore(btn, toolbar.beforeEl);
-    } else {
+      if (btn.parentElement !== toolbar.parent || btn.nextSibling !== toolbar.beforeEl) {
+        toolbar.parent.insertBefore(btn, toolbar.beforeEl);
+      }
+    } else if (!btn.parentElement) {
       btn.style.cssText =
         'position:fixed;bottom:14px;left:14px;z-index:999990;background:#1e293b;color:#fbbf24;border:1.5px solid #f59e0b;border-radius:10px;padding:6px 11px;font-weight:bold;font-size:12px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,0.4);font-family:inherit;';
       document.body.appendChild(btn);
     }
-
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const handled = stepBackInsideApp();
-      if (!handled && window.history.length > 1) {
-        window.history.back();
-      }
-    });
   }
 
-  if (!window.location.hash.includes('laithNav')) {
+  // إزالة #laithNav إذا كان موجوداً من نسخة سابقة ليبقى الرابط نظيفاً
+  if (window.location.hash && window.location.hash.includes('laithNav')) {
     try {
-      window.history.replaceState({ laithNav: 1 }, '', window.location.pathname + window.location.search + '#laithNav=1');
-      window.history.pushState({ laithNav: 2 }, '', window.location.pathname + window.location.search + '#laithNav=2');
-      navStack.push({ hash: '#laithNav=1' }, { hash: '#laithNav=2' });
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch (_) {}
   }
 
-  window.addEventListener('popstate', () => {
-    if (ignoringPop) {
-      ignoringPop = false;
-      return;
-    }
-    const handled = stepBackInsideApp();
-    if (handled) {
-      try {
-        ignoringPop = true;
-        window.history.pushState({ laithNav: Date.now() }, '', window.location.href);
-      } catch (_) {}
-    }
-  });
-
-  setInterval(mountBackButton, 1200);
+  setInterval(() => {
+    recordCurrentStep();
+    mountBackButton();
+  }, 900);
+  recordCurrentStep();
   mountBackButton();
 })();
 
