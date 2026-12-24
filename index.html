@@ -931,8 +931,14 @@
           <input id="purQtyInput" type="number" min="0.5" step="any" required placeholder="العدد / الكمية" class="inp ltr" />
         </div>
         <div>
-          <label class="lbl">سعر الوحدة ($) *</label>
-          <input id="purPriceInput" type="number" min="0" step="any" required placeholder="0.00" class="inp ltr" />
+          <label class="lbl">سعر الوحدة والعملة *</label>
+          <div style="display:flex;gap:6px;">
+            <input id="purPriceInput" type="number" min="0" step="any" required placeholder="0.00" class="inp ltr" />
+            <select id="purCurrencySelect" class="sel" style="max-width:95px;">
+              <option value="SYP">ل.س</option>
+              <option value="USD">$</option>
+            </select>
+          </div>
         </div>
         <div>
           <label class="lbl">المورد والتاريخ</label>
@@ -979,8 +985,14 @@
           </div>
         </div>
         <div>
-          <label class="lbl">سعر الوحدة ($) *</label>
-          <input id="pmPrice" type="number" min="0" step="any" required placeholder="السعر بالدولار" class="inp ltr" />
+          <label class="lbl">سعر الوحدة والعملة *</label>
+          <div style="display:flex;gap:6px;">
+            <input id="pmPrice" type="number" min="0" step="any" required placeholder="السعر" class="inp ltr" />
+            <select id="pmCurrency" class="sel" style="max-width:95px;">
+              <option value="SYP">ل.س</option>
+              <option value="USD">$</option>
+            </select>
+          </div>
         </div>
         <button type="submit" class="btn btn-gold">+ إضافة مادة جديدة</button>
       </form>
@@ -1141,8 +1153,14 @@
                 <input id="stPassInput" type="text" required placeholder="مثال: 1111" class="inp ltr" />
               </div>
               <div>
-                <label class="lbl">الأسبوعية (ل.س أو $) (0 للنجار بالقطعة)</label>
-                <input id="stWeeklyInput" type="number" min="0" step="any" value="0" required class="inp ltr" />
+                <label class="lbl">الأسبوعية والعملة الأساسية (0 للقطعة)</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="stWeeklyInput" type="number" min="0" step="any" value="0" required class="inp ltr" />
+                  <select id="stCurrencySelect" class="sel" style="max-width:110px;">
+                    <option value="SYP">ل.س</option>
+                    <option value="USD">$ USD</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1435,8 +1453,14 @@
             <input id="emMatQtyInput" type="number" min="0" step="any" required class="inp ltr" />
           </div>
           <div>
-            <label class="lbl">سعر الوحدة ($)</label>
-            <input id="emMatPriceInput" type="number" min="0" step="any" required class="inp ltr" />
+            <label class="lbl">سعر الوحدة والعملة</label>
+            <div style="display:flex;gap:6px;">
+              <input id="emMatPriceInput" type="number" min="0" step="any" required class="inp ltr" />
+              <select id="emMatCurrencyInput" class="sel" style="max-width:95px;">
+                <option value="SYP">ل.س</option>
+                <option value="USD">$</option>
+              </select>
+            </div>
           </div>
         </div>
         <div class="flex-between" style="margin-top:8px;">
@@ -1858,16 +1882,16 @@
             apiToken: ''
           },
           inventory: [
-            { id: 'M-1', name: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 90, unitPrice: 5.5, category: 'wood' },
-            { id: 'M-2', name: 'خشب زان طبيعي', unit: 'قطعة', qty: 45, unitPrice: 9, category: 'wood' },
-            { id: 'M-3', name: 'قشر سنديان طبيعي', unit: 'لوح', qty: 20, unitPrice: 24, category: 'board' },
-            { id: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 26, unitPrice: 38, category: 'board' },
-            { id: 'M-5', name: 'ألواح كبس لاتيه', unit: 'لوح', qty: 18, unitPrice: 28, category: 'board' },
-            { id: 'M-6', name: 'مفرش MDF للأسرة المزدوجة', unit: 'لوح', qty: 16, unitPrice: 13, category: 'board' },
-            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر', unit: 'طقم ألواح', qty: 22, unitPrice: 48, category: 'upholstery' },
-            { id: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 160, unitPrice: 7, category: 'upholstery' },
-            { id: 'M-9', name: 'داكرون / فايبر تنجيد', unit: 'كغ', qty: 40, unitPrice: 4, category: 'upholstery' },
-            { id: 'M-10', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, category: 'hardware' }
+            { id: 'M-1', name: 'خشب سويد درجة أولى', unit: 'قطعة', qty: 90, unitPrice: 5.5, currency: 'USD', category: 'wood' },
+            { id: 'M-2', name: 'خشب زان طبيعي', unit: 'قطعة', qty: 45, unitPrice: 9, currency: 'USD', category: 'wood' },
+            { id: 'M-3', name: 'قشر سنديان طبيعي', unit: 'لوح', qty: 20, unitPrice: 24, currency: 'USD', category: 'board' },
+            { id: 'M-4', name: 'ألواح لامايكا ألماني', unit: 'لوح', qty: 26, unitPrice: 38, currency: 'USD', category: 'board' },
+            { id: 'M-5', name: 'ألواح كبس لاتيه', unit: 'لوح', qty: 18, unitPrice: 28, currency: 'USD', category: 'board' },
+            { id: 'M-6', name: 'مفرش MDF للأسرة المزدوجة', unit: 'لوح', qty: 16, unitPrice: 13, currency: 'USD', category: 'board' },
+            { id: 'M-7', name: 'إسفنج 4 سم سوفت + 6 سم سوبر', unit: 'طقم ألواح', qty: 22, unitPrice: 48, currency: 'USD', category: 'upholstery' },
+            { id: 'M-8', name: 'قماش أوروبي فاخر', unit: 'متر', qty: 160, unitPrice: 7, currency: 'USD', category: 'upholstery' },
+            { id: 'M-9', name: 'داكرون / فايبر تنجيد', unit: 'كغ', qty: 40, unitPrice: 4, currency: 'USD', category: 'upholstery' },
+            { id: 'M-10', name: 'سكك ومفصلات وهيدروليك غرف', unit: 'طقم', qty: 30, unitPrice: 14, currency: 'USD', category: 'hardware' }
           ],
           purchases: [],
           orders: [],
@@ -1878,6 +1902,7 @@
               whatsapp: '0933111222',
               password: '1111',
               weeklyWageUsd: 0,
+              currency: 'SYP',
               daysPerWeek: 6,
               hoursPerDay: 9,
               startDate: defaultStart,
@@ -1890,6 +1915,7 @@
               whatsapp: '0933222333',
               password: '1122',
               weeklyWageUsd: 0,
+              currency: 'SYP',
               daysPerWeek: 6,
               hoursPerDay: 9,
               startDate: defaultStart,
@@ -1902,6 +1928,7 @@
               whatsapp: '0933444555',
               password: '2222',
               weeklyWageUsd: 120,
+              currency: 'USD',
               daysPerWeek: 6,
               hoursPerDay: 9,
               startDate: defaultStart,
@@ -1914,6 +1941,7 @@
               whatsapp: '0933666777',
               password: '101',
               weeklyWageUsd: 96,
+              currency: 'USD',
               daysPerWeek: 6,
               hoursPerDay: 9,
               startDate: defaultStart,
@@ -1943,6 +1971,7 @@
         if (!Array.isArray(db.workers)) db.workers = [];
         db.workers = db.workers.map(w => ({
           ...w,
+          currency: (w.currency === 'SYP' || w.currency === 'USD') ? w.currency : (Number(w.weeklyWageUsd || 0) >= 50000 ? 'SYP' : 'USD'),
           startDate: w.startDate || dateOffset(0),
           logs: Array.isArray(w.logs) ? w.logs : []
         }));
@@ -2108,8 +2137,36 @@
         return !!(session && session.type === 'admin');
       }
 
-      function formatCurrency(usdVal) {
-        const num = Number(usdVal || 0);
+      function fmtFixedAmount(amount, currency) {
+        const num = Number(amount || 0);
+        const cur = currency === 'SYP' ? 'SYP' : 'USD';
+        if (cur === 'SYP') {
+          return Math.round(num).toLocaleString('en-US') + ' ل.س';
+        }
+        return '$' + (Number.isInteger(num) ? num.toLocaleString('en-US') : num.toFixed(2));
+      }
+
+      function getWorkerFixedCurrency(worker) {
+        if (!worker) return 'USD';
+        if (worker.currency === 'SYP' || worker.currency === 'USD') return worker.currency;
+        const wk = Number(worker.weeklyWageUsd || 0);
+        if (wk >= 50000) return 'SYP';
+        return 'USD';
+      }
+
+      function getItemFixedCurrency(item) {
+        if (!item) return 'USD';
+        if (item.currency === 'SYP' || item.currency === 'USD') return item.currency;
+        const p = Number(item.unitPrice ?? item.totalUsd ?? item.total ?? 0);
+        if (p >= 5000) return 'SYP';
+        return 'USD';
+      }
+
+      function formatCurrency(val, fixedCurrency) {
+        if (fixedCurrency === 'SYP' || fixedCurrency === 'USD') {
+          return fmtFixedAmount(val, fixedCurrency);
+        }
+        const num = Number(val || 0);
         if (isAdminUser() && db.admin.currency === 'SYP') {
           const rate = Math.max(1, Number(db.admin.fxRate || 15000));
           const syp = Math.round(num * rate);
@@ -2118,9 +2175,12 @@
         return '$' + (Number.isInteger(num) ? num.toLocaleString('en-US') : num.toFixed(2));
       }
 
-      function normalizeWeeklyInputToUsd(rawVal) {
+      function normalizeWeeklyInputToUsd(rawVal, currency) {
         const num = Math.max(0, Number(rawVal || 0));
         if (!num) return 0;
+        if (currency === 'SYP' || currency === 'USD') {
+          return num;
+        }
         const rate = Math.max(1, Number((db && db.admin && db.admin.fxRate) || 15000));
         if (num >= rate * 5) {
           return Number((num / rate).toFixed(2));
@@ -2962,6 +3022,8 @@
         document.getElementById('emMatCatInput').value = m.category || 'general';
         document.getElementById('emMatQtyInput').value = m.qty ?? 0;
         document.getElementById('emMatPriceInput').value = m.unitPrice ?? 0;
+        const emCurEl = document.getElementById('emMatCurrencyInput');
+        if (emCurEl) emCurEl.value = getItemFixedCurrency(m);
         document.getElementById('editMaterialBackdrop').classList.remove('hidden');
       }
 
@@ -3253,7 +3315,7 @@
                 <button type="button" data-edit-mat="${m.id}" class="btn btn-xs btn-sky">✏️ تعديل</button>
               </div>
               <div class="flex-between">
-                ${isAdminUser() ? `<span class="badge badge-gold">${formatCurrency(m.unitPrice)} / ${m.unit}</span>` : `<span class="badge badge-sky">${m.unit}</span>`}
+                ${isAdminUser() ? `<span class="badge badge-gold">${formatCurrency(m.unitPrice, getItemFixedCurrency(m))} / ${m.unit}</span>` : `<span class="badge badge-sky">${m.unit}</span>`}
                 ${isLow ? `<span class="badge badge-crimson">⚠️ رصيد منخفض</span>` : ''}
               </div>
               <div class="flex-between" style="margin-top:6px;">
@@ -3283,7 +3345,7 @@
                 </div>
                 <strong class="small" style="display:block;margin-top:4px;">${p.matName}</strong>
                 <div class="xs" style="margin-top:4px;">الكمية المضافة: <strong style="color:var(--emerald-400);">+${p.qty} ${p.unit}</strong></div>
-                ${isAdminUser() ? `<div class="xs" style="color:var(--gold-300);margin-top:2px;">الإجمالي: <strong>${formatCurrency(p.totalUsd)}</strong> • المورد: ${p.supplier || '—'}</div>` : ''}
+                ${isAdminUser() ? `<div class="xs" style="color:var(--gold-300);margin-top:2px;">الإجمالي: <strong>${formatCurrency(p.total !== undefined ? p.total : p.totalUsd, getItemFixedCurrency(p))}</strong> • المورد: ${p.supplier || '—'}</div>` : ''}
               </div>
             `).join('');
       }
@@ -3298,7 +3360,7 @@
             </div>
             <div class="xs muted">الرصيد بالمستودع: ${m.qty} ${m.unit}</div>
             <div class="flex-between" style="margin-top:8px;">
-              <label class="xs bold" style="color:var(--gold-300);">السعر ($):</label>
+              <label class="xs bold" style="color:var(--gold-300);">السعر (${getItemFixedCurrency(m) === 'SYP' ? 'ل.س' : '$'}):</label>
               <input type="number" min="0" step="any" data-price-edit="${m.id}" value="${m.unitPrice}" class="inp ltr" style="width:105px;padding:6px 8px;text-align:center;color:var(--gold-300);" />
             </div>
           </div>
@@ -3392,7 +3454,7 @@
                   <h4 style="margin:0;font-size:16px;font-weight:900;">${w.name}</h4>
                   <div class="xs muted ltr">${w.whatsapp} • بدء العمل: ${w.startDate || '—'}</div>
                 </div>
-                <span class="badge badge-gold">${bal.rates.weekly > 0 ? 'أسبوعية: ' + formatCurrency(bal.rates.weekly) : 'حساب بالقطعة / الإنجاز'}</span>
+                <span class="badge badge-gold">${bal.rates.weekly > 0 ? 'أسبوعية: ' + formatCurrency(bal.rates.weekly, getWorkerFixedCurrency(w)) : 'حساب بالقطعة / الإنجاز'}</span>
               </div>
 
               ${bal.rates.weekly > 0 ? `
@@ -3660,7 +3722,7 @@
                   <button type="button" data-del-staff="${w.id}" class="btn btn-xs btn-crimson">حذف</button>
                 </div>
               </div>
-              <div class="xs" style="color:var(--gold-300);">كلمة السر: <strong class="ltr">${w.password}</strong> • الأسبوعية: <strong>${formatCurrency(w.weeklyWageUsd)}</strong> • بدء العمل: <strong class="ltr">${w.startDate || '—'}</strong></div>
+              <div class="xs" style="color:var(--gold-300);">كلمة السر: <strong class="ltr">${w.password}</strong> • الأسبوعية: <strong>${formatCurrency(w.weeklyWageUsd, getWorkerFixedCurrency(w))}</strong> • بدء العمل: <strong class="ltr">${w.startDate || '—'}</strong></div>
               <div class="xs muted">الأقسام المسموحة: ${labels || 'بوابة العمال'}</div>
             </div>
           `;
@@ -4111,7 +4173,7 @@
           const unit = document.getElementById('wsNewMatUnit').value.trim() || 'قطعة';
           const qty = Math.max(0, Number(document.getElementById('wsNewMatQty').value || 0));
           if (!name) return;
-          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice: 0, category });
+          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice: 0, currency: 'USD', category });
           saveDb();
           e.target.reset();
           e.target.classList.add('hidden');
@@ -4133,12 +4195,14 @@
           const newCat = document.getElementById('emMatCatInput').value;
           const newQty = Math.max(0, Number(document.getElementById('emMatQtyInput').value || 0));
           const newPrice = Math.max(0, Number(document.getElementById('emMatPriceInput').value || 0));
+          const emCurEl = document.getElementById('emMatCurrencyInput');
 
           m.name = newName;
           m.unit = newUnit;
           m.category = newCat;
           m.qty = newQty;
           m.unitPrice = newPrice;
+          if (emCurEl) m.currency = emCurEl.value === 'USD' ? 'USD' : 'SYP';
 
           if (oldName !== newName) {
             db.orders.forEach(o => {
@@ -4487,6 +4551,8 @@
               document.getElementById('stWaInput').value = w.whatsapp;
               document.getElementById('stPassInput').value = w.password;
               document.getElementById('stWeeklyInput').value = w.weeklyWageUsd || 0;
+              const stCurEl = document.getElementById('stCurrencySelect');
+              if (stCurEl) stCurEl.value = getWorkerFixedCurrency(w);
               document.getElementById('stDaysInput').value = w.daysPerWeek || 6;
               document.getElementById('stHoursInput').value = w.hoursPerDay || 9;
               document.getElementById('stStartDateInput').value = w.startDate || dateOffset(0);
@@ -4581,7 +4647,11 @@
           if (e.target.id === 'purMatSelect') {
             document.getElementById('purNewMatRow').classList.toggle('hidden', e.target.value !== '__NEW__');
             const m = db.inventory.find(x => x.id === e.target.value);
-            if (m) document.getElementById('purPriceInput').value = m.unitPrice;
+            if (m) {
+              document.getElementById('purPriceInput').value = m.unitPrice;
+              const purCurEl = document.getElementById('purCurrencySelect');
+              if (purCurEl) purCurEl.value = getItemFixedCurrency(m);
+            }
           }
 
           if (e.target.id === 'paTypeSelect') {
@@ -4616,7 +4686,7 @@
           const unit = document.getElementById('invNewUnit').value.trim() || 'قطعة';
           const qty = Math.max(0, Number(document.getElementById('invNewQty').value || 0));
           if (!name) return;
-          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice: 0, category: 'general' });
+          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice: 0, currency: 'USD', category: 'general' });
           saveDb();
           e.target.reset();
           document.getElementById('newInvItemForm').classList.add('hidden');
@@ -4627,6 +4697,8 @@
         document.getElementById('purchaseForm').addEventListener('submit', (e) => {
           e.preventDefault();
           const selVal = document.getElementById('purMatSelect').value;
+          const purCurEl = document.getElementById('purCurrencySelect');
+          const purCur = (purCurEl && purCurEl.value === 'USD') ? 'USD' : 'SYP';
           const qty = Number(document.getElementById('purQtyInput').value || 0);
           const unitPrice = Number(document.getElementById('purPriceInput').value || 0);
           const supplier = document.getElementById('purSupplierInput').value.trim();
@@ -4638,7 +4710,7 @@
             const newName = document.getElementById('purNewMatName').value.trim();
             const newUnit = document.getElementById('purNewMatUnit').value.trim() || 'قطعة';
             if (!newName) { showToast('أدخل اسم المادة الجديدة'); return; }
-            target = { id: 'M-' + Date.now(), name: newName, unit: newUnit, qty, unitPrice, category: 'general' };
+            target = { id: 'M-' + Date.now(), name: newName, unit: newUnit, qty, unitPrice, currency: purCur, category: 'general' };
             db.inventory.push(target);
           } else {
             target = db.inventory.find(x => x.id === selVal);
@@ -4646,11 +4718,13 @@
               target.qty = Number((Number(target.qty || 0) + qty).toFixed(2));
               if (document.getElementById('purSyncPriceCheck').checked) {
                 target.unitPrice = unitPrice;
+                target.currency = purCur;
               }
             }
           }
           if (!target) return;
 
+          const lineTotal = Number((qty * unitPrice).toFixed(2));
           db.purchases.unshift({
             id: 'P-' + (100 + db.purchases.length + 1),
             matId: target.id,
@@ -4658,7 +4732,9 @@
             unit: target.unit,
             qty,
             unitPrice,
-            totalUsd: Number((qty * unitPrice).toFixed(2)),
+            currency: purCur,
+            total: lineTotal,
+            totalUsd: purCur === 'USD' ? lineTotal : 0,
             supplier,
             date
           });
@@ -4675,12 +4751,14 @@
           const unit = document.getElementById('pmUnit').value.trim() || 'قطعة';
           const qty = Math.max(0, Number(document.getElementById('pmQty').value || 0));
           const unitPrice = Math.max(0, Number(document.getElementById('pmPrice').value || 0));
+          const pmCurEl = document.getElementById('pmCurrency');
+          const pmCur = (pmCurEl && pmCurEl.value === 'USD') ? 'USD' : 'SYP';
           if (!name) return;
-          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice, category: 'general' });
+          db.inventory.push({ id: 'M-' + Date.now(), name, unit, qty, unitPrice, currency: pmCur, category: 'general' });
           saveDb();
           e.target.reset();
           renderMaterialPricesSection();
-          showToast(`تم حفظ "${name}" بسعر ${formatCurrency(unitPrice)}`);
+          showToast(`تم حفظ "${name}" بسعر ${formatCurrency(unitPrice, pmCur)}`);
         });
 
         document.getElementById('payrollActionForm').addEventListener('submit', (e) => {
@@ -4899,8 +4977,10 @@
           const name = document.getElementById('stNameInput').value.trim();
           const whatsapp = document.getElementById('stWaInput').value.trim();
           const password = document.getElementById('stPassInput').value.trim();
+          const stCurEl = document.getElementById('stCurrencySelect');
+          const stCur = (stCurEl && stCurEl.value === 'USD') ? 'USD' : 'SYP';
           const rawWeekly = Number(document.getElementById('stWeeklyInput').value || 0);
-          const weeklyWageUsd = normalizeWeeklyInputToUsd(rawWeekly);
+          const weeklyWageUsd = normalizeWeeklyInputToUsd(rawWeekly, stCur);
           const daysPerWeek = Math.max(1, Number(document.getElementById('stDaysInput').value || 6));
           const hoursPerDay = Math.max(1, Number(document.getElementById('stHoursInput').value || 9));
           const startDate = document.getElementById('stStartDateInput').value || dateOffset(0);
@@ -4914,6 +4994,7 @@
               w.whatsapp = whatsapp;
               w.password = password;
               w.weeklyWageUsd = weeklyWageUsd;
+              w.currency = stCur;
               w.daysPerWeek = daysPerWeek;
               w.hoursPerDay = hoursPerDay;
               w.startDate = startDate;
@@ -4929,6 +5010,7 @@
               whatsapp,
               password,
               weeklyWageUsd,
+              currency: stCur,
               daysPerWeek,
               hoursPerDay,
               startDate,
