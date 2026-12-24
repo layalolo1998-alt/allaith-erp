@@ -122,7 +122,7 @@
 
     document.getElementById('laithUpdateNowBtn').onclick = function () {
       localStorage.setItem(STORAGE_KEY, newVer);
-      window.location.reload(true);
+      window.location.reload();
     };
   }
 
@@ -157,9 +157,18 @@
   if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
 })();
 
-/* === حاسبة دوام العمال بالساعات والليرة السورية (مستقلة داخل addons.js) === */
+/* === حاسبة دوام العمال بالساعات والليرة السورية (متوافقة مع الحضور والطلعات الخارجية) === */
 (function () {
   'use strict';
+
+  function computeRangeHours(tIn, tOut) {
+    const [h1, m1] = (tIn || '09:00').split(':').map(Number);
+    const [h2, m2] = (tOut || '18:00').split(':').map(Number);
+    if ([h1, m1, h2, m2].some(isNaN)) return 0;
+    let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+    if (mins < 0) mins += 1440;
+    return Number((mins / 60).toFixed(2));
+  }
 
   function mountLaithWorkerCalc() {
     if (document.getElementById('laithWorkerCalcWidget')) return;
@@ -178,7 +187,7 @@
 
     wrap.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-        <div style="font-weight:bold;color:#fbbf24;font-size:15px;">⏱️ حاسبة الدوام السريعة (بالساعات والليرة السورية)</div>
+        <div style="font-weight:bold;color:#fbbf24;font-size:15px;">⏱️ حاسبة الدوام والطلعات السريعة (بالساعات والليرة السورية)</div>
         <div style="font-size:12px;color:#94a3b8;">حساب وتاريخ ووقت أوتوماتيكي</div>
       </div>
 
@@ -192,11 +201,11 @@
           <input id="lwcDays" type="number" value="6" class="inp ltr" style="width:100%;" />
         </div>
         <div>
-          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕘 ساعة الحضور (إجا)</label>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕘 ساعة البداية (إجا / طلع)</label>
           <input id="lwcIn" type="time" value="09:00" class="inp ltr" style="width:100%;" />
         </div>
         <div>
-          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕕 ساعة الانصراف (راح)</label>
+          <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">🕕 ساعة النهاية (راح / رجع)</label>
           <input id="lwcOut" type="time" value="18:00" class="inp ltr" style="width:100%;" />
         </div>
       </div>
@@ -221,16 +230,12 @@
     function calc() {
       const weekly = Number(elWeekly.value) || 0;
       const days = Math.max(1, Number(elDays.value) || 6);
-      const [h1, m1] = (elIn.value || '09:00').split(':').map(Number);
-      const [h2, m2] = (elOut.value || '18:00').split(':').map(Number);
-      let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
-      if (mins < 0) mins += 1440;
-      const hours = Number((mins / 60).toFixed(2));
+      const hours = computeRangeHours(elIn.value, elOut.value);
       const dayPay = weekly / days;
       const hourPay = dayPay / 9;
       const total = Math.round(hours * hourPay);
 
-      elRes.textContent = `المدة: ${hours} ساعة | المستحق اليوم: ${total.toLocaleString('en-US')} ل.س`;
+      elRes.textContent = `المدة: ${hours} ساعة | قيمة الساعات: ${total.toLocaleString('en-US')} ل.س`;
       return { hours, total, tIn: elIn.value, tOut: elOut.value };
     }
 
@@ -241,19 +246,35 @@
 
     elBtn.addEventListener('click', () => {
       const data = calc();
+      const typeSel = document.getElementById('paTypeSelect');
+      const currentType = typeSel ? typeSel.value : 'hours';
+      const isOutPass = currentType === 'out_pass';
+
+      const startInp = document.getElementById('paStartTimeInput');
+      const endInp = document.getElementById('paEndTimeInput');
       const valInput = document.getElementById('paValueInput');
       const noteInput = document.getElementById('paNoteInput');
-      const typeSel = document.getElementById('paTypeSelect');
-      if (typeSel) {
+
+      if (typeSel && currentType !== 'out_pass') {
         typeSel.value = 'hours';
         typeSel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (startInp) {
+        startInp.value = data.tIn;
+        startInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (endInp) {
+        endInp.value = data.tOut;
+        endInp.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (valInput) {
         valInput.value = data.total;
         valInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
       if (noteInput) {
-        noteInput.value = `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})`;
+        noteInput.value = isOutPass
+          ? `طلعة ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})`
+          : `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})`;
         noteInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
@@ -300,7 +321,7 @@
     }
   }
 
-  function saveWorkerProfile(name, phone, weekly) {
+  function saveWorkerProfile(name, phone, weekly, startDate) {
     const cleanName = (name || '').trim();
     if (!cleanName) return;
     try {
@@ -308,6 +329,7 @@
       map[cleanName] = {
         phone: (phone || '').trim(),
         weekly: Number(weekly) || 0,
+        startDate: startDate || '',
         updatedAt: new Date().toISOString()
       };
       localStorage.setItem(WORKER_PROFILES_KEY, JSON.stringify(map));
@@ -414,7 +436,12 @@
       i.previousElementSibling &&
       (i.previousElementSibling.textContent || '').includes('أسبوع')
     );
-    return { nameInp, phoneInp, passInp, weeklyInp };
+    const startDateInp = document.getElementById('stStartDateInput') || inputs.find(i =>
+      i.type === 'date' &&
+      i.previousElementSibling &&
+      (i.previousElementSibling.textContent || '').includes('تاريخ بدء العمل')
+    );
+    return { nameInp, phoneInp, passInp, weeklyInp, startDateInp };
   }
 
   function mountFullAdminCheckbox() {
@@ -459,11 +486,12 @@
     if (saveBtn && !saveBtn.dataset.laithAdminHook) {
       saveBtn.dataset.laithAdminHook = '1';
       saveBtn.addEventListener('click', () => {
-        const { nameInp, phoneInp, passInp, weeklyInp } = findWorkerFormInputs();
+        const { nameInp, phoneInp, passInp, weeklyInp, startDateInp } = findWorkerFormInputs();
         const wName = nameInp ? nameInp.value : '';
         const wPhone = phoneInp ? phoneInp.value : '';
         const wWeekly = weeklyInp ? weeklyInp.value : 0;
-        saveWorkerProfile(wName, wPhone, wWeekly);
+        const wStart = startDateInp ? startDateInp.value : '';
+        saveWorkerProfile(wName, wPhone, wWeekly, wStart);
 
         const box = document.getElementById('laithFullAdminCheckbox');
         if (box && box.checked) {
@@ -645,6 +673,7 @@
   function syncFormDateAutomatically() {
     const stamp = formatNowArabic();
     document.querySelectorAll('input[type="date"]').forEach(inp => {
+      if (inp.id === 'stStartDateInput') return;
       if (!inp.dataset.laithAutoDate && inp.value !== stamp.isoDate) {
         inp.value = stamp.isoDate;
         inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -882,6 +911,7 @@
           <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
             <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
             <option value="دوام / ساعات">دوام / ساعات (+)</option>
+            <option value="طلعة خارج المعمل">طلعة خارج المعمل (-)</option>
             <option value="سحب / دفعة">سحب / دفعة (-)</option>
             <option value="غياب / خصم">غياب / خصم (-)</option>
           </select>
@@ -890,7 +920,7 @@
             <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
           </select>
           <input id="laithLogAmount" type="number" step="any" placeholder="المبلغ / القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً دفعة وسط الأسبوع)" class="inp" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً طلعة ساعة وربع)" class="inp" style="padding:7px;border-radius:8px;" />
           <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل أوتوماتيكي (${stamp.time})</button>
         </div>
       `
@@ -943,7 +973,7 @@
         const rawAmt = Number(document.getElementById('laithLogAmount').value) || 0;
         const noteVal = (document.getElementById('laithLogNote').value || '').trim();
         if (!rawAmt) return;
-        const isDeduction = typeVal.includes('سحب') || typeVal.includes('غياب');
+        const isDeduction = typeVal.includes('سحب') || typeVal.includes('غياب') || typeVal.includes('طلعة');
         const signedAmt = isDeduction ? -Math.abs(rawAmt) : Math.abs(rawAmt);
         addWorkerLog(info.name, {
           type: typeVal,
@@ -983,13 +1013,20 @@
       const valInput = document.getElementById('paValueInput');
       const noteInput = document.getElementById('paNoteInput');
       const typeSel = document.getElementById('paTypeSelect');
-      const numVal = Number(valInput && valInput.value) || 0;
+      const startInp = document.getElementById('paStartTimeInput');
+      const endInp = document.getElementById('paEndTimeInput');
+
+      const typeVal = typeSel ? typeSel.value : '';
+      let numVal = Number(valInput && valInput.value) || 0;
+      if (!numVal && (typeVal === 'hours' || typeVal === 'out_pass') && startInp && endInp) {
+        numVal = computeRangeHours(startInp.value, endInp.value);
+      }
       if (!numVal) return;
 
       const typeText = typeSel && typeSel.options[typeSel.selectedIndex]
         ? typeSel.options[typeSel.selectedIndex].text.trim()
         : 'حركة دوام / أجر';
-      const isNegative = /خصم|غياب|سحب|تسكير|دفعة/.test(typeText);
+      const isNegative = /خصم|غياب|سحب|تسكير|دفعة|طلعة/.test(typeText);
       addWorkerLog(info.name, {
         type: typeText,
         note: noteInput ? noteInput.value.trim() : '',
