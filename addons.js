@@ -116,7 +116,7 @@
         <strong style="color:#fbbf24;">🔄 يوجد تحديث جديد للبرنامج (${newVer})</strong>
         ${note ? `<div style="font-size:12px;color:#d1d5db;margin-top:2px;">${note}</div>` : ''}
       </div>
-      <button id="laithUpdateNowBtn" style="background:#f59e0b;color:#111827;border:none;border-radius:8px;padding:8px 14px;font-weight:bold;cursor:pointer;white-space:nowrap;">تحديث الآن</button>
+      <button id="laithUpdateNowBtn" style="background:#f59e0b;color:#111827;border:none;border:none;border-radius:8px;padding:8px 14px;font-weight:bold;cursor:pointer;white-space:nowrap;">تحديث الآن</button>
     `;
     document.body.appendChild(bar);
 
@@ -264,11 +264,43 @@
   mountLaithWorkerCalc();
 })();
 
-/* === صلاحيات الأدمن الكاملة لـ أبو ليث وأبو قصي وعزل العمال === */
+/* === خيار "تحكم كامل (أدمن)" داخل فورم إضافة / تعديل عامل أو نجار + إدارة صلاحيات الأدمن === */
 (function () {
   'use strict';
 
-  const ADMIN_NAMES = ['أبو ليث', 'أبو قصي'];
+  const BASE_ADMINS = ['أبو ليث', 'أبو قصي'];
+  const CUSTOM_ADMINS_KEY = 'laith_custom_full_admins';
+  const CUSTOM_CREDS_KEY = 'laith_custom_admin_creds';
+
+  function getCustomAdmins() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(CUSTOM_ADMINS_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function addCustomAdmin(name, phone, pass) {
+    const cleanName = (name || '').trim();
+    if (!cleanName) return;
+    const list = getCustomAdmins();
+    if (!list.includes(cleanName)) {
+      list.push(cleanName);
+      localStorage.setItem(CUSTOM_ADMINS_KEY, JSON.stringify(list));
+    }
+    if (phone && pass) {
+      try {
+        const creds = JSON.parse(localStorage.getItem(CUSTOM_CREDS_KEY) || '{}');
+        creds[cleanName] = { phone: phone.trim(), pass };
+        localStorage.setItem(CUSTOM_CREDS_KEY, JSON.stringify(creds));
+      } catch (_) {}
+    }
+  }
+
+  function getAllAdmins() {
+    return Array.from(new Set([...BASE_ADMINS, ...getCustomAdmins()]));
+  }
 
   function getActiveIdentityText() {
     const bodyText = document.body ? document.body.innerText : '';
@@ -282,8 +314,9 @@
   }
 
   function isAdminUser() {
+    const admins = getAllAdmins();
     const identity = getActiveIdentityText();
-    return ADMIN_NAMES.some(name => identity.includes(name));
+    return admins.some(name => name && identity.includes(name));
   }
 
   function getCurrentWorkerName() {
@@ -332,8 +365,85 @@
     }
   }
 
-  setInterval(applyAccessRules, 600);
+  function findWorkerFormInputs() {
+    const inputs = Array.from(document.querySelectorAll('input'));
+    const nameInp = inputs.find(i =>
+      (i.placeholder || '').includes('أبو عبده') ||
+      (i.previousElementSibling && (i.previousElementSibling.textContent || '').includes('الاسم الكامل'))
+    );
+    const phoneInp = inputs.find(i =>
+      (i.placeholder || '').includes('0933') ||
+      (i.previousElementSibling && (i.previousElementSibling.textContent || '').includes('رقم الواتساب'))
+    );
+    const passInp = inputs.find(i =>
+      (i.placeholder || '').includes('1111') ||
+      (i.previousElementSibling && (i.previousElementSibling.textContent || '').includes('كلمة السر الخاصة به'))
+    );
+    return { nameInp, phoneInp, passInp };
+  }
+
+  function mountFullAdminCheckbox() {
+    if (document.getElementById('laithFullAdminToggleWrap')) return;
+
+    const permsHeading = Array.from(document.querySelectorAll('h2,h3,h4,div,label,p')).find(el =>
+      el.children.length === 0 && (el.textContent || '').includes('الأقسام والصلاحيات المسموحة له')
+    );
+    if (!permsHeading) return;
+
+    const container = permsHeading.parentElement;
+    if (!container) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'laithFullAdminToggleWrap';
+    wrap.style.cssText =
+      'margin-top:12px;padding:10px 12px;border-radius:10px;background:#1e1b0b;border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+
+    wrap.innerHTML = `
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fbbf24;font-weight:bold;font-size:14px;margin:0;">
+        <input id="laithFullAdminCheckbox" type="checkbox" style="width:18px;height:18px;accent-color:#f59e0b;cursor:pointer;" />
+        <span>⚡ تحكم كامل (أدمن)</span>
+      </label>
+      <span style="font-size:12px;color:#fcd34d;">يفعّل كل الصلاحيات ويمنح صلاحيات أدمن كاملة للشخص</span>
+    `;
+
+    container.appendChild(wrap);
+
+    const chk = document.getElementById('laithFullAdminCheckbox');
+    chk.addEventListener('change', () => {
+      if (!chk.checked) return;
+      const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]')).filter(c => c !== chk);
+      checkboxes.forEach(c => {
+        if (!c.checked) {
+          c.checked = true;
+          c.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+    });
+
+    const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
+      (b.textContent || '').includes('حفظ بيانات العامل')
+    );
+    if (saveBtn && !saveBtn.dataset.laithAdminHook) {
+      saveBtn.dataset.laithAdminHook = '1';
+      saveBtn.addEventListener('click', () => {
+        const box = document.getElementById('laithFullAdminCheckbox');
+        if (!box || !box.checked) return;
+        const { nameInp, phoneInp, passInp } = findWorkerFormInputs();
+        addCustomAdmin(
+          nameInp ? nameInp.value : '',
+          phoneInp ? phoneInp.value : '',
+          passInp ? passInp.value : ''
+        );
+      });
+    }
+  }
+
+  setInterval(() => {
+    applyAccessRules();
+    mountFullAdminCheckbox();
+  }, 600);
   applyAccessRules();
+  mountFullAdminCheckbox();
 })();
 
 /* === حفظ الاسم وكلمة السر محلياً (مع دعم لوحة الأرقام وتغيير النص) === */
