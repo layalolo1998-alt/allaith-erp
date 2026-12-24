@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة العمال والرواتب والسلف | معمل الليث لتصنيع المفروشات</title>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-soft: #f8fafc;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --gold: #b45309;
+      --gold-bg: #fef3c7;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --blue: #0284c7;
+      --blue-bg: #e0f2fe;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }
+
+    body {
+      margin: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+    }
+
+    .ltr { direction: ltr; unicode-bidi: embed; }
+
+    /* شريط المتصفح العلوي التوضيحي */
+    .browser-bar {
+      background: #e2e8f0;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #334155;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot-r { background: #ef4444; }
+    .dot-y { background: #f59e0b; }
+    .dot-g { background: #22c55e; }
+    .url-pill {
+      flex: 1;
+      min-width: 220px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 12px;
+      color: #475569;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* الهيدر الرئيسي */
+    header.app-header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: #fef3c7; border: 1px solid #f59e0b;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; color: #b45309; font-weight: 900;
+    }
+    .brand-title { font-size: 16px; font-weight: 900; margin: 0; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); }
+    .role-pill {
+      background: #f1f5f9; border: 1px solid #cbd5e1;
+      border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+    }
+    .sync-status {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 700; color: var(--green);
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      padding: 5px 12px; border-radius: 999px;
+    }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary { background: var(--green); border-color: var(--green); color: #ffffff; }
+    .btn-primary:hover { background: #15803d; }
+    .btn-teal { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+    .btn-teal:hover { background: var(--primary-dark); }
+    .btn-gold-soft { background: var(--gold-bg); border-color: #f59e0b; color: #92400e; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+
+    .container { max-width: 1380px; margin: 18px auto; padding: 0 16px 40px; }
+
+    /* بطاقات الإحصاءات الأربع */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .stats-grid { grid-template-columns: 1fr; } }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .stat-main { font-size: 22px; font-weight: 900; color: var(--text-main); }
+    .stat-main.green { color: var(--green); }
+    .stat-main.teal { color: var(--primary); }
+    .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    /* التخطيط الرئيسي: جدول يمين/يسار + فورم الحركة */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1050px) { .main-layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-body { padding: 16px; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin-bottom: 5px; }
+    .control {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+    .control:focus { outline: none; border-color: var(--primary); }
+    textarea.control { min-height: 68px; resize: vertical; }
+
+    .type-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .type-pill {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+    .type-pill.active {
+      background: #ccfbf1;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .cur-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 6px; }
+    .cur-btn {
+      border: none; background: #f8fafc; color: #475569;
+      padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .cur-btn.active { background: var(--primary); color: #ffffff; }
+
+    .calc-preview-box {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #115e59;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    /* الجدول */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 800;
+      font-size: 12px;
+      text-align: right;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+    tr:hover td { background: #f8fafc; }
+
+    /* معاينة واجهة العامل أسفل اليسار */
+    .worker-preview-float {
+      margin-top: 14px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .worker-phone-frame {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .readonly-badge {
+      display: inline-block;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    /* نافذة كشف العامل التفصيلي */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      background: #ffffff; border-radius: 14px; width: 100%; max-width: 720px;
+      max-height: 88vh; overflow-y: auto; padding: 18px; border: 1px solid var(--border-soft);
+    }
+
+    .toast {
+      position: fixed; bottom: 18px; left: 18px; z-index: 80;
+      background: #0f172a; color: #ffffff; padding: 10px 16px; border-radius: 10px;
+      font-size: 12px; font-weight: 800; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="browser-bar">
+    <div class="dots">
+      <span class="dot dot-r"></span>
+      <span class="dot dot-y"></span>
+      <span class="dot dot-g"></span>
+    </div>
+    <div class="url-pill ltr">allaith-erp / workers-payroll.html — معمل الليث لتصنيع المفروشات (دمشق - جرمانا)</div>
+    <span id="liveClockBar" class="bold"></span>
+  </div>
+
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-icon">🦁</div>
+      <div>
+        <h1 class="brand-title">معمل الليث لتصنيع المفروشات — إدارة العمال والرواتب والسلف</h1>
+        <div class="brand-sub">صالونات الليث الملكية • واتساب المعمل: <strong class="ltr">0936501473</strong></div>
+      </div>
+      <span class="role-pill">أبو ليث (مدير النظام)</span>
+      <span id="syncBadge" class="sync-status">● متصل بقاعدة البيانات Supabase • مزامن تلقائياً</span>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="addWorkerQuickBtn" class="btn btn-teal">+ إضافة عامل</button>
+      <a href="./index.html" class="btn">🏠 العودة للنظام الرئيسي</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- صف البطاقات الإحصائية الأربع -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>إجمالي العمال</span>
+          <span>👷</span>
+        </div>
+        <div id="statWorkersCount" class="stat-main">0 عامل</div>
+        <div id="statActiveToday" class="stat-sub">نشطين في النظام</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>سعر صرف الأسبوعية</span>
+          <button type="button" id="toggleDisplayCurrencyBtn" class="btn btn-sm btn-gold-soft">تبديل ل.س / $</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="stat-main">$1 =</span>
+          <input id="fxRateInput" type="number" min="1" step="any" class="control ltr" style="width:110px;font-weight:900;font-size:15px;" />
+          <span class="bold" style="color:var(--gold);">ل.س</span>
+        </div>
+        <div class="stat-sub">يُحدّث أسبوعيات الليرة السورية تلقائياً</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>إجمالي السلف والدفعات</span>
+          <span>💸</span>
+        </div>
+        <div id="statAdvancesTotal" class="stat-main" style="color:#b45309;">0 ل.س ($0)</div>
+        <div class="stat-sub">مجموع السلف والدفعات المسجلة</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>صافي المستحقات المتبقية</span>
+          <span>💰</span>
+        </div>
+        <div id="statNetTotal" class="stat-main green">0 ل.س ($0)</div>
+        <div class="stat-sub">بعد احتساب الدوام والغياب والسلف</div>
+      </div>
+    </section>
+
+    <!-- المحتوى الرئيسي: فورم الحركة الفورية + جدول الأرصدة والعمال -->
+    <section class="main-layout">
+      <!-- العمود الجانبي: إضافة حركة جديدة -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <span>إضافة حركة جديدة - دوام وسلف</span>
+            <span class="readonly-badge" style="background:#dcfce7;color:#166534;">تلقائي</span>
+          </div>
+          <div class="card-body">
+            <div style="font-weight:900;font-size:13px;margin-bottom:10px;">تسجيل حركة فورية لعامل</div>
+
+            <form id="quickTxForm">
+              <div class="form-group">
+                <label class="form-label">اسم العامل:</label>
+                <select id="txWorkerSelect" class="control"></select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">نوع الحركة:</label>
+                <div class="type-pills" id="txTypePills">
+                  <button type="button" class="type-pill active" data-txtype="advance">سلفة / دفعة نقدية</button>
+                  <button type="button" class="type-pill" data-txtype="hours">دوام بالساعات</button>
+                  <button type="button" class="type-pill" data-txtype="absence_day">غياب / إجازة</button>
+                  <button type="button" class="type-pill" data-txtype="settle">تسكير حساب</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <label class="form-label" style="margin:0;">القيمة / المبلغ:</label>
+                  <div class="cur-switch">
+                    <button type="button" id="txCurSypBtn" class="cur-btn active">ل.س</button>
+                    <button type="button" id="txCurUsdBtn" class="cur-btn">$ دولار</button>
+                  </div>
+                </div>
+                <input id="txAmountInput" type="number" min="0" step="any" placeholder="مثال: 150000 أو 20" class="control ltr" />
+                <div id="txConvertedHint" class="stat-sub ltr" style="margin-top:4px;"></div>
+              </div>
+
+              <div id="txCalcPreview" class="calc-preview-box"></div>
+
+              <div class="form-group">
+                <label class="form-label">التاريخ والوقت:</label>
+                <input id="txDateTimeAuto" type="text" readonly class="control" style="background:#f8fafc;color:#334155;" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">ملاحظات:</label>
+                <textarea id="txNoteInput" class="control" placeholder="مثال: دفعة أسبوعية سلفة على الحساب أو دوام من 9 إلى 6"></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width:100%;padding:10px;">
+                ✓ حفظ وتسجيل الحركة وتحديث الرصيد
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- معاينة واجهة العامل (للقراءة فقط) -->
+        <div class="worker-preview-float">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <strong style="font-size:12px;">معاينة واجهة العامل (شاشة الموبايل للعامل)</strong>
+            <span class="readonly-badge">للقراءة فقط</span>
+          </div>
+          <div id="workerReadonlyPreview" class="worker-phone-frame"></div>
+        </div>
+      </div>
+
+      <!-- العمود الرئيسي: جدول الأرصدة والعمال الحاليين -->
+      <div class="card">
+        <div class="card-header">
+          <span>جدول الأرصدة والعمال الحاليين</span>
+          <span class="stat-sub" style="margin:0;">حالة العمال والأرصدة المتبقية (محدثة لحظياً)</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>العامل</th>
+                <th>الأسبوعية الأساسية</th>
+                <th>السلف والدفعات</th>
+                <th>الدوام والغياب</th>
+                <th>الرصيد المتبقي</th>
+                <th>كشف الحساب</th>
+              </tr>
+            </thead>
+            <tbody id="workersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- نافذة كشف الحساب التفصيلي للعامل -->
+  <div id="statementModal" class="modal-bg">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-soft);padding-bottom:10px;margin-bottom:12px;">
+        <div>
+          <strong id="stModalTitle" style="font-size:15px;">كشف حساب العامل</strong>
+          <div id="stModalSub" class="stat-sub"></div>
+        </div>
+        <button type="button" id="closeStModalBtn" class="btn btn-sm">✕ إغلاق</button>
+      </div>
+      <div id="stModalBody"></div>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة عامل جديد -->
+  <div id="addWorkerModal" class="modal-bg">
+    <div class="modal-box" style="max-width:440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-soft);padding-bottom:10px;margin-bottom:12px;">
+        <strong style="font-size:15px;">+ إضافة عامل جديد</strong>
+        <button type="button" id="closeAddWorkerBtn" class="btn btn-sm">✕</button>
+      </div>
+      <form id="addWorkerForm">
+        <div class="form-group">
+          <label class="form-label">اسم العامل *</label>
+          <input id="nwName" type="text" required placeholder="مثال: محمود الخضر" class="control" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">رقم الواتساب</label>
+          <input id="nwPhone" type="text" placeholder="0933000000" class="control ltr" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">الأسبوعية الأساسية *</label>
+          <div style="display:flex;gap:8px;">
+            <input id="nwWeekly" type="number" min="0" step="any" required placeholder="مثال: 1500000 أو 100" class="control ltr" />
+            <select id="nwCurrency" class="control" style="max-width:110px;">
+              <option value="SYP">ل.س</option>
+              <option value="USD">$ دولار</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-teal" style="width:100%;">✓ حفظ وإضافة للجدول</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastEl" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const SUPABASE_URL = 'https://wcfzoxiuzuyodqbgorir.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_iY_2O1xpOGROdWaL0HleZA_ADayU_wu';
+      const SYNC_ROW_ID = 'allaith_erp_main_state';
+      const MAIN_DB_KEY = 'al_laith_royal_erp_v3_db';
+      const PAYROLL_LOCAL_KEY = 'allaith_standalone_payroll_v1';
+      const WORKSHOP_WA = '0936501473';
+
+      let state = {
+        fxRate: 15000,
+        displayCurrency: 'SYP',
+        txCurrency: 'SYP',
+        txType: 'advance',
+        selectedWorkerId: null,
+        workers: []
+      };
+
+      function showToast(msg) {
+        const el = document.getElementById('toastEl');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+      }
+
+      function nowFormatted() {
+        const now = new Date();
+        const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        const dayName = days[now.getDay()];
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        let h = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'م' : 'ص';
+        h = h % 12 || 12;
+        const hh = String(h).padStart(2, '0');
+        return {
+          dateStr: `${dd}-${mm}-${yyyy}`,
+          timeStr: `${hh}:${m} ${ampm}`,
+          barText: `${dayName}، ${dd} ${now.toLocaleDateString('ar-SY', { month: 'long' })} ${yyyy} — ${hh}:${m} ${ampm}`,
+          autoField: `${dd}-${mm}-${yyyy} | ${hh}:${m} ${ampm} (تلقائي)`
+        };
+      }
+
+      function seedDefaultWorkers() {
+        return [
+          {
+            id: 'W-1',
+            name: 'أبو عبده',
+            phone: '0933111222',
+            weeklyUsd: 120,
+            daysPerWeek: 6,
+            hoursPerDay: 8,
+            logs: []
+          },
+          {
+            id: 'W-2',
+            name: 'أبو رياض',
+            phone: '0933222333',
+            weeklyUsd: 100,
+            daysPerWeek: 6,
+            hoursPerDay: 8,
+            logs: []
+          },
+          {
+            id: 'W-3',
+            name: 'أبو طارق المنجد',
+            phone: '0933444555',
+            weeklyUsd: 120,
+            daysPerWeek: 6,
+            hoursPerDay: 8,
+            logs: []
+          },
+          {
+            id: 'W-4',
+            name: 'رامي الخياط',
+            phone: '0933666777',
+            weeklyUsd: 96,
+            daysPerWeek: 6,
+            hoursPerDay: 8,
+            logs: []
+          }
+        ];
+      }
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PAYROLL_LOCAL_KEY) || 'null');
+          if (saved && Array.isArray(saved.workers) && saved.workers.length) {
+            state = { ...state, ...saved };
+          }
+        } catch (e) {}
+
+        try {
+          const mainRaw = JSON.parse(localStorage.getItem(MAIN_DB_KEY) || 'null');
+          if (mainRaw) {
+            if (mainRaw.admin && mainRaw.admin.fxRate) {
+              state.fxRate = Number(mainRaw.admin.fxRate) || state.fxRate;
+            }
+            if ((!state.workers || !state.workers.length) && Array.isArray(mainRaw.workers) && mainRaw.workers.length) {
+              state.workers = mainRaw.workers.map(w => ({
+                id: w.id,
+                name: w.name,
+                phone: w.whatsapp || '',
+                weeklyUsd: Number(w.weeklyWageUsd || 0),
+                daysPerWeek: Number(w.daysPerWeek || 6),
+                hoursPerDay: Number(w.hoursPerDay || 8),
+                logs: Array.isArray(w.logs) ? w.logs : []
+              }));
+            }
+          }
+        } catch (e) {}
+
+        if (!state.workers || !state.workers.length) {
+          state.workers = seedDefaultWorkers();
+        }
+        if (!state.selectedWorkerId && state.workers[0]) {
+          state.selectedWorkerId = state.workers[0].id;
+        }
+      }
+
+      function saveStateAndSync() {
+        try {
+          localStorage.setItem(PAYROLL_LOCAL_KEY, JSON.stringify(state));
+        } catch (e) {}
+
+        try {
+          const mainRaw = JSON.parse(localStorage.getItem(MAIN_DB_KEY) || 'null');
+          if (mainRaw && Array.isArray(mainRaw.workers)) {
+            mainRaw.admin = { ...(mainRaw.admin || {}), fxRate: state.fxRate };
+            state.workers.forEach(sw => {
+              const mw = mainRaw.workers.find(x => x.id === sw.id || x.name === sw.name);
+              if (mw) {
+                mw.weeklyWageUsd = sw.weeklyUsd;
+                mw.logs = sw.logs;
+              }
+            });
+            localStorage.setItem(MAIN_DB_KEY, JSON.stringify(mainRaw));
+            fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify([{
+                id: SYNC_ROW_ID,
+                payload: { db: mainRaw },
+                updated_at: new Date().toISOString()
+              }])
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      async function pullFromSupabaseIfNewer() {
+        try {
+          const res = await fetch(
+            `${SUPABASE_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(SYNC_ROW_ID)}&select=payload`,
+            {
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY
+              }
+            }
+          );
+          if (!res.ok) return;
+          const rows = await res.json();
+          const cDb = rows && rows[0] && rows[0].payload && rows[0].payload.db;
+          if (cDb && Array.isArray(cDb.workers) && cDb.workers.length) {
+            if (cDb.admin && cDb.admin.fxRate) state.fxRate = Number(cDb.admin.fxRate) || state.fxRate;
+            const hasSavedLocal = !!localStorage.getItem(PAYROLL_LOCAL_KEY);
+            if (!hasSavedLocal) {
+              state.workers = cDb.workers.map(w => ({
+                id: w.id,
+                name: w.name,
+                phone: w.whatsapp || '',
+                weeklyUsd: Number(w.weeklyWageUsd || 0),
+                daysPerWeek: Number(w.daysPerWeek || 6),
+                hoursPerDay: Number(w.hoursPerDay || 8),
+                logs: Array.isArray(w.logs) ? w.logs : []
+              }));
+              renderAll();
+            }
+          }
+        } catch (e) {}
+      }
+
+      function fmtDual(usdAmount) {
+        const usd = Number(usdAmount || 0);
+        const syp = Math.round(usd * (state.fxRate || 15000));
+        const usdStr = '$' + (Number.isInteger(usd) ? usd.toLocaleString('en-US') : usd.toFixed(2));
+        const sypStr = syp.toLocaleString('en-US') + ' ل.س';
+        return state.displayCurrency === 'SYP'
+          ? `${sypStr} (${usdStr})`
+          : `${usdStr} (${sypStr})`;
+      }
+
+      function calcWorkerSummary(w) {
+        const weeklyUsd = Number(w.weeklyUsd || 0);
+        const days = Math.max(1, Number(w.daysPerWeek || 6));
+        const hoursPerDay = Math.max(1, Number(w.hoursPerDay || 8));
+        const dayRateUsd = weeklyUsd / days;
+        const hourRateUsd = dayRateUsd / hoursPerDay;
+
+        let workedDays = 0;
+        let workedHours = 0;
+        let absenceDays = 0;
+        let earnedUsd = 0;
+        let deductUsd = 0;
+        let advancesUsd = 0;
+
+        (w.logs || []).forEach(l => {
+          const amt = Number(l.amountUsd || 0);
+          if (l.type === 'hours') {
+            const h = Number(l.hours || 0);
+            workedHours += h;
+            workedDays = Number((workedHours / hoursPerDay).toFixed(1));
+            earnedUsd += amt || (h * hourRateUsd);
+          } else if (l.type === 'full_day') {
+            workedDays += 1;
+            workedHours += hoursPerDay;
+            earnedUsd += amt || dayRateUsd;
+          } else if (l.type === 'absence_day') {
+            absenceDays += Number(l.days || 1);
+            deductUsd += amt || dayRateUsd;
+          } else if (l.type === 'advance') {
+            advancesUsd += amt;
+          } else if (l.type === 'settle') {
+            advancesUsd += amt;
+          }
+        });
+
+        const netUsd = Number((earnedUsd - deductUsd - advancesUsd).toFixed(2));
+        return {
+          weeklyUsd,
+          dayRateUsd,
+          hourRateUsd,
+          workedDays,
+          workedHours,
+          absenceDays,
+          earnedUsd,
+          deductUsd,
+          advancesUsd,
+          netUsd
+        };
+      }
+
+      function updateFormCalculations() {
+        const n = nowFormatted();
+        document.getElementById('liveClockBar').textContent = n.barText;
+        document.getElementById('txDateTimeAuto').value = n.autoField;
+
+        const w = state.workers.find(x => x.id === document.getElementById('txWorkerSelect').value) || state.workers[0];
+        if (w) state.selectedWorkerId = w.id;
+        const rawVal = Number(document.getElementById('txAmountInput').value || 0);
+        const rate = Math.max(1, Number(state.fxRate || 15000));
+
+        const usdVal = state.txCurrency === 'SYP' ? rawVal / rate : rawVal;
+        const sypVal = state.txCurrency === 'SYP' ? rawVal : Math.round(rawVal * rate);
+
+        const hintEl = document.getElementById('txConvertedHint');
+        if (rawVal > 0) {
+          hintEl.textContent = state.txCurrency === 'SYP'
+            ? `(= $${usdVal.toFixed(2)} دولار)`
+            : `(= ${sypVal.toLocaleString('en-US')} ل.س)`;
+        } else {
+          hintEl.textContent = '';
+        }
+
+        const prevEl = document.getElementById('txCalcPreview');
+        if (!w) { prevEl.textContent = ''; return; }
+        const sum = calcWorkerSummary(w);
+
+        if (state.txType === 'hours') {
+          const calcPayUsd = rawVal * sum.hourRateUsd;
+          prevEl.textContent = `⏱️ ${rawVal || 0} ساعة × ${fmtDual(sum.hourRateUsd)} = ${fmtDual(calcPayUsd)} (يُضاف للمستحق)`;
+        } else if (state.txType === 'absence_day') {
+          const dCount = rawVal > 0 ? rawVal : 1;
+          prevEl.textContent = `⚠️ خصم غياب ${dCount} يوم = ${fmtDual(dCount * sum.dayRateUsd)} (يُخصم آلياً)`;
+        } else if (state.txType === 'settle') {
+          const payNow = rawVal > 0 ? usdVal : Math.max(0, sum.netUsd);
+          prevEl.textContent = `🔒 تسكير حساب وصرف: ${fmtDual(payNow)}`;
+        } else {
+          prevEl.textContent = `💸 سلفة / دفعة نقدية: ${fmtDual(usdVal)} (تُخصم من المستحق)`;
+        }
+
+        renderWorkerReadonlyPreview(w);
+      }
+
+      function renderWorkerReadonlyPreview(w) {
+        const box = document.getElementById('workerReadonlyPreview');
+        if (!box || !w) return;
+        const sum = calcWorkerSummary(w);
+        const recent = (w.logs || []).slice(0, 3);
+        box.innerHTML = `
+          <div style="font-weight:900;color:#0f172a;margin-bottom:4px;">${w.name} — كشف حسابك</div>
+          <div style="color:#475569;margin-bottom:6px;">رصيدك الصافي المتبقي: <strong style="color:#16a34a;">${fmtDual(sum.netUsd)}</strong></div>
+          ${recent.length ? recent.map(l => `
+            <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px dashed #cbd5e1;font-size:11px;">
+              <span>${l.note || l.type} (${l.date})</span>
+              <strong>${fmtDual(l.amountUsd || 0)}</strong>
+            </div>
+          `).join('') : `<div style="color:#64748b;font-size:11px;">لا توجد حركات مسجلة بعد</div>`}
+          <div style="margin-top:6px;font-size:10px;color:#64748b;">للقراءة فقط — لا يمكن التعديل من حساب العامل</div>
+        `;
+      }
+
+      function renderStats() {
+        document.getElementById('statWorkersCount').textContent = state.workers.length + ' عامل';
+        document.getElementById('statActiveToday').textContent = state.workers.length + ' نشطين في المعمل';
+        document.getElementById('fxRateInput').value = state.fxRate;
+
+        let totalAdvUsd = 0;
+        let totalNetUsd = 0;
+        state.workers.forEach(w => {
+          const s = calcWorkerSummary(w);
+          totalAdvUsd += s.advancesUsd;
+          totalNetUsd += s.netUsd;
+        });
+
+        document.getElementById('statAdvancesTotal').textContent = fmtDual(totalAdvUsd);
+        document.getElementById('statNetTotal').textContent = fmtDual(totalNetUsd);
+      }
+
+      function renderTableAndSelect() {
+        const sel = document.getElementById('txWorkerSelect');
+        sel.innerHTML = state.workers.map(w =>
+          `<option value="${w.id}" ${w.id === state.selectedWorkerId ? 'selected' : ''}>${w.name}</option>`
+        ).join('');
+
+        const tbody = document.getElementById('workersTableBody');
+        tbody.innerHTML = state.workers.map(w => {
+          const s = calcWorkerSummary(w);
+          const attText = s.workedDays > 0 || s.absenceDays > 0
+            ? `${s.workedDays} أيام${s.absenceDays > 0 ? ` (${s.absenceDays} غياب)` : ''}`
+            : '—';
+          return `
+            <tr>
+              <td><strong>${w.name}</strong><div class="stat-sub ltr" style="margin:0;">${w.phone || ''}</div></td>
+              <td>${fmtDual(s.weeklyUsd)}</td>
+              <td>${fmtDual(s.advancesUsd)}</td>
+              <td>${attText}</td>
+              <td><strong style="color:${s.netUsd < 0 ? '#dc2626' : '#16a34a'};">${fmtDual(s.netUsd)}</strong></td>
+              <td><button type="button" class="btn btn-sm" data-open-st="${w.id}">عرض الكشف</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        renderStats();
+        renderTableAndSelect();
+        updateFormCalculations();
+      }
+
+      function openStatementModal(workerId) {
+        const w = state.workers.find(x => x.id === workerId);
+        if (!w) return;
+        const s = calcWorkerSummary(w);
+        document.getElementById('stModalTitle').textContent = `كشف حساب: ${w.name}`;
+        document.getElementById('stModalSub').textContent = `الأسبوعية: ${fmtDual(s.weeklyUsd)} • الصافي المتبقي: ${fmtDual(s.netUsd)}`;
+
+        const rows = (w.logs || []).length
+          ? w.logs.map(l => `
+              <tr>
+                <td>${l.date} ${l.time || ''}</td>
+                <td>${l.type}</td>
+                <td>${l.note || '—'}</td>
+                <td><strong>${fmtDual(l.amountUsd || 0)}</strong></td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="4" style="text-align:center;color:#64748b;">لا توجد حركات مسجلة لهذا العامل بعد</td></tr>`;
+
+        const waMsg = `كشف حساب العامل: ${w.name}\nمعمل الليث لتصنيع المفروشات (${WORKSHOP_WA})\nالأسبوعية: ${fmtDual(s.weeklyUsd)}\nالسلف والدفعات: ${fmtDual(s.advancesUsd)}\nالرصيد المتبقي: ${fmtDual(s.netUsd)}`;
+
+        document.getElementById('stModalBody').innerHTML = `
+          <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a target="_blank" rel="noopener noreferrer" href="https://wa.me/${WORKSHOP_WA}?text=${encodeURIComponent(waMsg)}" class="btn btn-sm btn-primary">📲 إرسال الكشف عبر واتساب (${WORKSHOP_WA})</a>
+          </div>
+          <table>
+            <thead>
+              <tr><th>التاريخ والوقت</th><th>النوع</th><th>الملاحظة</th><th>القيمة</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+        document.getElementById('statementModal').classList.add('open');
+      }
+
+      document.getElementById('fxRateInput').addEventListener('change', (e) => {
+        const v = Number(e.target.value || 15000);
+        if (v > 0) {
+          state.fxRate = v;
+          saveStateAndSync();
+          renderAll();
+          showToast(`تم تحديث سعر الصرف: 1$ = ${v.toLocaleString('en-US')} ل.س`);
+        }
+      });
+
+      document.getElementById('toggleDisplayCurrencyBtn').addEventListener('click', () => {
+        state.displayCurrency = state.displayCurrency === 'SYP' ? 'USD' : 'SYP';
+        saveStateAndSync();
+        renderAll();
+      });
+
+      document.getElementById('txCurSypBtn').addEventListener('click', () => {
+        state.txCurrency = 'SYP';
+        document.getElementById('txCurSypBtn').classList.add('active');
+        document.getElementById('txCurUsdBtn').classList.remove('active');
+        updateFormCalculations();
+      });
+
+      document.getElementById('txCurUsdBtn').addEventListener('click', () => {
+        state.txCurrency = 'USD';
+        document.getElementById('txCurUsdBtn').classList.add('active');
+        document.getElementById('txCurSypBtn').classList.remove('active');
+        updateFormCalculations();
+      });
+
+      document.querySelectorAll('#txTypePills .type-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#txTypePills .type-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.txType = btn.dataset.txtype;
+          updateFormCalculations();
+        });
+      });
+
+      document.getElementById('txWorkerSelect').addEventListener('change', updateFormCalculations);
+      document.getElementById('txAmountInput').addEventListener('input', updateFormCalculations);
+
+      document.getElementById('quickTxForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const w = state.workers.find(x => x.id === document.getElementById('txWorkerSelect').value);
+        if (!w) return;
+        const rawVal = Number(document.getElementById('txAmountInput').value || 0);
+        if (rawVal <= 0 && state.txType !== 'settle') {
+          showToast('أدخل القيمة أو المبلغ أولاً');
+          return;
+        }
+
+        const n = nowFormatted();
+        const rate = Math.max(1, Number(state.fxRate || 15000));
+        const s = calcWorkerSummary(w);
+        const note = document.getElementById('txNoteInput').value.trim();
+
+        let amountUsd = 0;
+        let hours = 0;
+        let days = 0;
+
+        if (state.txType === 'hours') {
+          hours = rawVal;
+          amountUsd = Number((hours * s.hourRateUsd).toFixed(2));
+        } else if (state.txType === 'absence_day') {
+          days = rawVal || 1;
+          amountUsd = Number((days * s.dayRateUsd).toFixed(2));
+        } else if (state.txType === 'settle') {
+          amountUsd = rawVal > 0 ? (state.txCurrency === 'SYP' ? rawVal / rate : rawVal) : Math.max(0, s.netUsd);
+        } else {
+          amountUsd = Number((state.txCurrency === 'SYP' ? rawVal / rate : rawVal).toFixed(2));
+        }
+
+        if (!Array.isArray(w.logs)) w.logs = [];
+        w.logs.unshift({
+          id: 'TX-' + Date.now(),
+          date: n.dateStr,
+          time: n.timeStr,
+          type: state.txType,
+          hours,
+          days,
+          amountUsd,
+          note: note || (state.txType === 'advance' ? 'سلفة / دفعة نقدية' : state.txType === 'hours' ? `دوام ${hours} ساعة` : state.txType === 'absence_day' ? `غياب ${days} يوم` : 'تسكير حساب')
+        });
+
+        saveStateAndSync();
+        document.getElementById('txAmountInput').value = '';
+        document.getElementById('txNoteInput').value = '';
+        renderAll();
+        showToast(`✓ تم تسجيل الحركة لـ ${w.name} وتحديث الرصيد`);
+      });
+
+      document.getElementById('addWorkerQuickBtn').addEventListener('click', () => {
+        document.getElementById('addWorkerModal').classList.add('open');
+      });
+      document.getElementById('closeAddWorkerBtn').addEventListener('click', () => {
+        document.getElementById('addWorkerModal').classList.remove('open');
+      });
+      document.getElementById('addWorkerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('nwName').value.trim();
+        const phone = document.getElementById('nwPhone').value.trim();
+        const weeklyRaw = Number(document.getElementById('nwWeekly').value || 0);
+        const cur = document.getElementById('nwCurrency').value;
+        const weeklyUsd = cur === 'SYP' ? Number((weeklyRaw / Math.max(1, state.fxRate)).toFixed(2)) : weeklyRaw;
+        if (!name) return;
+
+        const newW = {
+          id: 'W-' + Date.now(),
+          name,
+          phone,
+          weeklyUsd,
+          daysPerWeek: 6,
+          hoursPerDay: 8,
+          logs: []
+        };
+        state.workers.push(newW);
+        state.selectedWorkerId = newW.id;
+        saveStateAndSync();
+        e.target.reset();
+        document.getElementById('addWorkerModal').classList.remove('open');
+        renderAll();
+        showToast(`تمت إضافة العامل ${name}`);
+      });
+
+      document.addEventListener('click', (e) => {
+        const stBtn = e.target.closest('[data-open-st]');
+        if (stBtn) openStatementModal(stBtn.dataset.openSt);
+      });
+
+      document.getElementById('closeStModalBtn').addEventListener('click', () => {
+        document.getElementById('statementModal').classList.remove('open');
+      });
+
+      loadState();
+      renderAll();
+      setInterval(updateFormCalculations, 30000);
+      pullFromSupabaseIfNewer();
+    })();
+  </script>
+</body>
+</html>
