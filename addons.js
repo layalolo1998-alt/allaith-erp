@@ -179,7 +179,7 @@
     wrap.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
         <div style="font-weight:bold;color:#fbbf24;font-size:15px;">⏱️ حاسبة الدوام السريعة (بالساعات والليرة السورية)</div>
-        <div style="font-size:12px;color:#94a3b8;">مستقلة عن الدولار وسعر الصرف</div>
+        <div style="font-size:12px;color:#94a3b8;">حساب وتاريخ ووقت أوتوماتيكي</div>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
@@ -249,11 +249,12 @@
         typeSel.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (valInput) {
-        valInput.value = data.hours;
+        valInput.value = data.total;
         valInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
       if (noteInput) {
-        noteInput.value = `دوام من ${data.tIn} إلى ${data.tOut} (${data.total.toLocaleString('en-US')} ل.س)`;
+        noteInput.value = `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})`;
+        noteInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
 
@@ -578,7 +579,7 @@
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + عملة لكل حركة + حماية تعديل العامل === */
+/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة === */
 (function () {
   'use strict';
 
@@ -607,6 +608,7 @@
     const yyyy = now.getFullYear();
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
+    const isoDate = `${yyyy}-${mm}-${dd}`;
     let hours = now.getHours();
     const mins = String(now.getMinutes()).padStart(2, '0');
     const period = hours >= 12 ? 'م' : 'ص';
@@ -614,9 +616,20 @@
     const hh = String(hours).padStart(2, '0');
     return {
       dayDate: `${dayName} ${yyyy}/${mm}/${dd}`,
+      isoDate,
       time: `${hh}:${mins} ${period}`,
       full: `${dayName} ${yyyy}/${mm}/${dd} — ${hh}:${mins} ${period}`
     };
+  }
+
+  function syncFormDateAutomatically() {
+    const stamp = formatNowArabic();
+    document.querySelectorAll('input[type="date"]').forEach(inp => {
+      if (!inp.dataset.laithAutoDate && inp.value !== stamp.isoDate) {
+        inp.value = stamp.isoDate;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
   }
 
   function formatAmount(amount, currency) {
@@ -767,6 +780,7 @@
   }
 
   function renderStatementWidget() {
+    syncFormDateAutomatically();
     const found = findVisiblePersonalSection();
     const existingBox = document.getElementById('laithDetailedStatementBox');
 
@@ -788,6 +802,7 @@
     }
 
     const canEdit = isLoggedInAsAdmin();
+    const stamp = formatNowArabic();
 
     let box = existingBox;
     if (!box) {
@@ -854,9 +869,9 @@
             <option value="SYP" ${currency === 'SYP' ? 'selected' : ''}>ليرة سورية (ل.س)</option>
             <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
           </select>
-          <input id="laithLogAmount" type="number" step="any" placeholder="القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثال دفعة وسط الأسبوع)" class="inp" style="padding:7px;border-radius:8px;" />
-          <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل بالوقت الحالي</button>
+          <input id="laithLogAmount" type="number" step="any" placeholder="المبلغ / القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً دفعة وسط الأسبوع)" class="inp" style="padding:7px;border-radius:8px;" />
+          <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل أوتوماتيكي (${stamp.time})</button>
         </div>
       `
       : `<div style="margin-bottom:10px;font-size:12px;color:#94a3b8;">🔒 عرض كشف الحساب الخاص بك فقط (إضافة وتعديل الحركات متاحة للإدارة فقط)</div>`;
@@ -865,7 +880,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
           <div style="font-weight:bold;color:#fbbf24;font-size:15px;">📑 الكشف التفصيلي باليوم والساعة (${info.name})</div>
-          <div style="font-size:12px;color:#94a3b8;">الرصيد الصافي المسجل: <strong style="color:#38bdf8;">${formatTotalsByCurrency(logs, currency)}</strong></div>
+          <div style="font-size:12px;color:#94a3b8;">الرصيد الصافي المحدّث تلقائياً: <strong style="color:#38bdf8;">${formatTotalsByCurrency(logs, currency)}</strong> • ${stamp.dayDate}</div>
         </div>
         ${currencyControlsHtml}
       </div>
@@ -954,7 +969,7 @@
       const typeText = typeSel && typeSel.options[typeSel.selectedIndex]
         ? typeSel.options[typeSel.selectedIndex].text.trim()
         : 'حركة دوام / أجر';
-      const isNegative = /خصم|غياب|سحب|تسكير/.test(typeText);
+      const isNegative = /خصم|غياب|سحب|تسكير|دفعة/.test(typeText);
       addWorkerLog(info.name, {
         type: typeText,
         note: noteInput ? noteInput.value.trim() : '',
