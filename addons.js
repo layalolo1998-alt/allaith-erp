@@ -265,13 +265,14 @@
   mountLaithWorkerCalc();
 })();
 
-/* === خيار "تحكم كامل (أدمن)" داخل فورم إضافة / تعديل عامل أو نجار + إدارة صلاحيات الأدمن === */
+/* === خيار "تحكم كامل (أدمن)" داخل فورم إضافة / تعديل عامل أو نجار + تهيئة حساب العامل عند الحفظ === */
 (function () {
   'use strict';
 
   const BASE_ADMINS = ['أبو ليث', 'أبو قصي'];
   const CUSTOM_ADMINS_KEY = 'laith_custom_full_admins';
   const CUSTOM_CREDS_KEY = 'laith_custom_admin_creds';
+  const WORKER_PROFILES_KEY = 'laith_worker_profiles_map';
 
   function getCustomAdmins() {
     try {
@@ -297,6 +298,20 @@
         localStorage.setItem(CUSTOM_CREDS_KEY, JSON.stringify(creds));
       } catch (_) {}
     }
+  }
+
+  function saveWorkerProfile(name, phone, weekly) {
+    const cleanName = (name || '').trim();
+    if (!cleanName) return;
+    try {
+      const map = JSON.parse(localStorage.getItem(WORKER_PROFILES_KEY) || '{}');
+      map[cleanName] = {
+        phone: (phone || '').trim(),
+        weekly: Number(weekly) || 0,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(WORKER_PROFILES_KEY, JSON.stringify(map));
+    } catch (_) {}
   }
 
   function getAllAdmins() {
@@ -394,46 +409,49 @@
       (i.placeholder || '').includes('1111') ||
       (i.previousElementSibling && (i.previousElementSibling.textContent || '').includes('كلمة السر الخاصة به'))
     );
-    return { nameInp, phoneInp, passInp };
+    const weeklyInp = inputs.find(i =>
+      i.type === 'number' &&
+      i.previousElementSibling &&
+      (i.previousElementSibling.textContent || '').includes('أسبوع')
+    );
+    return { nameInp, phoneInp, passInp, weeklyInp };
   }
 
   function mountFullAdminCheckbox() {
-    if (document.getElementById('laithFullAdminToggleWrap')) return;
+    if (!document.getElementById('laithFullAdminToggleWrap')) {
+      const permsHeading = Array.from(document.querySelectorAll('h2,h3,h4,div,label,p')).find(el =>
+        el.children.length === 0 && (el.textContent || '').includes('الأقسام والصلاحيات المسموحة له')
+      );
+      if (permsHeading && permsHeading.parentElement) {
+        const container = permsHeading.parentElement;
+        const wrap = document.createElement('div');
+        wrap.id = 'laithFullAdminToggleWrap';
+        wrap.style.cssText =
+          'margin-top:12px;padding:10px 12px;border-radius:10px;background:#1e1b0b;border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
 
-    const permsHeading = Array.from(document.querySelectorAll('h2,h3,h4,div,label,p')).find(el =>
-      el.children.length === 0 && (el.textContent || '').includes('الأقسام والصلاحيات المسموحة له')
-    );
-    if (!permsHeading) return;
+        wrap.innerHTML = `
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fbbf24;font-weight:bold;font-size:14px;margin:0;">
+            <input id="laithFullAdminCheckbox" type="checkbox" style="width:18px;height:18px;accent-color:#f59e0b;cursor:pointer;" />
+            <span>⚡ تحكم كامل (أدمن)</span>
+          </label>
+          <span style="font-size:12px;color:#fcd34d;">يفعّل كل الصلاحيات ويمنح صلاحيات أدمن كاملة للشخص</span>
+        `;
 
-    const container = permsHeading.parentElement;
-    if (!container) return;
+        container.appendChild(wrap);
 
-    const wrap = document.createElement('div');
-    wrap.id = 'laithFullAdminToggleWrap';
-    wrap.style.cssText =
-      'margin-top:12px;padding:10px 12px;border-radius:10px;background:#1e1b0b;border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
-
-    wrap.innerHTML = `
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fbbf24;font-weight:bold;font-size:14px;margin:0;">
-        <input id="laithFullAdminCheckbox" type="checkbox" style="width:18px;height:18px;accent-color:#f59e0b;cursor:pointer;" />
-        <span>⚡ تحكم كامل (أدمن)</span>
-      </label>
-      <span style="font-size:12px;color:#fcd34d;">يفعّل كل الصلاحيات ويمنح صلاحيات أدمن كاملة للشخص</span>
-    `;
-
-    container.appendChild(wrap);
-
-    const chk = document.getElementById('laithFullAdminCheckbox');
-    chk.addEventListener('change', () => {
-      if (!chk.checked) return;
-      const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]')).filter(c => c !== chk);
-      checkboxes.forEach(c => {
-        if (!c.checked) {
-          c.checked = true;
-          c.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      });
-    });
+        const chk = document.getElementById('laithFullAdminCheckbox');
+        chk.addEventListener('change', () => {
+          if (!chk.checked) return;
+          const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]')).filter(c => c !== chk);
+          checkboxes.forEach(c => {
+            if (!c.checked) {
+              c.checked = true;
+              c.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        });
+      }
+    }
 
     const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
       (b.textContent || '').includes('حفظ بيانات العامل')
@@ -441,14 +459,16 @@
     if (saveBtn && !saveBtn.dataset.laithAdminHook) {
       saveBtn.dataset.laithAdminHook = '1';
       saveBtn.addEventListener('click', () => {
+        const { nameInp, phoneInp, passInp, weeklyInp } = findWorkerFormInputs();
+        const wName = nameInp ? nameInp.value : '';
+        const wPhone = phoneInp ? phoneInp.value : '';
+        const wWeekly = weeklyInp ? weeklyInp.value : 0;
+        saveWorkerProfile(wName, wPhone, wWeekly);
+
         const box = document.getElementById('laithFullAdminCheckbox');
-        if (!box || !box.checked) return;
-        const { nameInp, phoneInp, passInp } = findWorkerFormInputs();
-        addCustomAdmin(
-          nameInp ? nameInp.value : '',
-          phoneInp ? phoneInp.value : '',
-          passInp ? passInp.value : ''
-        );
+        if (box && box.checked) {
+          addCustomAdmin(wName, wPhone, passInp ? passInp.value : '');
+        }
       });
     }
   }
