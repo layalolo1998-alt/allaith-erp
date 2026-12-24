@@ -650,6 +650,18 @@
     return { heading, scope: document.body };
   }
 
+  function findWideCardAnchor(heading) {
+    let cur = heading;
+    for (let i = 0; i < 5 && cur && cur.parentElement; i++) {
+      const rect = cur.getBoundingClientRect();
+      if (rect.width >= window.innerWidth * 0.65 && cur.parentElement) {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return heading.parentElement || heading;
+  }
+
   function detectActiveAccountInfo(scope) {
     const rawLines = (scope.innerText || '')
       .split('\n')
@@ -748,10 +760,7 @@
       return;
     }
 
-    const anchor = Array.from(document.querySelectorAll('div,p,span')).find(el =>
-      el.children.length === 0 && (el.textContent || '').includes('لا توجد حركات مسجلة بعد') && isElementVisible(el)
-    );
-
+    const anchor = findWideCardAnchor(found.heading);
     if (!anchor || !anchor.parentElement) {
       if (existingBox) existingBox.remove();
       return;
@@ -807,7 +816,7 @@
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
         <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
           <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
           <option value="دوام / ساعات">دوام / ساعات (+)</option>
