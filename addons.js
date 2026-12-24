@@ -493,7 +493,6 @@
   }
 
   function stepBackInsideApp() {
-    // 1. إغلاق أي نافذة أو مودال مفتوح
     const visiblePopups = Array.from(document.querySelectorAll('[role="dialog"], .modal.show, .modal.open, .drawer.open'))
       .filter(isVis);
 
@@ -508,7 +507,6 @@
       return;
     }
 
-    // 2. إغلاق أي زر إغلاق أو عودة صريح ظاهر داخل الشاشة
     const explicitClose = Array.from(document.querySelectorAll('button, [role="button"], a')).find(el => {
       if (el.id === 'laithBackBtn' || !isVis(el)) return false;
       const t = (el.textContent || '').trim();
@@ -519,7 +517,6 @@
       return;
     }
 
-    // 3. إذا كنا بقسم فرعي وفي زر "الصفحة الرئيسية" ظاهر، نرجع للصفحة الرئيسية داخل التطبيق
     const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
       if (!isVis(el)) return false;
       const t = (el.textContent || '').trim();
@@ -581,7 +578,7 @@
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + اختيار عملة الحساب (ل.س أو $) + حماية تعديل العامل === */
+/* === كشف كامل باليوم والساعة + عملة لكل حركة + حماية تعديل العامل === */
 (function () {
   'use strict';
 
@@ -696,13 +693,13 @@
 
   function getWorkerCurrency(workerName) {
     const map = loadJson(CURRENCY_MAP_KEY, {});
-    return map[workerName] || 'USD';
+    return map[workerName] || 'SYP';
   }
 
   function setWorkerCurrency(workerName, currency) {
     if (!workerName) return;
     const map = loadJson(CURRENCY_MAP_KEY, {});
-    map[workerName] = currency === 'SYP' ? 'SYP' : 'USD';
+    map[workerName] = currency === 'USD' ? 'USD' : 'SYP';
     saveJson(CURRENCY_MAP_KEY, map);
   }
 
@@ -729,13 +726,26 @@
     saveJson(LOGS_MAP_KEY, logsMap);
   }
 
+  function formatTotalsByCurrency(logs, baseCurrency) {
+    const totals = logs.reduce((acc, item) => {
+      const cur = item.currency || baseCurrency;
+      acc[cur] = (acc[cur] || 0) + (Number(item.amount) || 0);
+      return acc;
+    }, {});
+
+    const parts = [];
+    if (totals.SYP !== undefined) parts.push(formatAmount(totals.SYP, 'SYP'));
+    if (totals.USD !== undefined) parts.push(formatAmount(totals.USD, 'USD'));
+    if (!parts.length) parts.push(formatAmount(0, baseCurrency));
+    return parts.join(' | ');
+  }
+
   function buildWhatsappText(info, currency, logs) {
-    const net = logs.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
     const stamp = formatNowArabic();
     const lines = [
       '📋 *كشف حساب وأجرة شخصية*',
       `*الاسم:* ${info.name}${info.phone ? ` | *الرقم:* ${info.phone}` : ''}`,
-      `*عملة الحساب:* ${currency === 'SYP' ? 'ليرة سورية (ل.س)' : 'دولار ($)'}`,
+      `*العملة الأساسية:* ${currency === 'USD' ? 'دولار ($)' : 'ليرة سورية (ل.س)'}`,
       `*تاريخ الكشف:* ${stamp.full}`,
       '────────────────────'
     ];
@@ -751,7 +761,7 @@
     }
 
     lines.push('────────────────────');
-    lines.push(`💰 *الرصيد الصافي المتبقي:* *${formatAmount(net, currency)}*`);
+    lines.push(`💰 *الرصيد الصافي المتبقي:* *${formatTotalsByCurrency(logs, currency)}*`);
     lines.push('معمل الليث لتصنيع المفروشات — دمشق / جرمانا');
     return lines.join('\n');
   }
@@ -793,15 +803,20 @@
 
     const currency = getWorkerCurrency(info.name);
     const logs = getWorkerLogs(info.name);
-    let running = 0;
+
+    const runByCur = { SYP: 0, USD: 0 };
     const rowsWithBalance = [...logs].reverse().map(item => {
-      running += Number(item.amount) || 0;
-      return { ...item, balanceAfter: running };
+      const cur = item.currency || currency;
+      runByCur[cur] = (runByCur[cur] || 0) + (Number(item.amount) || 0);
+      return {
+        ...item,
+        cur,
+        balanceText: formatAmount(runByCur[cur], cur)
+      };
     }).reverse();
 
     const rowsHtml = rowsWithBalance.length
       ? rowsWithBalance.map(r => {
-          const cur = r.currency || currency;
           const amtNum = Number(r.amount) || 0;
           const amtColor = amtNum < 0 ? '#f87171' : '#34d399';
           return `
@@ -809,8 +824,8 @@
               <td style="padding:8px 6px;font-size:12px;color:#e2e8f0;white-space:nowrap;">${r.dayDate}</td>
               <td style="padding:8px 6px;font-size:12px;color:#fbbf24;white-space:nowrap;">${r.time}</td>
               <td style="padding:8px 6px;font-size:12px;color:#f8fafc;">${r.type}${r.note ? `<div style="font-size:11px;color:#94a3b8;">${r.note}</div>` : ''}</td>
-              <td style="padding:8px 6px;font-size:12px;font-weight:bold;color:${amtColor};white-space:nowrap;">${formatAmount(amtNum, cur)}</td>
-              <td style="padding:8px 6px;font-size:12px;font-weight:bold;color:#38bdf8;white-space:nowrap;">${formatAmount(r.balanceAfter, cur)}</td>
+              <td style="padding:8px 6px;font-size:12px;font-weight:bold;color:${amtColor};white-space:nowrap;">${formatAmount(amtNum, r.cur)}</td>
+              <td style="padding:8px 6px;font-size:12px;font-weight:bold;color:#38bdf8;white-space:nowrap;">${r.balanceText}</td>
             </tr>
           `;
         }).join('')
@@ -819,24 +834,28 @@
     const currencyControlsHtml = canEdit
       ? `
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="font-size:12px;color:#cbd5e1;">عملة الحساب:</span>
+          <span style="font-size:12px;color:#cbd5e1;">العملة الأساسية:</span>
           <button id="laithCurSypBtn" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;font-weight:bold;cursor:pointer;background:${currency === 'SYP' ? '#f59e0b' : '#0f172a'};color:${currency === 'SYP' ? '#020617' : '#fbbf24'};">ل.س</button>
           <button id="laithCurUsdBtn" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;font-weight:bold;cursor:pointer;background:${currency === 'USD' ? '#f59e0b' : '#0f172a'};color:${currency === 'USD' ? '#020617' : '#fbbf24'};">$</button>
         </div>
       `
-      : `<div style="font-size:12px;color:#cbd5e1;background:#0f172a;padding:5px 10px;border-radius:8px;border:1px solid #334155;">عملة الحساب: <strong>${currency === 'SYP' ? 'ل.س' : '$'}</strong></div>`;
+      : `<div style="font-size:12px;color:#cbd5e1;background:#0f172a;padding:5px 10px;border-radius:8px;border:1px solid #334155;">العملة الأساسية: <strong>${currency === 'USD' ? '$' : 'ل.س'}</strong></div>`;
 
     const addControlsHtml = canEdit
       ? `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:12px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;">
           <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
             <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
             <option value="دوام / ساعات">دوام / ساعات (+)</option>
             <option value="سحب / دفعة">سحب / دفعة (-)</option>
             <option value="غياب / خصم">غياب / خصم (-)</option>
           </select>
-          <input id="laithLogAmount" type="number" step="any" placeholder="${currency === 'SYP' ? 'القيمة بالليرة (مثال 50000)' : 'القيمة بالدولار (مثال 20)'}" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (اختياري)" class="inp" style="padding:7px;border-radius:8px;" />
+          <select id="laithLogCurrency" class="inp" style="padding:7px;border-radius:8px;">
+            <option value="SYP" ${currency === 'SYP' ? 'selected' : ''}>ليرة سورية (ل.س)</option>
+            <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
+          </select>
+          <input id="laithLogAmount" type="number" step="any" placeholder="القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثال دفعة وسط الأسبوع)" class="inp" style="padding:7px;border-radius:8px;" />
           <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل بالوقت الحالي</button>
         </div>
       `
@@ -846,7 +865,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
           <div style="font-weight:bold;color:#fbbf24;font-size:15px;">📑 الكشف التفصيلي باليوم والساعة (${info.name})</div>
-          <div style="font-size:12px;color:#94a3b8;">${canEdit ? 'تحكم بعملة الحساب وتسجيل الحركات باليوم والساعة' : 'سجل الحركات والأجور الموثق باليوم والساعة'}</div>
+          <div style="font-size:12px;color:#94a3b8;">الرصيد الصافي المسجل: <strong style="color:#38bdf8;">${formatTotalsByCurrency(logs, currency)}</strong></div>
         </div>
         ${currencyControlsHtml}
       </div>
@@ -885,6 +904,7 @@
       };
       document.getElementById('laithAddLogBtn').onclick = () => {
         const typeVal = document.getElementById('laithLogType').value;
+        const entryCur = document.getElementById('laithLogCurrency').value === 'USD' ? 'USD' : 'SYP';
         const rawAmt = Number(document.getElementById('laithLogAmount').value) || 0;
         const noteVal = (document.getElementById('laithLogNote').value || '').trim();
         if (!rawAmt) return;
@@ -894,7 +914,7 @@
           type: typeVal,
           note: noteVal,
           amount: signedAmt,
-          currency
+          currency: entryCur
         });
         renderStatementWidget();
       };
