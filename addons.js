@@ -156,14 +156,14 @@
   const appleIcon = document.getElementById('pwaAppleIcon');
   if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
 })();
- /* === حاسبة دوام العمال بالساعات والليرة السورية (مستقلة داخل addons.js) === */
+
+/* === حاسبة دوام العمال بالساعات والليرة السورية (مستقلة داخل addons.js) === */
 (function () {
   'use strict';
 
   function mountLaithWorkerCalc() {
     if (document.getElementById('laithWorkerCalcWidget')) return;
 
-    // نحاول نلاقي فورم العمال أو قسم بوابة العمال
     const target =
       document.getElementById('payrollActionForm') ||
       Array.from(document.querySelectorAll('h2,h3,div,section')).find(el =>
@@ -227,7 +227,7 @@
       if (mins < 0) mins += 1440;
       const hours = Number((mins / 60).toFixed(2));
       const dayPay = weekly / days;
-      const hourPay = dayPay / 9; // على أساس دوام قياسي 9 ساعات
+      const hourPay = dayPay / 9;
       const total = Math.round(hours * hourPay);
 
       elRes.textContent = `المدة: ${hours} ساعة | المستحق اليوم: ${total.toLocaleString('en-US')} ل.س`;
@@ -263,28 +263,24 @@
   setInterval(mountLaithWorkerCalc, 800);
   mountLaithWorkerCalc();
 })();
-   /* === حماية بوابة العمال: إخفاء الحاسبة وفورم التسجيل وحسابات الآخرين عن غير الأدمن === */
+
+/* === حماية بوابة العمال: إخفاء الحاسبة وفورم التسجيل وحسابات الآخرين عن غير الأدمن === */
 (function () {
   'use strict';
 
   function isAdminUser() {
-    // يتحقق من اسم المستخدم الظاهر بالشريط العلوي أو في التخزين المحلي
     const bodyText = document.body ? document.body.innerText : '';
     const admins = ['أبو ليث', 'أبو قصي'];
-const adminHint = admins.some(name => bodyText.includes(name));
-    return adminHint;
+    return admins.some(name => bodyText.includes(name));
   }
 
   function getCurrentWorkerName() {
-    // يحاول قراءة اسم العامل المسجّل دخول من الشريط العلوي إن وُجد
     const pill = document.querySelector('#currentUserBadge, .user-badge, [data-user-name]');
     return pill ? pill.textContent.trim() : '';
   }
 
   function applyWorkerPrivacy() {
     const isAdmin = isAdminUser();
-
-    // 1. الحاسبة الصفراء وفورم تسجيل الدوام
     const calcWidget = document.getElementById('laithWorkerCalcWidget');
     const actionForm = document.getElementById('payrollActionForm');
 
@@ -292,7 +288,6 @@ const adminHint = admins.some(name => bodyText.includes(name));
       if (calcWidget) calcWidget.style.display = 'none';
       if (actionForm) actionForm.style.display = 'none';
 
-      // 2. إخفاء بطاقات باقي العمال إذا أمكن تحديد اسم العامل
       const myName = getCurrentWorkerName();
       if (myName) {
         document.querySelectorAll('#payrollCards .card, #payrollWorkersList > div, .worker-card').forEach(card => {
@@ -309,43 +304,22 @@ const adminHint = admins.some(name => bodyText.includes(name));
   setInterval(applyWorkerPrivacy, 700);
   applyWorkerPrivacy();
 })();
-/* === حفظ تسجيل الدخول (الاسم + كلمة السر) محلياً لتسهيل الدخول === */
-(function () {
-  'use strict';
-  const STORAGE_KEY_USER = 'laith_saved_login_user';
-  const STORAGE_KEY_PASS = 'laith_saved_login_pass';
 
-  function setupAutoFillLogin() {
-    const userInp = document.querySelector('input[placeholder*="أبو ليث"], input[type="text"], #loginUser, #loginName');
-    const passInp = document.querySelector('input[type="password"], input[placeholder*="كلمة السر"], #loginPass');
-    if (!userInp || !passInp) return;
-
-    // تعبئة البيانات المحفوظة مرة واحدة عند فتح صفحة الدخول
-    if (!passInp.dataset.autoFilled) {
-      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
-      const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
-      if (savedUser && !userInp.value) {
-        userInp.value = savedUser;
-        userInp.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (savedPass && !passInp.value) {
-        passInp.value = savedPass;
-        passInp.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      passInp.dataset.autoFilled = '1';
-    }
-/* === حفظ الاسم وكلمة السر (مع دعم لوحة الأرقام وتغيير النص) === */
+/* === حفظ الاسم وكلمة السر محلياً (مع دعم لوحة الأرقام وتغيير النص) === */
 (function () {
   'use strict';
   const STORAGE_KEY_USER = 'laith_saved_login_user';
   const STORAGE_KEY_PASS = 'laith_saved_login_pass';
 
   function updateRememberLabel() {
-    document.querySelectorAll('label, span, div').forEach(el => {
-      if (el.children.length === 0 && (el.textContent || '').trim() === 'حفظ الاسم فقط') {
-        el.textContent = 'حفظ الاسم وكلمة السر';
+    if (!document.body) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.includes('حفظ الاسم فقط')) {
+        node.nodeValue = node.nodeValue.replace('حفظ الاسم فقط', 'حفظ الاسم وكلمة السر');
       }
-    });
+    }
   }
 
   function findInputs() {
@@ -359,7 +333,6 @@ const adminHint = admins.some(name => bodyText.includes(name));
     const { userInp, passInp } = findInputs();
     if (!userInp || !passInp) return;
 
-    // تعبئة البيانات المحفوظة مرة واحدة
     if (!passInp.dataset.autoFilled) {
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
       const savedPass = localStorage.getItem(STORAGE_KEY_PASS);
@@ -376,7 +349,6 @@ const adminHint = admins.some(name => bodyText.includes(name));
       passInp.dataset.autoFilled = '1';
     }
 
-    // حفظ فوري عند أي تغيير بالحقول أو عند الضغط على لوحة الأرقام أو زر الدخول
     const saveNow = () => {
       if (userInp.value) localStorage.setItem(STORAGE_KEY_USER, userInp.value.trim());
       if (passInp.value) localStorage.setItem(STORAGE_KEY_PASS, passInp.value);
