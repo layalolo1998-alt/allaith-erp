@@ -1,17 +1,13 @@
 {
-  "name": "الليث لتصنيع المفروشات",
-  "short_name": "الليث للمفروشات",
-  "description": "معمل الليث لتصنيع المفروشات في جرمانا دمشق بإدارة أبو ليث",
-  "start_url": "./",
-  "scope": "./",
+  "background_color": "#ffffff",
+  "dir": "ltr",
   "display": "standalone",
-  "background_color": "#0b0d13",
-  "theme_color": "#f59e0b",
-  "icons": [
-    {
-      "src": "./1796909838570.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg"
-    }
-  ]
+  "name": "Al Laith Furniture",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "ALF",
+  "start_url": "/",
+  "theme_color": "#0b0d13",
+  "id": "com.allaitherp.app",
+  "description": "Custom furniture manufacturing ERP system for Al Laith Furniture"
 }
