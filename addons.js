@@ -632,7 +632,7 @@
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة === */
+/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية === */
 (function () {
   'use strict';
 
@@ -675,15 +675,50 @@
     };
   }
 
+  function formatIsoToArabicDayDate(isoDateStr) {
+    if (!isoDateStr) return formatNowArabic().dayDate;
+    const parts = String(isoDateStr).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return String(isoDateStr);
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const dayName = days[dt.getDay()] || '';
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${dayName} ${parts[0]}/${mm}/${dd}`;
+  }
+
+  // ✅ يملأ تاريخ اليوم فقط إذا الحقل فاضي أول مرة، ويحترم أي تاريخ تختاره من التقويم
   function syncFormDateAutomatically() {
     const stamp = formatNowArabic();
     document.querySelectorAll('input[type="date"]').forEach(inp => {
       if (inp.id === 'stStartDateInput') return;
-      if (!inp.dataset.laithAutoDate && inp.value !== stamp.isoDate) {
+      if (inp.dataset.laithUserPickedDate === '1') return;
+      if (!inp.value) {
         inp.value = stamp.isoDate;
         inp.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      if (!inp.dataset.laithPickHooked) {
+        inp.dataset.laithPickHooked = '1';
+        const markPicked = () => {
+          if (inp.value) inp.dataset.laithUserPickedDate = '1';
+        };
+        inp.addEventListener('change', markPicked);
+        inp.addEventListener('input', markPicked);
+      }
     });
+  }
+
+  // ✅ إضافة خيار "🎁 إكرامية / منحة إضافية" إلى قائمة نوع الحركة الرئيسية إذا لم يكن موجوداً
+  function ensureBonusOptionInMainSelect() {
+    const typeSel = document.getElementById('paTypeSelect');
+    if (!typeSel) return;
+    const exists = Array.from(typeSel.options).some(opt => opt.value === 'bonus');
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = 'bonus';
+      opt.textContent = '🎁 إكرامية / منحة إضافية';
+      typeSel.appendChild(opt);
+    }
   }
 
   function formatAmount(amount, currency) {
@@ -834,6 +869,7 @@
   }
 
   function renderStatementWidget() {
+    ensureBonusOptionInMainSelect();
     syncFormDateAutomatically();
     const found = findVisiblePersonalSection();
     const existingBox = document.getElementById('laithDetailedStatementBox');
@@ -916,6 +952,7 @@
           <select id="laithLogType" class="inp" style="padding:7px;border-radius:8px;">
             <option value="إنجاز / قطعة">إنجاز / قطعة (+)</option>
             <option value="دوام / ساعات">دوام / ساعات (+)</option>
+            <option value="إكرامية / منحة إضافية">🎁 إكرامية / منحة إضافية (+)</option>
             <option value="طلعة خارج المعمل">طلعة خارج المعمل (-)</option>
             <option value="سحب / دفعة">سحب / دفعة (-)</option>
             <option value="غياب / خصم">غياب / خصم (-)</option>
@@ -925,7 +962,7 @@
             <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
           </select>
           <input id="laithLogAmount" type="number" step="any" placeholder="المبلغ / القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً طلعة ساعة وربع)" class="inp" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً منحة أو يوم سابق)" class="inp" style="padding:7px;border-radius:8px;" />
           <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل أوتوماتيكي (${stamp.time})</button>
         </div>
       `
@@ -977,10 +1014,15 @@
         const entryCur = document.getElementById('laithLogCurrency').value === 'USD' ? 'USD' : 'SYP';
         const rawAmt = Number(document.getElementById('laithLogAmount').value) || 0;
         const noteVal = (document.getElementById('laithLogNote').value || '').trim();
+        const pickedDateInp = document.getElementById('paDateInput');
+        const chosenArabicDate = pickedDateInp && pickedDateInp.value
+          ? formatIsoToArabicDayDate(pickedDateInp.value)
+          : stamp.dayDate;
         if (!rawAmt) return;
         const isDeduction = typeVal.includes('سحب') || typeVal.includes('غياب') || typeVal.includes('طلعة');
         const signedAmt = isDeduction ? -Math.abs(rawAmt) : Math.abs(rawAmt);
         addWorkerLog(info.name, {
+          dayDate: chosenArabicDate,
           type: typeVal,
           note: noteVal,
           amount: signedAmt,
@@ -1020,6 +1062,7 @@
       const typeSel = document.getElementById('paTypeSelect');
       const startInp = document.getElementById('paStartTimeInput');
       const endInp = document.getElementById('paEndTimeInput');
+      const pickedDateInp = document.getElementById('paDateInput');
 
       const typeVal = typeSel ? typeSel.value : '';
       let numVal = Number(valInput && valInput.value) || 0;
@@ -1032,7 +1075,12 @@
         ? typeSel.options[typeSel.selectedIndex].text.trim()
         : 'حركة دوام / أجر';
       const isNegative = /خصم|غياب|سحب|تسكير|دفعة|طلعة/.test(typeText);
+      const chosenArabicDate = pickedDateInp && pickedDateInp.value
+        ? formatIsoToArabicDayDate(pickedDateInp.value)
+        : formatNowArabic().dayDate;
+
       addWorkerLog(info.name, {
+        dayDate: chosenArabicDate,
         type: typeText,
         note: noteInput ? noteInput.value.trim() : '',
         amount: isNegative ? -Math.abs(numVal) : Math.abs(numVal),
