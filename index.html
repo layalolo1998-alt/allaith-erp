@@ -2107,7 +2107,7 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) setTimeout(pushCloudNow, 150);
+          if (cloudPushQueued) setTimeout(pushCloudNow, 800);
         }
       }
 
@@ -2147,13 +2147,13 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) setTimeout(pushCloudNow, 150);
+          if (cloudPushQueued) setTimeout(pushCloudNow, 800);
         }
       }
 
       function scheduleCloudPush() {
         clearTimeout(cloudPushTimer);
-        cloudPushTimer = setTimeout(pushCloudNow, 150);
+        cloudPushTimer = setTimeout(pushCloudNow, 800);
       }
 
       function isAdminUser() {
