@@ -2097,7 +2097,7 @@
             },
             body: JSON.stringify([{
               id: SYNC_ROW_ID,
-              payload: { db: db, customLogo: safeLogo, posterPhotos: db.posterPhotos || {} },
+              payload: { db: db, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
           });
@@ -2940,7 +2940,7 @@
             ? `<div class="grid-2" style="margin-top:8px;">${UPHOLSTERY_STAGES.slice(1).map((st, idx) => `<button type="button" data-set-uphpct="${order.id}" data-pct="${st.pct}" data-stidx="${idx + 1}" class="btn btn-xs ${pct >= st.pct ? 'btn-emerald' : 'btn-ghost'}" style="justify-content:flex-start;">${st.label} (${st.pct}%)</button>`).join('')}</div>`
             : `<div class="grid-3" style="margin-top:8px;">${CARPENTRY_STAGES.slice(1).map(st => `<button type="button" data-set-pct="${order.id}" data-pct="${st.pct}" class="btn btn-xs ${pct >= st.pct ? 'btn-emerald' : 'btn-ghost'}">${st.pct}%</button>`).join('')}</div>`;
 
-                    const backOptions = Object.keys(STAGE_LABELS)
+          const backOptions = Object.keys(STAGE_LABELS)
             .filter(k => k !== wsKey && k !== 'delivered')
             .map(k => `<option value="${k}" ${order.previousStage === k ? 'selected' : ''}>${STAGE_LABELS[k]}</option>`)
             .join('');
@@ -3501,13 +3501,13 @@
           a.download = 'index.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
 
-        // ✅ حفظ صور الأيقونات ومزامنتها سحابياً
+        // ✅ حفظ صور الأيقونات ومزامنتها سحابياً بحجم خفيف وسريع
         document.getElementById('posterPhotoPickerInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (file && pendingPosterPhotoKey) {
             const reader = new FileReader();
             reader.onload = ev => {
-              compressImageDataUrl(ev.target.result, 520, 0.65, (compressed) => {
+              compressImageDataUrl(ev.target.result, 360, 0.50, (compressed) => {
                 savePosterPhotoForSection(pendingPosterPhotoKey, compressed);
                 pendingPosterPhotoKey = null;
                 renderLauncherGrid();
@@ -3774,7 +3774,7 @@
             return;
           }
 
-                    const revertBtn = e.target.closest('[data-revert-order]');
+          const revertBtn = e.target.closest('[data-revert-order]');
           if (revertBtn) {
             const oId = revertBtn.dataset.revertOrder;
             const o = db.orders.find(x => x.id === oId);
@@ -3791,7 +3791,6 @@
             }
             return;
           }
-
 
           const invAdj = e.target.closest('[data-inv-adj]');
           if (invAdj) {
