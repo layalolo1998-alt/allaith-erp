@@ -155,7 +155,7 @@
   if (appleIcon) appleIcon.setAttribute('href', './IMG-20261209-WA0001.jpg');
 })();
 
-/* === حاسبة دوام العمال بالساعات والليرة السورية (متوافقة مع الحضور والطلعات الخارجية) === */
+/* === حاسبة دوام العمال بالساعات والليرة السورية === */
 (function () {
   'use strict';
 
@@ -291,7 +291,7 @@
   mountLaithWorkerCalc();
 })();
 
-/* === خيار "تحكم كامل (أدمن)" داخل فورم إضافة / تعديل عامل أو نجار + تهيئة حساب العامل عند الحفظ === */
+/* === خيار "تحكم كامل (أدمن)" داخل فورم إضافة / تعديل عامل أو نجار === */
 (function () {
   'use strict';
 
@@ -522,11 +522,13 @@
     if (!document.body) return;
     document.querySelectorAll('a, button, div, span, p').forEach(el => {
       if (el.id === 'laithUpdateBar' || el.id === 'laithDetailedStatementBox' || el.id === 'laithBackBtn') return;
+      if (el.dataset.laithWaHidden === '1') return;
       const txt = (el.textContent || '').trim();
       if ((txt.includes('واتساب المعمل') || txt.includes('0936501473')) && txt.length < 70) {
         const target = el.closest('a, button') || el;
         target.style.setProperty('display', 'none', 'important');
         target.hidden = true;
+        target.dataset.laithWaHidden = '1';
       }
     });
   }
@@ -535,7 +537,7 @@
   hideWorkshopWhatsappBadge();
 })();
 
-/* === زر "رجوع" مدمج بلا تغطية أي نص ولا يخرج من البرنامج نهائياً === */
+/* === زر "رجوع" مدمج داخل شريط الأدوات === */
 (function () {
   'use strict';
 
@@ -632,7 +634,7 @@
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية + مجال الساعات === */
+/* === كشف كامل باليوم والساعة + إكرامية / منحة إضافية + ثبات التاريخ === */
 (function () {
   'use strict';
 
@@ -1121,7 +1123,7 @@
   renderStatementWidget();
 })();
 
-/* === حفظ الاسم وكلمة السر محلياً (مع دعم لوحة الأرقام وتغيير النص) === */
+/* === حفظ الاسم وكلمة السر محلياً === */
 (function () {
   'use strict';
   const STORAGE_KEY_USER = 'laith_saved_login_user';
@@ -1190,7 +1192,7 @@
   setupAutoFillLogin();
 })();
 
-/* === إصلاح مباشر لنافذة كشف الحساب: فترة الدوام + تعديل كل سطر + تعديل أي رقم بالحساب === */
+/* === تعديل سطور الكشف + فترة الدوام + تعديل أرقام الحساب + زر حذف === */
 (function () {
   'use strict';
 
@@ -1458,15 +1460,37 @@
         <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">ملاحظة</label>
         <input id="ldreNote" type="text" value="${String(base.note || '').replace(/"/g, '&quot;')}" class="inp" style="padding:6px 8px;font-size:12px;" />
       </div>
-      <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;">
-        <button id="ldreCancel" type="button" class="btn btn-xs btn-ghost">إلغاء</button>
-        <button id="ldreSave" type="button" class="btn btn-xs btn-emerald">✓ حفظ التعديل</button>
+      <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button id="ldreDelete" type="button" class="btn btn-xs" style="background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;">🗑️ حذف</button>
+        <div style="display:flex;gap:8px;">
+          <button id="ldreCancel" type="button" class="btn btn-xs btn-ghost">إلغاء</button>
+          <button id="ldreSave" type="button" class="btn btn-xs btn-emerald">✓ حفظ التعديل</button>
+        </div>
       </div>
     `;
 
     rowEl.insertAdjacentElement('afterend', box);
 
     document.getElementById('ldreCancel').onclick = () => box.remove();
+
+    document.getElementById('ldreDelete').onclick = () => {
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      }
+      const hiddenKey = 'laith_hidden_stmt_rows_' + workerName;
+      const hiddenArr = loadJson(hiddenKey, []);
+      const cleanSignature = String(initLabel || '').replace(/\s*[•|]\s*من\s+[^\s]+\s+إلى\s+[^\s]+/g, '').trim();
+      if (cleanSignature && !hiddenArr.includes(cleanSignature)) {
+        hiddenArr.push(cleanSignature);
+        saveJson(hiddenKey, hiddenArr);
+      }
+      logsMap[workerName] = list;
+      saveJson(LOGS_MAP_KEY, logsMap);
+      rowEl.style.display = 'none';
+      box.remove();
+      runStatementFix(true);
+    };
+
     document.getElementById('ldreSave').onclick = () => {
       let tVal = document.getElementById('ldreType').value.trim() || 'حركة';
       const aVal = Number(document.getElementById('ldreAmt').value) || 0;
@@ -1516,6 +1540,7 @@
 
     const logsMap = loadJson(LOGS_MAP_KEY, {});
     const savedList = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
+    const hiddenRows = loadJson('laith_hidden_stmt_rows_' + workerName, []);
 
     const candidates = Array.from(card.querySelectorAll('div')).filter(el => {
       if (el === card) return false;
@@ -1529,10 +1554,16 @@
     });
 
     candidates.forEach((rowEl, i) => {
+      const fullTxt = (rowEl.textContent || '').trim();
+      const isHidden = hiddenRows.some(h => h && fullTxt.includes(h));
+      if (isHidden) {
+        rowEl.style.display = 'none';
+        return;
+      }
+
       if (!forceReapply && rowEl.dataset.laithFixedRow === '1') return;
       rowEl.dataset.laithFixedRow = '1';
 
-      const fullTxt = (rowEl.textContent || '').trim();
       const rangeStr = extractTimeRange(fullTxt);
       const matched = savedList[i] || savedList.find(x => x.type && fullTxt.includes(String(x.type).split('•')[0].trim()));
 
@@ -1579,20 +1610,19 @@
     runStatementFix(false);
   };
 
-  if (document.body && typeof MutationObserver !== 'undefined') {
-    const obs = new MutationObserver(() => runStatementFix(false));
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-
+  window.__laithRunStatementFix = runStatementFix;
   runStatementFix(false);
 })();
 
-/* === منسّق استجابة خفيف يعتمد على المراقبة ومؤقت بطيء (كل 2500ms) === */
+/* === منسّق استجابة آمن بدون حلقة تعليق === */
 (function () {
   'use strict';
   let debounceTimer = null;
+  let isRunning = false;
 
-  function runFastLightSync() {
+  function runSafeLightSync() {
+    if (isRunning) return;
+    isRunning = true;
     try {
       if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
       if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
@@ -1602,23 +1632,38 @@
       if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
       if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
     } catch (_) {}
+    setTimeout(() => {
+      isRunning = false;
+    }, 80);
   }
 
-  function scheduleFastSync() {
+  function scheduleSafeSync() {
+    if (isRunning) return;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(runFastLightSync, 140);
+    debounceTimer = setTimeout(runSafeLightSync, 220);
   }
 
   if (document.body && typeof MutationObserver !== 'undefined') {
     const observer = new MutationObserver((mutations) => {
-      for (let i = 0; i < mutations.length; i++) {
-        const m = mutations[i];
-        if (m.target && m.target.id === 'laithDetailedStatementBox') return;
-      }
-      scheduleFastSync();
+      if (isRunning) return;
+      const relevant = mutations.some(m => {
+        const t = m.target;
+        if (!t) return false;
+        if (t.id === 'laithDetailedStatementBox' || t.id === 'laithDirectRowEditor' || t.id === 'laithDirectAccountEditor') return false;
+        if (t.closest && (t.closest('#laithDirectRowEditor') || t.closest('#laithDirectAccountEditor'))) return false;
+        return m.type === 'childList' && m.addedNodes.length > 0;
+      });
+      if (relevant) scheduleSafeSync();
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  setInterval(runFastLightSync, 2500);
+  document.addEventListener('click', (e) => {
+    const el = e.target;
+    if (!el) return;
+    const txt = (el.textContent || '').trim();
+    if (txt.includes('كشف حساب') || txt.includes('العمال') || txt.includes('الطلبيات') || txt.includes('المستودع') || el.id === 'laithDirectEditAccBtn') {
+      setTimeout(runSafeLightSync, 120);
+    }
+  }, true);
 })();
