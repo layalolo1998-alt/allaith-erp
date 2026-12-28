@@ -91,8 +91,8 @@
     }
   }
 
+  window.__laithBindCanvasAndEraser = bindCanvasAndEraser;
   bindCanvasAndEraser();
-  setInterval(bindCanvasAndEraser, 1000);
 })();
 
 (function () {
@@ -143,8 +143,8 @@
     } catch (_) {}
   }
 
-  setTimeout(checkForAppUpdate, 2000);
-  setInterval(checkForAppUpdate, 60000);
+  setTimeout(checkForAppUpdate, 5000);
+  setInterval(checkForAppUpdate, 180000);
 })();
 
 (function () {
@@ -279,7 +279,7 @@
         const startNote = stDate ? ` • بدء العمل ${stDate}` : '';
         noteInput.value = isOutPass
           ? `طلعة ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})${startNote}`
-          : `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})${startNote}`;
+          : `دوام ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})${startNote}`;
         noteInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
@@ -287,7 +287,7 @@
     calc();
   }
 
-  setInterval(mountLaithWorkerCalc, 800);
+  window.__laithMountWorkerCalc = mountLaithWorkerCalc;
   mountLaithWorkerCalc();
 })();
 
@@ -506,10 +506,10 @@
     }
   }
 
-  setInterval(() => {
+  window.__laithSyncAccessAndAdminBox = function () {
     applyAccessRules();
     mountFullAdminCheckbox();
-  }, 600);
+  };
   applyAccessRules();
   mountFullAdminCheckbox();
 })();
@@ -531,7 +531,7 @@
     });
   }
 
-  setInterval(hideWorkshopWhatsappBadge, 600);
+  window.__laithHideWaBadge = hideWorkshopWhatsappBadge;
   hideWorkshopWhatsappBadge();
 })();
 
@@ -628,11 +628,11 @@
     } catch (_) {}
   }
 
-  setInterval(mountBackButton, 1000);
+  window.__laithMountBackBtn = mountBackButton;
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية === */
+/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية + مجال الساعات === */
 (function () {
   'use strict';
 
@@ -687,7 +687,22 @@
     return `${dayName} ${parts[0]}/${mm}/${dd}`;
   }
 
-  // ✅ يملأ تاريخ اليوم فقط إذا الحقل فاضي أول مرة، ويحترم أي تاريخ تختاره من التقويم
+  function extractTimeRangeLabel(startTime, endTime, noteText) {
+    if (startTime && endTime) {
+      return ` (من ${startTime} إلى ${endTime})`;
+    }
+    const raw = String(noteText || '');
+    const mFromTo = raw.match(/من\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s+إلى\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
+    if (mFromTo) {
+      return ` (من ${mFromTo[1]} إلى ${mFromTo[2]})`;
+    }
+    const mInOut = raw.match(/إجا\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s*-\s*راح\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
+    if (mInOut) {
+      return ` (من ${mInOut[1]} إلى ${mInOut[2]})`;
+    }
+    return '';
+  }
+
   function syncFormDateAutomatically() {
     const stamp = formatNowArabic();
     document.querySelectorAll('input[type="date"]').forEach(inp => {
@@ -708,7 +723,6 @@
     });
   }
 
-  // ✅ إضافة خيار "🎁 إكرامية / منحة إضافية" إلى قائمة نوع الحركة الرئيسية إذا لم يكن موجوداً
   function ensureBonusOptionInMainSelect() {
     const typeSel = document.getElementById('paTypeSelect');
     if (!typeSel) return;
@@ -815,11 +829,15 @@
     const logsMap = loadJson(LOGS_MAP_KEY, {});
     const list = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
     const stamp = formatNowArabic();
+    const rangeSuffix = extractTimeRangeLabel(entry.startTime, entry.endTime, entry.note);
+    const baseType = entry.type || 'حركة مالية';
+    const finalType = (rangeSuffix && !baseType.includes('من ')) ? `${baseType}${rangeSuffix}` : baseType;
+
     list.unshift({
       id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       dayDate: entry.dayDate || stamp.dayDate,
       time: entry.time || stamp.time,
-      type: entry.type || 'حركة مالية',
+      type: finalType,
       note: entry.note || '',
       amount: Number(entry.amount) || 0,
       currency: entry.currency || getWorkerCurrency(workerName)
@@ -962,7 +980,7 @@
             <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
           </select>
           <input id="laithLogAmount" type="number" step="any" placeholder="المبلغ / القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً منحة أو يوم سابق)" class="inp" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً من 09:00 إلى 15:30)" class="inp" style="padding:7px;border-radius:8px;" />
           <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل أوتوماتيكي (${stamp.time})</button>
         </div>
       `
@@ -1078,22 +1096,27 @@
       const chosenArabicDate = pickedDateInp && pickedDateInp.value
         ? formatIsoToArabicDayDate(pickedDateInp.value)
         : formatNowArabic().dayDate;
+      const noteStr = noteInput ? noteInput.value.trim() : '';
+      const sTime = startInp ? startInp.value : '';
+      const eTime = endInp ? endInp.value : '';
 
       addWorkerLog(info.name, {
         dayDate: chosenArabicDate,
         type: typeText,
-        note: noteInput ? noteInput.value.trim() : '',
+        note: noteStr,
+        startTime: sTime,
+        endTime: eTime,
         amount: isNegative ? -Math.abs(numVal) : Math.abs(numVal),
         currency: getWorkerCurrency(info.name)
       });
-      setTimeout(renderStatementWidget, 200);
+      setTimeout(renderStatementWidget, 150);
     }, true);
   }
 
-  setInterval(() => {
+  window.__laithRefreshStatementAndHooks = function () {
     hookPayrollFormSubmissions();
     renderStatementWidget();
-  }, 1200);
+  };
   hookPayrollFormSubmissions();
   renderStatementWidget();
 })();
@@ -1163,6 +1186,439 @@
     });
   }
 
-  setInterval(setupAutoFillLogin, 600);
+  window.__laithSetupAutoFillLogin = setupAutoFillLogin;
   setupAutoFillLogin();
+})();
+
+/* === إصلاح مباشر لنافذة كشف الحساب: فترة الدوام + تعديل كل سطر + تعديل أي رقم بالحساب === */
+(function () {
+  'use strict';
+
+  const CURRENCY_MAP_KEY = 'laith_worker_currency_map';
+  const LOGS_MAP_KEY = 'laith_worker_statement_logs';
+
+  function loadJson(key, fallback) {
+    try {
+      const p = JSON.parse(localStorage.getItem(key) || 'null');
+      return p ?? fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function toEnDigits(str) {
+    return String(str || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  }
+
+  function parseClockToMins(timeStr) {
+    const cleaned = toEnDigits(timeStr).trim();
+    const isPm = /م|pm/i.test(cleaned);
+    const isAm = /ص|am/i.test(cleaned);
+    const m = cleaned.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    if (isNaN(h) || isNaN(min)) return null;
+    if (isPm && h < 12) h += 12;
+    if (isAm && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
+  function minsToHhMm(totalMins) {
+    const wrapped = ((totalMins % 1440) + 1440) % 1440;
+    return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+  }
+
+  function extractTimeRange(txt) {
+    const norm = toEnDigits(txt);
+    const m1 = norm.match(/من\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s+إلى\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
+    if (m1) return `من ${m1[1].trim()} إلى ${m1[2].trim()}`;
+
+    const m2 = norm.match(/إجا\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s*-\s*راح\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
+    if (m2) return `من ${m2[1].trim()} إلى ${m2[2].trim()}`;
+
+    const hrsM = norm.match(/(\d+(?:\.\d+)?)\s*س/);
+    const stampM = norm.match(/-\s*(\d{1,2}:\d{2}\s*(?:ص|م))/);
+    if (hrsM && stampM) {
+      const hVal = parseFloat(hrsM[1]);
+      const endM = parseClockToMins(stampM[1]);
+      if (!isNaN(hVal) && hVal > 0 && endM !== null) {
+        return `من ${minsToHhMm(endM - Math.round(hVal * 60))} إلى ${minsToHhMm(endM)}`;
+      }
+    }
+    return '';
+  }
+
+  function extractNumber(txt) {
+    const norm = toEnDigits(txt).replace(/,/g, '');
+    const m = norm.match(/-?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : 0;
+  }
+
+  function formatMoney(num, cur) {
+    const v = Number(num) || 0;
+    const sign = v < 0 ? '-' : '';
+    const abs = Math.abs(v).toLocaleString('en-US');
+    return cur === 'USD' ? `${sign}$${abs}` : `${sign}${abs} ل.س`;
+  }
+
+  function getWorkerNameFromModal(card) {
+    const h3 = card.querySelector('h3');
+    const raw = h3 ? (h3.textContent || '') : '';
+    const m = raw.match(/كشف حساب\s*:\s*(.+)/);
+    return m ? m[1].trim() : raw.replace(/📄|كشف حساب|:/g, '').trim();
+  }
+
+  function getWorkerCur(name) {
+    const map = loadJson(CURRENCY_MAP_KEY, {});
+    return map[name] || 'SYP';
+  }
+
+  function refreshSummaryNumbers(card, workerName) {
+    const logsMap = loadJson(LOGS_MAP_KEY, {});
+    const logs = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
+    if (!logs.length) return;
+
+    const cur = getWorkerCur(workerName);
+    let earned = 0;
+    let deduct = 0;
+    logs.forEach(item => {
+      const val = Number(item.amount) || 0;
+      if (val >= 0) earned += val;
+      else deduct += Math.abs(val);
+    });
+    const net = earned - deduct;
+
+    card.querySelectorAll('div, span, strong').forEach(el => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || '').trim();
+      if (t.includes('المستحق الكلي')) {
+        el.textContent = `المستحق الكلي: +${formatMoney(earned, cur)}`;
+      } else if (t.includes('الخصومات والدفعات')) {
+        el.textContent = `الخصومات والدفعات: -${formatMoney(deduct, cur)}`;
+      } else if ((t.includes('ل.س') || t.includes('$')) && el.parentElement && (el.parentElement.textContent || '').includes('الرصيد الصافي المتبقي')) {
+        el.textContent = formatMoney(net, cur);
+      }
+    });
+  }
+
+  function openAccountEditor(card, workerName) {
+    const oldBox = document.getElementById('laithDirectAccountEditor');
+    if (oldBox) {
+      oldBox.remove();
+      return;
+    }
+
+    const logsMap = loadJson(LOGS_MAP_KEY, {});
+    const logs = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
+    const cur = getWorkerCur(workerName);
+
+    let earned = 0;
+    let deduct = 0;
+    if (logs.length) {
+      logs.forEach(x => {
+        const v = Number(x.amount) || 0;
+        if (v >= 0) earned += v;
+        else deduct += Math.abs(v);
+      });
+    } else {
+      card.querySelectorAll('div, span, strong').forEach(el => {
+        if (el.children.length > 0) return;
+        const t = (el.textContent || '').trim();
+        if (t.includes('المستحق الكلي')) earned = Math.abs(extractNumber(t));
+        else if (t.includes('الخصومات والدفعات')) deduct = Math.abs(extractNumber(t));
+      });
+    }
+    const net = earned - deduct;
+
+    const box = document.createElement('div');
+    box.id = 'laithDirectAccountEditor';
+    box.style.cssText =
+      'padding:12px;border-radius:12px;background:#080d18;border:1.5px solid #fbbf24;color:#f8fafc;direction:rtl;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0;';
+
+    box.innerHTML = `
+      <div>
+        <label style="display:block;font-size:11px;color:#34d399;margin-bottom:3px;">المستحق الكلي (+)</label>
+        <input id="ldeEarned" type="number" step="any" value="${earned}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#fda4af;margin-bottom:3px;">الخصومات والدفعات</label>
+        <input id="ldeDeduct" type="number" step="any" value="${deduct}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#38bdf8;margin-bottom:3px;">الرصيد الصافي المتبقي</label>
+        <input id="ldeNet" type="number" step="any" value="${net}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;">
+        <button id="ldeCancel" type="button" class="btn btn-xs btn-ghost">إلغاء</button>
+        <button id="ldeSave" type="button" class="btn btn-xs btn-gold">✓ حفظ أرقام الحساب</button>
+      </div>
+    `;
+
+    card.insertBefore(box, card.firstChild.nextSibling || null);
+
+    const elE = document.getElementById('ldeEarned');
+    const elD = document.getElementById('ldeDeduct');
+    const elN = document.getElementById('ldeNet');
+
+    elE.addEventListener('input', () => {
+      elN.value = (Number(elE.value) || 0) - Math.abs(Number(elD.value) || 0);
+    });
+    elD.addEventListener('input', () => {
+      elN.value = (Number(elE.value) || 0) - Math.abs(Number(elD.value) || 0);
+    });
+    elN.addEventListener('input', () => {
+      elE.value = (Number(elN.value) || 0) + Math.abs(Number(elD.value) || 0);
+    });
+
+    document.getElementById('ldeCancel').onclick = () => box.remove();
+    document.getElementById('ldeSave').onclick = () => {
+      const nextE = Number(elE.value) || 0;
+      const nextD = Math.abs(Number(elD.value) || 0);
+      logsMap[workerName] = [];
+      if (nextE !== 0) {
+        logsMap[workerName].push({
+          id: 'E_' + Date.now(),
+          dayDate: 'تعديل حساب',
+          time: '',
+          type: 'تعديل المستحق الكلي',
+          note: '',
+          amount: nextE,
+          currency: cur
+        });
+      }
+      if (nextD !== 0) {
+        logsMap[workerName].push({
+          id: 'D_' + (Date.now() + 1),
+          dayDate: 'تعديل حساب',
+          time: '',
+          type: 'تعديل الخصومات والدفعات',
+          note: '',
+          amount: -nextD,
+          currency: cur
+        });
+      }
+      saveJson(LOGS_MAP_KEY, logsMap);
+      box.remove();
+      runStatementFix(true);
+    };
+  }
+
+  function openSingleRowEditor(card, workerName, rowEl, logId, initLabel, initAmt) {
+    const oldBox = document.getElementById('laithDirectRowEditor');
+    if (oldBox) oldBox.remove();
+
+    const logsMap = loadJson(LOGS_MAP_KEY, {});
+    const list = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
+    const idx = list.findIndex(x => x.id === logId);
+    const cur = getWorkerCur(workerName);
+
+    const base = idx >= 0 ? list[idx] : {
+      id: logId,
+      dayDate: '',
+      time: '',
+      type: initLabel,
+      note: '',
+      amount: initAmt,
+      currency: cur
+    };
+
+    const rangeStr = extractTimeRange(`${base.type || ''} ${base.note || ''} ${initLabel || ''}`);
+    const rangeMatch = rangeStr.match(/من\s+([^\s]+)\s+إلى\s+([^\s]+)/);
+
+    const box = document.createElement('div');
+    box.id = 'laithDirectRowEditor';
+    box.style.cssText =
+      'margin:6px 0;padding:10px;border-radius:12px;background:#090e1a;border:1.5px solid #38bdf8;color:#f8fafc;direction:rtl;display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;';
+
+    box.innerHTML = `
+      <div>
+        <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">الحركة / البيان</label>
+        <input id="ldreType" type="text" value="${String(base.type || initLabel).replace(/"/g, '&quot;')}" class="inp" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">القيمة / المبلغ</label>
+        <input id="ldreAmt" type="number" step="any" value="${Number(base.amount ?? initAmt) || 0}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">من ساعة</label>
+        <input id="ldreFrom" type="text" placeholder="09:00" value="${rangeMatch ? rangeMatch[1] : ''}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">إلى ساعة</label>
+        <input id="ldreTo" type="text" placeholder="15:30" value="${rangeMatch ? rangeMatch[2] : ''}" class="inp ltr" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">ملاحظة</label>
+        <input id="ldreNote" type="text" value="${String(base.note || '').replace(/"/g, '&quot;')}" class="inp" style="padding:6px 8px;font-size:12px;" />
+      </div>
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;">
+        <button id="ldreCancel" type="button" class="btn btn-xs btn-ghost">إلغاء</button>
+        <button id="ldreSave" type="button" class="btn btn-xs btn-emerald">✓ حفظ التعديل</button>
+      </div>
+    `;
+
+    rowEl.insertAdjacentElement('afterend', box);
+
+    document.getElementById('ldreCancel').onclick = () => box.remove();
+    document.getElementById('ldreSave').onclick = () => {
+      let tVal = document.getElementById('ldreType').value.trim() || 'حركة';
+      const aVal = Number(document.getElementById('ldreAmt').value) || 0;
+      const fromVal = document.getElementById('ldreFrom').value.trim();
+      const toVal = document.getElementById('ldreTo').value.trim();
+      const nVal = document.getElementById('ldreNote').value.trim();
+
+      tVal = tVal.replace(/\s*[•|]\s*من\s+[^\s]+\s+إلى\s+[^\s]+/g, '').trim();
+      if (fromVal && toVal) {
+        tVal = `${tVal} • من ${fromVal} إلى ${toVal}`;
+      }
+
+      const nextEntry = {
+        ...base,
+        type: tVal,
+        amount: aVal,
+        note: nVal,
+        currency: cur
+      };
+
+      if (idx >= 0) list[idx] = nextEntry;
+      else list.unshift(nextEntry);
+
+      logsMap[workerName] = list;
+      saveJson(LOGS_MAP_KEY, logsMap);
+      box.remove();
+      runStatementFix(true);
+    };
+  }
+
+  function runStatementFix(forceReapply) {
+    const card = document.getElementById('workerStatementCard');
+    if (!card) return;
+    const workerName = getWorkerNameFromModal(card);
+    if (!workerName) return;
+
+    const closeBtn = document.getElementById('closeWorkerStatementBtn');
+    if (closeBtn && closeBtn.parentElement && !document.getElementById('laithDirectEditAccBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'laithDirectEditAccBtn';
+      btn.type = 'button';
+      btn.className = 'btn btn-xs btn-sky';
+      btn.textContent = '✏️ تعديل أرقام الحساب';
+      btn.onclick = () => openAccountEditor(card, workerName);
+      closeBtn.parentElement.insertBefore(btn, closeBtn);
+    }
+
+    const logsMap = loadJson(LOGS_MAP_KEY, {});
+    const savedList = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
+
+    const candidates = Array.from(card.querySelectorAll('div')).filter(el => {
+      if (el === card) return false;
+      if (el.id === 'laithDirectAccountEditor' || el.id === 'laithDirectRowEditor') return false;
+      if (el.closest('#laithDirectAccountEditor') || el.closest('#laithDirectRowEditor')) return false;
+      const txt = (el.textContent || '').trim();
+      const hasMoney = /(?:ل\.س|\$)/.test(txt);
+      const isSummary = txt.includes('المستحق الكلي') || txt.includes('الخصومات والدفعات') || txt.includes('الرصيد الصافي المتبقي') || txt.includes('أيام الدوام الكاملة') || txt.includes('مجموع الساعات');
+      const hasNestedRow = Array.from(el.children).some(ch => ch.tagName === 'DIV' && /(?:ل\.س|\$)/.test(ch.textContent || ''));
+      return hasMoney && !isSummary && !hasNestedRow;
+    });
+
+    candidates.forEach((rowEl, i) => {
+      if (!forceReapply && rowEl.dataset.laithFixedRow === '1') return;
+      rowEl.dataset.laithFixedRow = '1';
+
+      const fullTxt = (rowEl.textContent || '').trim();
+      const rangeStr = extractTimeRange(fullTxt);
+      const matched = savedList[i] || savedList.find(x => x.type && fullTxt.includes(String(x.type).split('•')[0].trim()));
+
+      const targetTextNode = Array.from(rowEl.querySelectorAll('span, div, p')).find(n => {
+        if (n.children.length > 0) return false;
+        const t = (n.textContent || '').trim();
+        return t.length > 3 && !/(?:ل\.س|\$)/.test(t);
+      }) || rowEl.firstElementChild;
+
+      if (targetTextNode && targetTextNode.children.length === 0) {
+        let baseLabel = matched ? matched.type : (targetTextNode.textContent || '').trim();
+        if (rangeStr && !baseLabel.includes(rangeStr)) {
+          baseLabel = `${baseLabel} • ${rangeStr}`;
+        }
+        targetTextNode.textContent = baseLabel;
+      }
+
+      if (!rowEl.querySelector('[data-laith-row-edit="1"]')) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.dataset.laithRowEdit = '1';
+        editBtn.className = 'btn btn-xs btn-ghost';
+        editBtn.style.cssText = 'padding:2px 7px;font-size:11px;border-color:#38bdf8;color:#7dd3fc;margin-right:6px;';
+        editBtn.textContent = '✏️';
+        editBtn.title = 'تعديل هذا السطر';
+        const rowId = matched ? matched.id : ('ROW_' + i);
+        const initLbl = matched ? matched.type : fullTxt;
+        const initAmt = matched ? matched.amount : extractNumber(fullTxt);
+
+        editBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          openSingleRowEditor(card, workerName, rowEl, rowId, initLbl, initAmt);
+        };
+        rowEl.appendChild(editBtn);
+      }
+    });
+
+    refreshSummaryNumbers(card, workerName);
+  }
+
+  const prev = window.__laithRefreshStatementAndHooks;
+  window.__laithRefreshStatementAndHooks = function () {
+    if (typeof prev === 'function') prev();
+    runStatementFix(false);
+  };
+
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => runStatementFix(false));
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  runStatementFix(false);
+})();
+
+/* === منسّق استجابة خفيف يعتمد على المراقبة ومؤقت بطيء (كل 2500ms) === */
+(function () {
+  'use strict';
+  let debounceTimer = null;
+
+  function runFastLightSync() {
+    try {
+      if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
+      if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
+      if (typeof window.__laithSyncAccessAndAdminBox === 'function') window.__laithSyncAccessAndAdminBox();
+      if (typeof window.__laithHideWaBadge === 'function') window.__laithHideWaBadge();
+      if (typeof window.__laithMountBackBtn === 'function') window.__laithMountBackBtn();
+      if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
+      if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
+    } catch (_) {}
+  }
+
+  function scheduleFastSync() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runFastLightSync, 140);
+  }
+
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (m.target && m.target.id === 'laithDetailedStatementBox') return;
+      }
+      scheduleFastSync();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  setInterval(runFastLightSync, 2500);
 })();
