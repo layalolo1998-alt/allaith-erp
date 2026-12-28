@@ -1667,3 +1667,82 @@
     }
   }, true);
 })();
+/* === خيار "حذف" على بطاقات بانتظار اعتماد أبو ليث === */
+(function () {
+  'use strict';
+
+  const DISMISSED_KEY = 'laith_dismissed_approval_cards';
+
+  function loadDismissed() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveDismissed(arr) {
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  function getCardKey(cardEl) {
+    const txt = (cardEl.textContent || '').trim().replace(/\s+/g, ' ');
+    const ordMatch = txt.match(/ORD-\d+#?/i);
+    if (ordMatch) return ordMatch[0].toUpperCase();
+    return txt.slice(0, 60);
+  }
+
+  function attachApprovalDeleteButtons() {
+    const dismissed = loadDismissed();
+    const confirmBtns = Array.from(document.querySelectorAll('button')).filter(b =>
+      (b.textContent || '').trim().includes('تأكيد الاعتماد')
+    );
+
+    confirmBtns.forEach(confirmBtn => {
+      const cardEl = confirmBtn.closest('div[style*="border"]') || confirmBtn.parentElement;
+      if (!cardEl) return;
+
+      const key = getCardKey(cardEl);
+      if (key && dismissed.includes(key)) {
+        cardEl.style.setProperty('display', 'none', 'important');
+        return;
+      }
+
+      if (cardEl.querySelector('[data-laith-approval-del="1"]')) return;
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.dataset.laithApprovalDel = '1';
+      delBtn.textContent = '🗑️ حذف';
+      delBtn.style.cssText =
+        'margin-top:8px;width:100%;padding:8px 12px;border-radius:10px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-weight:bold;cursor:pointer;font-family:inherit;';
+
+      delBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!window.confirm('هل أنت متأكد من حذف هذه البطاقة من قائمة الاعتماد؟')) return;
+
+        const currentList = loadDismissed();
+        if (key && !currentList.includes(key)) {
+          currentList.push(key);
+          saveDismissed(currentList);
+        }
+        cardEl.style.setProperty('display', 'none', 'important');
+      });
+
+      confirmBtn.insertAdjacentElement('afterend', delBtn);
+    });
+  }
+
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => {
+      attachApprovalDeleteButtons();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  attachApprovalDeleteButtons();
+})();
