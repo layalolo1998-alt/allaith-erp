@@ -2940,14 +2940,20 @@
             ? `<div class="grid-2" style="margin-top:8px;">${UPHOLSTERY_STAGES.slice(1).map((st, idx) => `<button type="button" data-set-uphpct="${order.id}" data-pct="${st.pct}" data-stidx="${idx + 1}" class="btn btn-xs ${pct >= st.pct ? 'btn-emerald' : 'btn-ghost'}" style="justify-content:flex-start;">${st.label} (${st.pct}%)</button>`).join('')}</div>`
             : `<div class="grid-3" style="margin-top:8px;">${CARPENTRY_STAGES.slice(1).map(st => `<button type="button" data-set-pct="${order.id}" data-pct="${st.pct}" class="btn btn-xs ${pct >= st.pct ? 'btn-emerald' : 'btn-ghost'}">${st.pct}%</button>`).join('')}</div>`;
 
-          // ✅ زر الرجوع للقسم السابق (يعمل بكل الأقسام)
-          const backStageKey = order.previousStage && order.previousStage !== wsKey
-            ? order.previousStage
-            : (wsKey === 'inv_ready' ? 'upholstery' : wsKey === 'showroom' ? 'inv_ready' : wsKey === 'upholstery' ? 'sofa_carpentry' : '');
+                    const backOptions = Object.keys(STAGE_LABELS)
+            .filter(k => k !== wsKey && k !== 'delivered')
+            .map(k => `<option value="${k}" ${order.previousStage === k ? 'selected' : ''}>${STAGE_LABELS[k]}</option>`)
+            .join('');
 
-          const backBtnHtml = backStageKey
-            ? `<button type="button" data-revert-order="${order.id}" data-to="${backStageKey}" class="btn btn-xs btn-ghost" style="width:100%;border-color:var(--gold-400);color:var(--gold-300);">↩️ رجوع للقسم السابق (${STAGE_LABELS[backStageKey] || backStageKey})</button>`
-            : '';
+          const backBtnHtml = `
+            <div style="display:flex;gap:6px;align-items:center;width:100%;">
+              <select id="revertStageSel-${order.id}" class="sel" style="flex:1;padding:6px 8px;font-size:11px;border-color:var(--gold-400);">
+                ${backOptions}
+              </select>
+              <button type="button" data-revert-order="${order.id}" class="btn btn-xs btn-ghost" style="border-color:var(--gold-400);color:var(--gold-300);white-space:nowrap;">
+                ↩️ إرجاع للقسم
+              </button>
+            </div>`;
 
           let handoverButtonsHtml = '';
           if (wsKey === 'sofa_carpentry') {
@@ -3768,19 +3774,24 @@
             return;
           }
 
-          // ✅ زر الرجوع للقسم السابق مع تأكيد
-          const revertBtn = e.target.closest('[data-revert-order]');
+                    const revertBtn = e.target.closest('[data-revert-order]');
           if (revertBtn) {
-            const o = db.orders.find(x => x.id === revertBtn.dataset.revertOrder);
-            const toSt = revertBtn.dataset.to;
+            const oId = revertBtn.dataset.revertOrder;
+            const o = db.orders.find(x => x.id === oId);
+            const selEl = document.getElementById(`revertStageSel-${oId}`);
+            const toSt = selEl ? selEl.value : '';
             if (o && toSt) {
               if (!confirm(`هل أنت متأكد من إرجاع الطلبية #${o.id} إلى (${STAGE_LABELS[toSt] || toSt})؟`)) return;
+              o.previousStage = o.stage;
               o.stage = toSt;
               o.history.unshift({ text: `↩️ تم إرجاع الطلبية إلى ${STAGE_LABELS[toSt] || toSt}`, time: nowStamp() });
-              saveDb(); renderWorkspaceView(activeWorkspaceKey); showToast(`تم إرجاع الطلبية إلى ${STAGE_LABELS[toSt]}`);
+              saveDb();
+              renderWorkspaceView(activeWorkspaceKey);
+              showToast(`تم إرجاع الطلبية إلى ${STAGE_LABELS[toSt]}`);
             }
             return;
           }
+
 
           const invAdj = e.target.closest('[data-inv-adj]');
           if (invAdj) {
