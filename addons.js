@@ -91,8 +91,8 @@
     }
   }
 
-  window.__laithBindCanvasAndEraser = bindCanvasAndEraser;
   bindCanvasAndEraser();
+  setInterval(bindCanvasAndEraser, 1000);
 })();
 
 (function () {
@@ -143,8 +143,8 @@
     } catch (_) {}
   }
 
-  setTimeout(checkForAppUpdate, 5000);
-  setInterval(checkForAppUpdate, 180000);
+  setTimeout(checkForAppUpdate, 2000);
+  setInterval(checkForAppUpdate, 60000);
 })();
 
 (function () {
@@ -279,7 +279,7 @@
         const startNote = stDate ? ` • بدء العمل ${stDate}` : '';
         noteInput.value = isOutPass
           ? `طلعة ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})${startNote}`
-          : `دوام ${data.hours} ساعة (من ${data.tIn} إلى ${data.tOut})${startNote}`;
+          : `دوام ${data.hours} ساعة (إجا ${data.tIn} - راح ${data.tOut})${startNote}`;
         noteInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
@@ -287,7 +287,7 @@
     calc();
   }
 
-  window.__laithMountWorkerCalc = mountLaithWorkerCalc;
+  setInterval(mountLaithWorkerCalc, 800);
   mountLaithWorkerCalc();
 })();
 
@@ -506,10 +506,10 @@
     }
   }
 
-  window.__laithSyncAccessAndAdminBox = function () {
+  setInterval(() => {
     applyAccessRules();
     mountFullAdminCheckbox();
-  };
+  }, 600);
   applyAccessRules();
   mountFullAdminCheckbox();
 })();
@@ -531,7 +531,7 @@
     });
   }
 
-  window.__laithHideWaBadge = hideWorkshopWhatsappBadge;
+  setInterval(hideWorkshopWhatsappBadge, 600);
   hideWorkshopWhatsappBadge();
 })();
 
@@ -628,11 +628,11 @@
     } catch (_) {}
   }
 
-  window.__laithMountBackBtn = mountBackButton;
+  setInterval(mountBackButton, 1000);
   mountBackButton();
 })();
 
-/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية + مجال الساعات === */
+/* === كشف كامل باليوم والساعة + حساب وتاريخ أوتوماتيكي + عملة لكل حركة + إكرامية / منحة إضافية === */
 (function () {
   'use strict';
 
@@ -687,39 +687,7 @@
     return `${dayName} ${parts[0]}/${mm}/${dd}`;
   }
 
-  function extractTimeRangeLabel(startTime, endTime, noteText) {
-    if (startTime && endTime) {
-      return ` (من ${startTime} إلى ${endTime})`;
-    }
-    const raw = String(noteText || '');
-    const mFromTo = raw.match(/من\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s+إلى\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
-    if (mFromTo) {
-      return ` (من ${mFromTo[1]} إلى ${mFromTo[2]})`;
-    }
-    const mInOut = raw.match(/إجا\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s*-\s*راح\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
-    if (mInOut) {
-      return ` (من ${mInOut[1]} إلى ${mInOut[2]})`;
-    }
-    return '';
-  }
-
-  // إظهار (من ساعة ... إلى ساعة ...) داخل سطور نافذة كشف الحساب للعمال
-  function enhanceModalStatementTimeRanges() {
-    const card = document.getElementById('workerStatementCard');
-    if (!card) return;
-    card.querySelectorAll('div, span, strong').forEach(el => {
-      if (el.dataset && el.dataset.laithRangeDone === '1') return;
-      if (el.children.length > 0) return;
-      const txt = (el.textContent || '').trim();
-      if (!txt || txt.includes('إلى ')) return;
-      const mInOut = txt.match(/إجا\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)\s*-\s*راح\s+(\d{1,2}:\d{2}(?:\s*(?:ص|م))?)/);
-      if (mInOut) {
-        el.textContent = `${txt} (من ${mInOut[1]} إلى ${mInOut[2]})`;
-        el.dataset.laithRangeDone = '1';
-      }
-    });
-  }
-
+  // ✅ يملأ تاريخ اليوم فقط إذا الحقل فاضي أول مرة، ويحترم أي تاريخ تختاره من التقويم
   function syncFormDateAutomatically() {
     const stamp = formatNowArabic();
     document.querySelectorAll('input[type="date"]').forEach(inp => {
@@ -740,6 +708,7 @@
     });
   }
 
+  // ✅ إضافة خيار "🎁 إكرامية / منحة إضافية" إلى قائمة نوع الحركة الرئيسية إذا لم يكن موجوداً
   function ensureBonusOptionInMainSelect() {
     const typeSel = document.getElementById('paTypeSelect');
     if (!typeSel) return;
@@ -846,15 +815,11 @@
     const logsMap = loadJson(LOGS_MAP_KEY, {});
     const list = Array.isArray(logsMap[workerName]) ? logsMap[workerName] : [];
     const stamp = formatNowArabic();
-    const rangeSuffix = extractTimeRangeLabel(entry.startTime, entry.endTime, entry.note);
-    const baseType = entry.type || 'حركة مالية';
-    const finalType = (rangeSuffix && !baseType.includes('من ')) ? `${baseType}${rangeSuffix}` : baseType;
-
     list.unshift({
       id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       dayDate: entry.dayDate || stamp.dayDate,
       time: entry.time || stamp.time,
-      type: finalType,
+      type: entry.type || 'حركة مالية',
       note: entry.note || '',
       amount: Number(entry.amount) || 0,
       currency: entry.currency || getWorkerCurrency(workerName)
@@ -906,7 +871,6 @@
   function renderStatementWidget() {
     ensureBonusOptionInMainSelect();
     syncFormDateAutomatically();
-    enhanceModalStatementTimeRanges();
     const found = findVisiblePersonalSection();
     const existingBox = document.getElementById('laithDetailedStatementBox');
 
@@ -998,7 +962,7 @@
             <option value="USD" ${currency === 'USD' ? 'selected' : ''}>دولار ($)</option>
           </select>
           <input id="laithLogAmount" type="number" step="any" placeholder="المبلغ / القيمة (مثال 50000 أو 100)" class="inp ltr" style="padding:7px;border-radius:8px;" />
-          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً من 09:00 إلى 15:30)" class="inp" style="padding:7px;border-radius:8px;" />
+          <input id="laithLogNote" type="text" placeholder="ملاحظة الحركة (مثلاً منحة أو يوم سابق)" class="inp" style="padding:7px;border-radius:8px;" />
           <button id="laithAddLogBtn" type="button" style="background:#10b981;color:#020617;border:none;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer;">+ تسجيل أوتوماتيكي (${stamp.time})</button>
         </div>
       `
@@ -1114,27 +1078,22 @@
       const chosenArabicDate = pickedDateInp && pickedDateInp.value
         ? formatIsoToArabicDayDate(pickedDateInp.value)
         : formatNowArabic().dayDate;
-      const noteStr = noteInput ? noteInput.value.trim() : '';
-      const sTime = startInp ? startInp.value : '';
-      const eTime = endInp ? endInp.value : '';
 
       addWorkerLog(info.name, {
         dayDate: chosenArabicDate,
         type: typeText,
-        note: noteStr,
-        startTime: sTime,
-        endTime: eTime,
+        note: noteInput ? noteInput.value.trim() : '',
         amount: isNegative ? -Math.abs(numVal) : Math.abs(numVal),
         currency: getWorkerCurrency(info.name)
       });
-      setTimeout(renderStatementWidget, 150);
+      setTimeout(renderStatementWidget, 200);
     }, true);
   }
 
-  window.__laithRefreshStatementAndHooks = function () {
+  setInterval(() => {
     hookPayrollFormSubmissions();
     renderStatementWidget();
-  };
+  }, 1200);
   hookPayrollFormSubmissions();
   renderStatementWidget();
 })();
@@ -1204,42 +1163,6 @@
     });
   }
 
-  window.__laithSetupAutoFillLogin = setupAutoFillLogin;
+  setInterval(setupAutoFillLogin, 600);
   setupAutoFillLogin();
-})();
-
-/* === منسّق استجابة خفيف يعتمد على المراقبة ومؤقت بطيء (كل 2500ms) === */
-(function () {
-  'use strict';
-  let debounceTimer = null;
-
-  function runFastLightSync() {
-    try {
-      if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
-      if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
-      if (typeof window.__laithSyncAccessAndAdminBox === 'function') window.__laithSyncAccessAndAdminBox();
-      if (typeof window.__laithHideWaBadge === 'function') window.__laithHideWaBadge();
-      if (typeof window.__laithMountBackBtn === 'function') window.__laithMountBackBtn();
-      if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
-      if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
-    } catch (_) {}
-  }
-
-  function scheduleFastSync() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(runFastLightSync, 140);
-  }
-
-  if (document.body && typeof MutationObserver !== 'undefined') {
-    const observer = new MutationObserver((mutations) => {
-      for (let i = 0; i < mutations.length; i++) {
-        const m = mutations[i];
-        if (m.target && m.target.id === 'laithDetailedStatementBox') return;
-      }
-      scheduleFastSync();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
-
-  setInterval(runFastLightSync, 2500);
 })();
