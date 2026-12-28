@@ -1746,3 +1746,136 @@
 
   attachApprovalDeleteButtons();
 })();
+/* === دعم اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" دون حصرها بقسم واحد أو "عام" === */
+(function () {
+  'use strict';
+
+  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
+
+  function loadDeptMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveDeptMap(map) {
+    try {
+      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function findItemEditModal() {
+    const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,div,span')).filter(el =>
+      el.children.length === 0 && (el.textContent || '').includes('تعديل بيانات المادة مباشرة')
+    );
+    for (let i = 0; i < headings.length; i++) {
+      const h = headings[i];
+      const modal = h.closest('div[style*="border"]') || h.parentElement?.parentElement;
+      if (!modal) continue;
+      const sel = modal.querySelector('select');
+      const nameInp = modal.querySelector('input[type="text"]');
+      if (sel && nameInp) return { modal, sel, nameInp };
+    }
+    return null;
+  }
+
+  function mountMultiDeptPicker() {
+    const found = findItemEditModal();
+    if (!found) return;
+    const { modal, sel, nameInp } = found;
+
+    if (document.getElementById('laithMultiDeptBox')) return;
+
+    const options = Array.from(sel.options)
+      .map(o => (o.textContent || o.value || '').trim())
+      .filter(Boolean);
+    if (!options.length) return;
+
+    const deptMap = loadDeptMap();
+    const currentItemName = (nameInp.value || '').trim();
+    const savedDepts = Array.isArray(deptMap[currentItemName]) ? deptMap[currentItemName] : [];
+
+    const initialSelected = savedDepts.length
+      ? savedDepts
+      : [(sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim()].filter(Boolean);
+
+    const box = document.createElement('div');
+    box.id = 'laithMultiDeptBox';
+    box.style.cssText =
+      'margin:8px 0 10px;padding:10px 12px;border-radius:10px;background:#090e1a;border:1px solid #f59e0b;color:#f8fafc;direction:rtl;';
+
+    const chipsHtml = options.map((dept, idx) => {
+      const checked = initialSelected.includes(dept) ? 'checked' : '';
+      return `
+        <label style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;background:#111827;border:1px solid #334155;font-size:12px;cursor:pointer;color:#f8fafc;">
+          <input type="checkbox" data-laith-dept-idx="${idx}" value="${dept.replace(/"/g, '&quot;')}" ${checked} style="accent-color:#f59e0b;cursor:pointer;" />
+          <span>${dept}</span>
+        </label>
+      `;
+    }).join('');
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;font-weight:bold;color:#fbbf24;">تحديد أكثر من قسم للمادة (اختياري):</span>
+        <span id="laithSelectedDeptsPreview" style="font-size:11px;color:#38bdf8;"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml}</div>
+    `;
+
+    sel.insertAdjacentElement('afterend', box);
+
+    const previewEl = document.getElementById('laithSelectedDeptsPreview');
+    const checkboxes = Array.from(box.querySelectorAll('input[type="checkbox"]'));
+
+    function syncSelectionToForm() {
+      const chosen = checkboxes.filter(c => c.checked).map(c => c.value);
+      if (previewEl) {
+        previewEl.textContent = chosen.length ? `الأقسام المحددة: ${chosen.join(' + ')}` : 'لم يتم تحديد قسم';
+      }
+
+      if (chosen.length > 0) {
+        const matchOpt = Array.from(sel.options).find(o => (o.textContent || o.value || '').trim() === chosen[0]);
+        if (matchOpt && sel.value !== matchOpt.value) {
+          sel.value = matchOpt.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+
+      const itemTitle = (nameInp.value || '').trim();
+      if (itemTitle) {
+        const latestMap = loadDeptMap();
+        if (chosen.length > 1) {
+          latestMap[itemTitle] = chosen;
+        } else {
+          delete latestMap[itemTitle];
+        }
+        saveDeptMap(latestMap);
+      }
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener('change', syncSelectionToForm));
+    nameInp.addEventListener('input', syncSelectionToForm);
+
+    const saveBtn = Array.from(modal.querySelectorAll('button')).find(b =>
+      (b.textContent || '').includes('حفظ التعديل')
+    );
+    if (saveBtn && !saveBtn.dataset.laithMultiDeptHooked) {
+      saveBtn.dataset.laithMultiDeptHooked = '1';
+      saveBtn.addEventListener('click', syncSelectionToForm, true);
+    }
+
+    syncSelectionToForm();
+  }
+
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    const deptObs = new MutationObserver(() => {
+      mountMultiDeptPicker();
+    });
+    deptObs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  mountMultiDeptPicker();
+})();
