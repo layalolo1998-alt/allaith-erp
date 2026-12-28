@@ -1387,7 +1387,7 @@
               <button type="button" data-ord-pen="#fbbf24" class="btn btn-xs btn-ghost" style="border-color:#fbbf24;color:#fbbf24;">ذهبي</button>
               <button type="button" data-ord-pen="#38bdf8" class="btn btn-xs btn-ghost" style="border-color:#38bdf8;color:#38bdf8;">أزرق</button>
               <button type="button" data-ord-pen="#f8fafc" class="btn btn-xs btn-ghost" style="border-color:#f8fafc;color:#f8fafc;">أبيض</button>
-              <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fb7185;">أحمر</button>
+              <button type="button" data-ord-pen="#fb7185" class="btn btn-xs btn-ghost" style="border-color:#fb7185;color:#fbbf24;">أحمر</button>
               <button type="button" id="laithStraightLineBtn" class="btn btn-xs btn-ghost">📏 خط مستقيم: مطفأ</button>
               <button type="button" id="attachOrdSketchBtn" class="btn btn-xs btn-emerald">+ إضافة الرسمة لصور الطلبية</button>
               <button type="button" id="clearOrdSketchBtn" class="btn btn-xs btn-crimson">مسح</button>
@@ -1717,7 +1717,7 @@
           img.onload = () => {
             let w = img.width;
             let h = img.height;
-            const limit = maxSide || 700;
+            const limit = maxSide || 1000;
             if (w > limit || h > limit) {
               if (w > h) { h = Math.round((h * limit) / w); w = limit; }
               else { w = Math.round((w * limit) / h); h = limit; }
@@ -1727,12 +1727,36 @@
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            cb(canvas.toDataURL('image/jpeg', quality || 0.65));
+            cb(canvas.toDataURL('image/jpeg', quality || 0.85));
           };
           img.onerror = () => cb(dataUrl);
           img.src = dataUrl;
         } catch (e) {
           cb(dataUrl);
+        }
+      }
+
+      async function uploadPosterToCloudStorage(sectionKey, dataUrl) {
+        try {
+          if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
+          const resBlob = await fetch(dataUrl);
+          const blob = await resBlob.blob();
+          const bucket = window.LAITH_STORAGE_BUCKET || 'order-media';
+          const filePath = `posters/${sectionKey}-${Date.now()}.jpg`;
+          const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${filePath}`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': 'Bearer ' + SUPABASE_KEY,
+              'Content-Type': blob.type || 'image/jpeg',
+              'x-upsert': 'true'
+            },
+            body: blob
+          });
+          if (!upRes.ok) return dataUrl;
+          return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${filePath}`;
+        } catch (e) {
+          return dataUrl;
         }
       }
 
@@ -1749,11 +1773,6 @@
               <stop offset="30%" stop-color="#f59e0b"/>
               <stop offset="65%" stop-color="#b45309"/>
               <stop offset="100%" stop-color="#fde68a"/>
-            </linearGradient>
-            <linearGradient id="rlSilver" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="45%" stop-color="#cbd5e1"/>
-              <stop offset="100%" stop-color="#475569"/>
             </linearGradient>
             <linearGradient id="rlSofa" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stop-color="#9f1239"/>
@@ -1797,7 +1816,6 @@
         return scenes[sectionKey] || scenes.admin;
       }
 
-      // ✅ مزامنة صور الأيقونات سحابياً ضمن db.posterPhotos + localStorage
       function getSavedPosterPhotosMap() {
         if (db && db.posterPhotos && typeof db.posterPhotos === 'object') {
           return db.posterPhotos;
@@ -1809,13 +1827,16 @@
         return {};
       }
 
-      function savePosterPhotoForSection(sectionKey, dataUrl) {
+      async function savePosterPhotoForSection(sectionKey, dataUrl) {
         if (!db.posterPhotos || typeof db.posterPhotos !== 'object') {
           db.posterPhotos = {};
         }
-        db.posterPhotos[sectionKey] = dataUrl;
+        const cloudUrl = await uploadPosterToCloudStorage(sectionKey, dataUrl);
+        db.posterPhotos[sectionKey] = cloudUrl;
         try { safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(db.posterPhotos)); } catch (e) {}
-        saveDb(); // يرفعها تلقائياً للسحابة لكل الأجهزة
+        saveDb();
+        renderLauncherGrid();
+        showToast('تم حفظ صورة الأيقونة ومزامنتها سحابياً ☁️');
       }
 
       function getActiveEmblemUrl() {
@@ -2035,21 +2056,10 @@
       }
 
       function saveDb() {
-        try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+        try {
+          safeStorage.setItem(DB_KEY, JSON.stringify(db));
+        } catch (e) {}
         scheduleCloudPush();
-      }
-
-      // ✅ تنظيف تلقائي لأي صور قديمة ثقيلة داخل السحابة لتبقى المزامنة فورية
-      function pruneHeavyPosterPhotos(obj) {
-        if (!obj || typeof obj !== 'object') return obj;
-        const clean = {};
-        Object.keys(obj).forEach(k => {
-          const v = obj[k];
-          if (typeof v === 'string' && v.length < 45000) {
-            clean[k] = v;
-          }
-        });
-        return clean;
       }
 
       function applyCloudPayload(payload) {
@@ -2061,19 +2071,14 @@
             changed = true;
           }
         }
-        if (payload.posterPhotos && typeof payload.posterPhotos === 'object') {
-          db.posterPhotos = pruneHeavyPosterPhotos({ ...(db.posterPhotos || {}), ...payload.posterPhotos });
-          try { safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(db.posterPhotos)); } catch (e) {}
-          changed = true;
-        }
         if (payload.db && typeof payload.db === 'object' && Array.isArray(payload.db.orders) && Array.isArray(payload.db.workers)) {
           const prevStr = JSON.stringify(db);
           const nextStr = JSON.stringify(payload.db);
           if (prevStr !== nextStr) {
-            const localPosters = pruneHeavyPosterPhotos(db.posterPhotos || {});
+            const localPosters = db.posterPhotos || {};
             db = payload.db;
             normalizeDbShape();
-            db.posterPhotos = pruneHeavyPosterPhotos({ ...localPosters, ...(db.posterPhotos || {}) });
+            db.posterPhotos = { ...localPosters, ...(db.posterPhotos || {}) };
             try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
             try { safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(db.posterPhotos)); } catch (e) {}
             changed = true;
@@ -2090,7 +2095,10 @@
 
       async function pushCloudNow() {
         if (!db) return;
-        if (cloudSyncBusy) { cloudPushQueued = true; return; }
+        if (cloudSyncBusy) {
+          cloudPushQueued = true;
+          return;
+        }
         cloudSyncBusy = true;
         cloudPushQueued = false;
         setSyncPill('syncing', '🔄 جاري المزامنة...');
@@ -2098,10 +2106,9 @@
           if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
             await window.stripBase64ImagesToStorage(db.orders);
           }
-          // ✅ إبقاء الحمولة خفيفة جداً بإزالة أي صور قديمة ثقيلة قبل الرفع
-          const lightDb = { ...db, posterPhotos: pruneHeavyPosterPhotos(db.posterPhotos || {}) };
+
           const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
-          const safeLogo = logoVal && logoVal.length < 180000 ? logoVal : null;
+          const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
           const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
             method: 'POST',
             headers: {
@@ -2112,17 +2119,22 @@
             },
             body: JSON.stringify([{
               id: SYNC_ROW_ID,
-              payload: { db: lightDb, customLogo: safeLogo },
+              payload: { db: db, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
           });
-          if (!res.ok) { setSyncPill('local', 'خطأ ' + res.status); return; }
+          if (!res.ok) {
+            setSyncPill('local', 'خطأ ' + res.status);
+            return;
+          }
           setSyncPill('ok', '☁️ متزامن');
         } catch (e) {
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) setTimeout(pushCloudNow, 800);
+          if (cloudPushQueued) {
+            setTimeout(pushCloudNow, 150);
+          }
         }
       }
 
@@ -2134,7 +2146,10 @@
             `${SUPABASE_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(SYNC_ROW_ID)}&select=payload,updated_at`,
             { method: 'GET', headers: SYNC_HEADERS }
           );
-          if (!res.ok) { setSyncPill('local', '💾 حفظ محلي'); return; }
+          if (!res.ok) {
+            setSyncPill('local', '💾 حفظ محلي');
+            return;
+          }
           const rows = await res.json();
           if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
             const cDb = rows[0].payload.db;
@@ -2162,13 +2177,15 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) setTimeout(pushCloudNow, 800);
+          if (cloudPushQueued) {
+            setTimeout(pushCloudNow, 150);
+          }
         }
       }
 
       function scheduleCloudPush() {
         clearTimeout(cloudPushTimer);
-        cloudPushTimer = setTimeout(pushCloudNow, 800);
+        cloudPushTimer = setTimeout(pushCloudNow, 150);
       }
 
       function isAdminUser() {
@@ -2503,7 +2520,7 @@
       function attachOrderSketchToDraft() {
         const canvas = document.getElementById('orderModalSketchCanvas');
         if (!canvas) return;
-        draftOrderMedia.push({ type: 'image', name: `رسمة-يدوية-${draftOrderMedia.length + 1}.jpg`, url: canvas.toDataURL('image/jpeg', 0.72) });
+        draftOrderMedia.push({ type: 'image', name: `رسمة-يدوية-${draftOrderMedia.length + 1}.jpg`, url: canvas.toDataURL('image/jpeg', 0.85) });
         renderDraftMediaThumbs(); clearOrderSketchCanvas();
         showToast('تمت إضافة الرسمة إلى صور الطلبية');
       }
@@ -2947,7 +2964,12 @@
           const consumedHtml = (order.consumed || []).length === 0
             ? `<div class="xs muted">لم تُخصم مواد بعد</div>`
             : `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
-                ${order.consumed.map((c, idx) => `<span class="badge badge-gold"><span>${c.name}: ${c.qty} ${c.unit}</span><button type="button" data-undo-consumed="${order.id}" data-cidx="${idx}" style="background:none;border:none;color:#fda4af;font-weight:900;cursor:pointer;padding:0 2px;">✕</button></span>`).join('')}
+                ${order.consumed.map((c, idx) => `
+                  <span class="badge badge-gold">
+                    <span>${c.name}: ${c.qty} ${c.unit}</span>
+                    ${isAdminUser() ? `<button type="button" data-undo-consumed="${order.id}" data-cidx="${idx}" style="background:none;border:none;color:#fda4af;font-weight:900;cursor:pointer;padding:0 2px;">✕</button>` : ''}
+                  </span>
+                `).join('')}
               </div>`;
 
           const stageStepsHtml = wsKey === 'upholstery'
@@ -3399,6 +3421,7 @@
           : draftOrderMedia.map((m, i) => `<div style="position:relative;height:68px;border-radius:10px;overflow:hidden;border:1px solid #fbbf24;background:#080b11;">${m.type === 'video' ? `<video src="${m.url}" style="width:100%;height:100%;object-fit:cover;" muted></video>` : `<img src="${m.url}" style="width:100%;height:100%;object-fit:cover;" />`}<button type="button" data-rm-draft="${i}" style="position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:999px;background:#e11d48;color:#fff;border:none;font-size:11px;font-weight:900;cursor:pointer;">✕</button></div>`).join('');
       }
 
+      // ✅ رفع دقة ضغط صور الطلبيات والمرفقات (1400px / 0.85)
       function readUploadedFiles(fileList, done) {
         const files = Array.from(fileList || []);
         if (files.length === 0) return;
@@ -3408,7 +3431,7 @@
           const reader = new FileReader();
           reader.onload = ev => {
             if (file.type && file.type.startsWith('video/')) finishOne({ type: 'video', name: file.name || 'فيديو', url: ev.target.result });
-            else compressImageDataUrl(ev.target.result, 900, 0.68, url => finishOne({ type: 'image', name: file.name || 'صورة', url }));
+            else compressImageDataUrl(ev.target.result, 1400, 0.85, url => finishOne({ type: 'image', name: file.name || 'صورة', url }));
           };
           reader.readAsDataURL(file);
         });
@@ -3425,6 +3448,7 @@
         document.getElementById('lightboxBackdrop').classList.remove('hidden');
       }
 
+      // ✅ حصر زر حذف الملف بالإدارة فقط
       function renderLightboxContent() {
         const o = db.orders.find(x => x.id === lightboxContext.orderId);
         if (!o) return;
@@ -3437,7 +3461,7 @@
           stage.innerHTML = `<div class="small muted">لا توجد وسائط مرفقة.</div>`;
           cap.textContent = '0 ملفات'; thumbs.innerHTML = ''; delBtn.classList.add('hidden'); return;
         }
-        delBtn.classList.remove('hidden');
+        delBtn.classList.toggle('hidden', !isAdminUser());
         const cur = media[lightboxContext.index] || media[0];
         stage.innerHTML = cur.type === 'video' ? `<video src="${cur.url}" controls autoplay style="max-height:100%;max-width:100%;"></video>` : `<img src="${cur.url}" style="max-height:100%;max-width:100%;object-fit:contain;" />`;
         cap.textContent = `${lightboxContext.index + 1} / ${media.length} — ${cur.name}`;
@@ -3514,17 +3538,16 @@
           a.download = 'index.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
 
-        // ✅ حفظ صور الأيقونات ومزامنتها سحابياً بحجم خفيف وسريع (360px / 0.50)
+        // ✅ رفع صورة القسم بدقة عالية (1000px / 0.85) عبر Storage
         document.getElementById('posterPhotoPickerInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (file && pendingPosterPhotoKey) {
+            const key = pendingPosterPhotoKey;
+            pendingPosterPhotoKey = null;
             const reader = new FileReader();
             reader.onload = ev => {
-              compressImageDataUrl(ev.target.result, 360, 0.50, (compressed) => {
-                savePosterPhotoForSection(pendingPosterPhotoKey, compressed);
-                pendingPosterPhotoKey = null;
-                renderLauncherGrid();
-                showToast('تم حفظ صورة الأيقونة ورفعها للسحابة لكل الأجهزة ☁️');
+              compressImageDataUrl(ev.target.result, 1000, 0.85, async (compressed) => {
+                await savePosterPhotoForSection(key, compressed);
               });
             };
             reader.readAsDataURL(file);
@@ -3537,7 +3560,7 @@
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = ev => compressImageDataUrl(ev.target.result, 800, 0.7, (c) => { calcReferencePhotoUrl = c; renderCalcRefPhotoPreview(); });
+          reader.onload = ev => compressImageDataUrl(ev.target.result, 1400, 0.85, (c) => { calcReferencePhotoUrl = c; renderCalcRefPhotoPreview(); });
           reader.readAsDataURL(file); e.target.value = '';
         });
 
@@ -3610,12 +3633,17 @@
           saveDb(); document.getElementById('editMaterialBackdrop').classList.add('hidden');
           if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
         });
+
+        // ✅ حصر حذف المادة بالإدارة مع تأكيد
         document.getElementById('deleteMatInModalBtn').addEventListener('click', () => {
+          if (!isAdminUser()) { showToast('الحذف متاح للإدارة فقط'); return; }
+          if (!confirm('هل أنت متأكد من حذف هذه المادة نهائياً؟')) return;
           db.inventory = db.inventory.filter(x => x.id !== document.getElementById('emMatIdHidden').value);
           saveDb(); document.getElementById('editMaterialBackdrop').classList.add('hidden');
           if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
         });
 
+        // Quick Worker Edit Modal
         document.getElementById('closeQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('quickWorkerEditForm').addEventListener('submit', (e) => {
@@ -3634,6 +3662,7 @@
           showToast(`تم تعديل بيانات العامل ${w.name} بنجاح`);
         });
 
+        // Quick Advance Modal
         document.getElementById('closeQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('quickAdvanceForm').addEventListener('submit', (e) => {
@@ -3684,7 +3713,7 @@
 
           const wsDelBtn = e.target.closest('[data-ws-delete-order]');
           if (wsDelBtn && isAdminUser()) {
-            if (!confirm('هل أنت متأكد من حذف هذه الطلبية؟')) return;
+            if (!confirm('هل أنت متأكد من حذف هذه الطلبية نهائياً؟')) return;
             db.orders = db.orders.filter(x => x.id !== wsDelBtn.dataset.wsDeleteOrder);
             saveDb(); renderWorkspaceView(activeWorkspaceKey); return;
           }
@@ -3739,8 +3768,11 @@
             return;
           }
 
+          // ✅ حصر التراجع عن خصم مادة بالإدارة مع تأكيد
           const undoCBtn = e.target.closest('[data-undo-consumed]');
           if (undoCBtn) {
+            if (!isAdminUser()) { showToast('التراجع عن خصم المواد متاح للإدارة فقط'); return; }
+            if (!confirm('هل أنت متأكد من التراجع عن خصم هذه المادة؟')) return;
             const o = db.orders.find(x => x.id === undoCBtn.dataset.undoConsumed);
             const idx = Number(undoCBtn.dataset.cidx);
             if (o && o.consumed && o.consumed[idx]) {
@@ -4096,7 +4128,7 @@
 
           if (orderSketchHasStroke) {
             const skCanvas = document.getElementById('orderModalSketchCanvas');
-            if (skCanvas) draftOrderMedia.push({ type: 'image', name: `رسمة-${draftOrderMedia.length + 1}.jpg`, url: skCanvas.toDataURL('image/jpeg', 0.72) });
+            if (skCanvas) draftOrderMedia.push({ type: 'image', name: `رسمة-${draftOrderMedia.length + 1}.jpg`, url: skCanvas.toDataURL('image/jpeg', 0.85) });
           }
 
           if (editId) {
@@ -4143,7 +4175,7 @@
         document.getElementById('emblemFileUpload').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0]; if (!file) return;
           const reader = new FileReader();
-          reader.onload = ev => compressImageDataUrl(ev.target.result, 512, 0.78, (c) => { safeStorage.setItem(CUSTOM_LOGO_KEY, c); renderEmblemAcrossApp(); saveDb(); });
+          reader.onload = ev => compressImageDataUrl(ev.target.result, 1000, 0.85, (c) => { safeStorage.setItem(CUSTOM_LOGO_KEY, c); renderEmblemAcrossApp(); saveDb(); });
           reader.readAsDataURL(file); e.target.value = '';
         });
         document.getElementById('resetEmblemBtn').addEventListener('click', () => { safeStorage.removeItem(CUSTOM_LOGO_KEY); renderEmblemAcrossApp(); saveDb(); });
@@ -4163,7 +4195,11 @@
           readUploadedFiles(e.target.files, files => { if (!Array.isArray(o.media)) o.media = []; o.media.push(...files); lightboxContext.index = o.media.length - 1; saveDb(); renderLightboxContent(); });
           e.target.value = '';
         });
+
+        // ✅ حصر حذف الملف في العارض بالإدارة مع رسالة تأكيد
         document.getElementById('lbDeleteItemBtn').addEventListener('click', () => {
+          if (!isAdminUser()) { showToast('حذف الملفات متاح للإدارة فقط'); return; }
+          if (!confirm('هل أنت متأكد من حذف هذا الملف نهائياً؟')) return;
           const o = db.orders.find(x => x.id === lightboxContext.orderId); if (!o || !o.media || o.media.length === 0) return;
           o.media.splice(lightboxContext.index, 1); lightboxContext.index = Math.max(0, lightboxContext.index - 1); saveDb(); renderLightboxContent();
         });
