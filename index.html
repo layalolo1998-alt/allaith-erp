@@ -2039,6 +2039,19 @@
         scheduleCloudPush();
       }
 
+      // ✅ تنظيف تلقائي لأي صور قديمة ثقيلة داخل السحابة لتبقى المزامنة فورية
+      function pruneHeavyPosterPhotos(obj) {
+        if (!obj || typeof obj !== 'object') return obj;
+        const clean = {};
+        Object.keys(obj).forEach(k => {
+          const v = obj[k];
+          if (typeof v === 'string' && v.length < 45000) {
+            clean[k] = v;
+          }
+        });
+        return clean;
+      }
+
       function applyCloudPayload(payload) {
         if (!payload || typeof payload !== 'object') return false;
         let changed = false;
@@ -2049,7 +2062,7 @@
           }
         }
         if (payload.posterPhotos && typeof payload.posterPhotos === 'object') {
-          db.posterPhotos = { ...(db.posterPhotos || {}), ...payload.posterPhotos };
+          db.posterPhotos = pruneHeavyPosterPhotos({ ...(db.posterPhotos || {}), ...payload.posterPhotos });
           try { safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(db.posterPhotos)); } catch (e) {}
           changed = true;
         }
@@ -2057,10 +2070,10 @@
           const prevStr = JSON.stringify(db);
           const nextStr = JSON.stringify(payload.db);
           if (prevStr !== nextStr) {
-            const localPosters = db.posterPhotos || {};
+            const localPosters = pruneHeavyPosterPhotos(db.posterPhotos || {});
             db = payload.db;
             normalizeDbShape();
-            db.posterPhotos = { ...localPosters, ...(db.posterPhotos || {}) };
+            db.posterPhotos = pruneHeavyPosterPhotos({ ...localPosters, ...(db.posterPhotos || {}) });
             try { safeStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
             try { safeStorage.setItem(POSTER_PHOTOS_KEY, JSON.stringify(db.posterPhotos)); } catch (e) {}
             changed = true;
@@ -2085,8 +2098,10 @@
           if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
             await window.stripBase64ImagesToStorage(db.orders);
           }
+          // ✅ إبقاء الحمولة خفيفة جداً بإزالة أي صور قديمة ثقيلة قبل الرفع
+          const lightDb = { ...db, posterPhotos: pruneHeavyPosterPhotos(db.posterPhotos || {}) };
           const logoVal = safeStorage.getItem(CUSTOM_LOGO_KEY);
-          const safeLogo = logoVal && logoVal.length < 300000 ? logoVal : null;
+          const safeLogo = logoVal && logoVal.length < 180000 ? logoVal : null;
           const res = await fetch(`${SUPABASE_URL}/rest/v1/workshop_sync?on_conflict=id`, {
             method: 'POST',
             headers: {
@@ -2097,7 +2112,7 @@
             },
             body: JSON.stringify([{
               id: SYNC_ROW_ID,
-              payload: { db: db, customLogo: safeLogo },
+              payload: { db: lightDb, customLogo: safeLogo },
               updated_at: new Date().toISOString()
             }])
           });
@@ -2196,7 +2211,6 @@
         return Math.max(0, Number(rawVal || 0));
       }
 
-      // ✅ تفصيل تكلفة الطلبية: خشب، إسفنج، ألواح/لامايكا، أخرى، وإجمالي
       function computeOrderCostUsd(order) {
         let itemsUsd = 0;
         let woodUsd = 0;
@@ -3112,7 +3126,6 @@
         document.getElementById('paDateForHoursInput').classList.toggle('hidden', !usesRange);
       }
 
-      // ✅ قسم العمال المحدّث بالكامل لكل عامل لحاله
       function renderPayrollView() {
         const adminFormCard = document.getElementById('adminPayrollFormCard');
         const adminTools = document.getElementById('adminPayrollTools');
@@ -3501,7 +3514,7 @@
           a.download = 'index.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
 
-        // ✅ حفظ صور الأيقونات ومزامنتها سحابياً بحجم خفيف وسريع
+        // ✅ حفظ صور الأيقونات ومزامنتها سحابياً بحجم خفيف وسريع (360px / 0.50)
         document.getElementById('posterPhotoPickerInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (file && pendingPosterPhotoKey) {
@@ -3603,7 +3616,6 @@
           if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
         });
 
-        // Quick Worker Edit Modal
         document.getElementById('closeQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('quickWorkerEditForm').addEventListener('submit', (e) => {
@@ -3622,7 +3634,6 @@
           showToast(`تم تعديل بيانات العامل ${w.name} بنجاح`);
         });
 
-        // Quick Advance Modal
         document.getElementById('closeQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('quickAdvanceForm').addEventListener('submit', (e) => {
@@ -3741,7 +3752,6 @@
             return;
           }
 
-          // ✅ تأكيد عام لأي عملية نقل وحفظ القسم السابق
           const handoverBtn = e.target.closest('[data-handover-order]');
           if (handoverBtn) {
             const o = db.orders.find(x => x.id === handoverBtn.dataset.handoverOrder);
@@ -3826,7 +3836,6 @@
             saveDb(); document.getElementById('detailModalBackdrop').classList.add('hidden'); renderAdminOrdersPanel(); return;
           }
 
-          // ✅ أزرار بطاقة كل عامل
           const qEditBtn = e.target.closest('[data-quick-edit-worker]');
           if (qEditBtn && isAdminUser()) {
             const w = db.workers.find(x => x.id === qEditBtn.dataset.quickEditWorker);
