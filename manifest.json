@@ -9,5 +9,17 @@
   "start_url": "/",
   "theme_color": "#0b0d13",
   "id": "com.allaitherp.app",
-  "description": "Custom furniture manufacturing ERP system for Al Laith Furniture"
+  "description": "Custom furniture manufacturing ERP system for Al Laith Furniture",
+  "icons": [
+    {
+      "src": "19297.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "launchericon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
