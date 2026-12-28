@@ -91,8 +91,8 @@
     }
   }
 
+  window.__laithBindCanvasAndEraser = bindCanvasAndEraser;
   bindCanvasAndEraser();
-  setInterval(bindCanvasAndEraser, 1000);
 })();
 
 (function () {
@@ -143,8 +143,8 @@
     } catch (_) {}
   }
 
-  setTimeout(checkForAppUpdate, 2000);
-  setInterval(checkForAppUpdate, 60000);
+  setTimeout(checkForAppUpdate, 5000);
+  setInterval(checkForAppUpdate, 180000);
 })();
 
 (function () {
@@ -287,7 +287,7 @@
     calc();
   }
 
-  setInterval(mountLaithWorkerCalc, 800);
+  window.__laithMountWorkerCalc = mountLaithWorkerCalc;
   mountLaithWorkerCalc();
 })();
 
@@ -506,10 +506,10 @@
     }
   }
 
-  setInterval(() => {
+  window.__laithSyncAccessAndAdminBox = function () {
     applyAccessRules();
     mountFullAdminCheckbox();
-  }, 600);
+  };
   applyAccessRules();
   mountFullAdminCheckbox();
 })();
@@ -531,7 +531,7 @@
     });
   }
 
-  setInterval(hideWorkshopWhatsappBadge, 600);
+  window.__laithHideWaBadge = hideWorkshopWhatsappBadge;
   hideWorkshopWhatsappBadge();
 })();
 
@@ -628,7 +628,7 @@
     } catch (_) {}
   }
 
-  setInterval(mountBackButton, 1000);
+  window.__laithMountBackBtn = mountBackButton;
   mountBackButton();
 })();
 
@@ -687,7 +687,6 @@
     return `${dayName} ${parts[0]}/${mm}/${dd}`;
   }
 
-  // ✅ يملأ تاريخ اليوم فقط إذا الحقل فاضي أول مرة، ويحترم أي تاريخ تختاره من التقويم
   function syncFormDateAutomatically() {
     const stamp = formatNowArabic();
     document.querySelectorAll('input[type="date"]').forEach(inp => {
@@ -708,7 +707,6 @@
     });
   }
 
-  // ✅ إضافة خيار "🎁 إكرامية / منحة إضافية" إلى قائمة نوع الحركة الرئيسية إذا لم يكن موجوداً
   function ensureBonusOptionInMainSelect() {
     const typeSel = document.getElementById('paTypeSelect');
     if (!typeSel) return;
@@ -1086,14 +1084,14 @@
         amount: isNegative ? -Math.abs(numVal) : Math.abs(numVal),
         currency: getWorkerCurrency(info.name)
       });
-      setTimeout(renderStatementWidget, 200);
+      setTimeout(renderStatementWidget, 150);
     }, true);
   }
 
-  setInterval(() => {
+  window.__laithRefreshStatementAndHooks = function () {
     hookPayrollFormSubmissions();
     renderStatementWidget();
-  }, 1200);
+  };
   hookPayrollFormSubmissions();
   renderStatementWidget();
 })();
@@ -1163,6 +1161,42 @@
     });
   }
 
-  setInterval(setupAutoFillLogin, 600);
+  window.__laithSetupAutoFillLogin = setupAutoFillLogin;
   setupAutoFillLogin();
+})();
+
+/* === منسّق استجابة خفيف يعتمد على المراقبة ومؤقت بطيء (كل 2500ms) === */
+(function () {
+  'use strict';
+  let debounceTimer = null;
+
+  function runFastLightSync() {
+    try {
+      if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
+      if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
+      if (typeof window.__laithSyncAccessAndAdminBox === 'function') window.__laithSyncAccessAndAdminBox();
+      if (typeof window.__laithHideWaBadge === 'function') window.__laithHideWaBadge();
+      if (typeof window.__laithMountBackBtn === 'function') window.__laithMountBackBtn();
+      if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
+      if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
+    } catch (_) {}
+  }
+
+  function scheduleFastSync() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runFastLightSync, 140);
+  }
+
+  if (document.body && typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (m.target && m.target.id === 'laithDetailedStatementBox') return;
+      }
+      scheduleFastSync();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  setInterval(runFastLightSync, 2500);
 })();
