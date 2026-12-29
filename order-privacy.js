@@ -1,4 +1,4 @@
-/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف وإضافة المواد بالإدارة === */
+/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + إدخال نوع الشغلة إجباري === */
 (function () {
   'use strict';
 
@@ -76,11 +76,87 @@
     };
   }
 
+  /* === حقل "شو هي الشغلة؟ (إجباري)" في نموذج إضافة طلبية جديدة === */
+  function enhanceNewOrderItemInput() {
+    const selects = Array.from(document.querySelectorAll('select')).filter(sel =>
+      Array.from(sel.options).some(o => (o.textContent || '').includes('نجارة الطقومة') || (o.textContent || '').includes('نجارة غرف'))
+    );
+
+    selects.forEach(sel => {
+      if (sel.dataset.laithCustomItemDone) return;
+      sel.dataset.laithCustomItemDone = '1';
+
+      // إضافة حقل الكتابة الحرّة الإجباري فوق القائمة
+      const wrap = document.createElement('div');
+      wrap.className = 'laith-required-item-wrap';
+      wrap.style.cssText = 'margin:6px 0 8px 0;direction:rtl;font-family:inherit;';
+      wrap.innerHTML = `
+        <label style="display:block;font-size:12px;font-weight:bold;color:#fde68a;margin-bottom:4px;">
+          شو هي الشغلة؟ (إجباري) *
+        </label>
+        <input type="text" class="laith-required-item-input" required placeholder="اكتب اسم الصنف (مثلاً: سجلونة زان، طاولة سفرة، خزانة...)"
+          style="width:100%;padding:9px 10px;border-radius:8px;border:1.5px solid #f59e0b;background:#020617;color:#fff;font-size:13px;font-family:inherit;box-sizing:border-box;" />
+        <div class="laith-required-item-err" style="display:none;margin-top:4px;font-size:11px;color:#fca5a5;font-weight:bold;">
+          ⚠️ لازم تكتب شو هي الشغلة قبل ما تحفظ الطلبية!
+        </div>
+      `;
+      sel.parentElement.insertBefore(wrap, sel);
+
+      const itemInp = wrap.querySelector('.laith-required-item-input');
+      const errDiv = wrap.querySelector('.laith-required-item-err');
+
+      // ربط التحقق بزر الحفظ / الإضافة داخل نفس النموذج
+      const form = sel.closest('form') || sel.closest('div[role="dialog"]') || sel.parentElement.parentElement.parentElement;
+      if (form) {
+        const submitBtns = Array.from(form.querySelectorAll('button')).filter(b => {
+          const t = (b.textContent || '').trim();
+          return b.type === 'submit' || t.includes('إضافة') || t.includes('حفظ') || t.includes('إنشاء') || t.includes('تسجيل');
+        });
+
+        submitBtns.forEach(btn => {
+          if (btn.dataset.laithItemGuard) return;
+          btn.dataset.laithItemGuard = '1';
+          btn.addEventListener('click', function (e) {
+            const val = (itemInp.value || '').trim();
+            if (!val) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              errDiv.style.display = 'block';
+              itemInp.style.borderColor = '#ef4444';
+              itemInp.focus();
+              return false;
+            }
+            errDiv.style.display = 'none';
+            itemInp.style.borderColor = '#10b981';
+
+            // دمج اسم الشغلة تلقائياً في حقل الموديل/المقاسات إذا لم يكن مكتوباً فيه
+            const modelInp = Array.from(form.querySelectorAll('input, textarea')).find(i =>
+              i !== itemInp && /موديل|مقاس|وصف|بيان/.test((i.placeholder || '') + ' ' + (i.name || ''))
+            );
+            if (modelInp && !modelInp.value.includes(val)) {
+              modelInp.value = modelInp.value.trim() ? `${val} — ${modelInp.value.trim()}` : val;
+              modelInp.dispatchEvent(new Event('input', { bubbles: true }));
+              modelInp.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }, true);
+        });
+      }
+
+      itemInp.addEventListener('input', () => {
+        if ((itemInp.value || '').trim()) {
+          errDiv.style.display = 'none';
+          itemInp.style.borderColor = '#10b981';
+        }
+      });
+    });
+  }
+
   function applyPrivacyAndNumbering() {
     const admin = isAdmin();
     const meta = loadJson(ORDER_META_KEY, {});
 
-    // 1) إخفاء زر "حذف من الورشة" وزر "إضافة مادة جديدة للقسم" عن غير الإدارة
+    // 1) إخفاء زر "حذف من الورشة" و"إضافة مادة جديدة للقسم" عن غير الإدارة
     document.querySelectorAll('button, a, summary').forEach(el => {
       const txt = (el.textContent || '').trim();
       if (txt.includes('حذف من الورشة') || txt.includes('إضافة مادة جديدة للقسم') || txt.includes('إضافة مادة جديدة')) {
@@ -88,7 +164,6 @@
       }
     });
 
-    // إخفاء حاوية نموذج "إضافة مادة جديدة للقسم" عن غير الإدارة إن كانت مفتوحة
     document.querySelectorAll('div, section, fieldset').forEach(el => {
       if (el.children.length > 0 && el.children.length <= 6) {
         const txt = (el.textContent || '').trim();
@@ -98,7 +173,10 @@
       }
     });
 
-    // 2) تنظيف أي صناديق مكررة
+    // 2) تفعيل حقل "شو هي الشغلة؟ (إجباري)"
+    enhanceNewOrderItemInput();
+
+    // 3) تنظيف أي صناديق مكررة
     const seenBoxes = new Set();
     document.querySelectorAll('.laith-admin-private-box').forEach(b => {
       const bid = b.dataset.seqId || '';
@@ -109,7 +187,7 @@
       }
     });
 
-    // 3) ترقيم الطلبيات من L1
+    // 4) ترقيم الطلبيات من L1
     const candidates = Array.from(document.querySelectorAll('div, span, p, h3, h4')).filter(el => {
       if (el.children.length > 0) return false;
       if (el.closest('.laith-admin-private-box') || el.closest('.laith-room-addon-box') || el.closest('#laithAdminToolsModal')) return false;
@@ -140,7 +218,7 @@
       }
       if (!card) return;
 
-      // 4) إخفاء رقم الهاتف فقط عن غير الإدارة (مع الحفاظ التام على اسم الزبون)
+      // 5) إخفاء رقم الهاتف فقط عن غير الإدارة
       const phoneLines = Array.from(card.querySelectorAll('div, span, p')).filter(n =>
         n.children.length === 0 && !n.closest('.laith-admin-private-box') && /09\d{8}/.test(n.textContent || '')
       );
@@ -153,7 +231,7 @@
         }
       });
 
-      // 5) شريط الإدارة الخاص بالرقم والعنوان وواتساب
+      // 6) شريط الإدارة الخاص بالرقم والعنوان وواتساب
       let box = document.querySelector(`.laith-admin-private-box[data-seq-id="${seqId}"]`);
       if (!admin) {
         if (box) box.remove();
