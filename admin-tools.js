@@ -1,10 +1,12 @@
-/* === أدوات الإدارة العامة المستقلة (مدمجة بالشريط العلوي + حفظ النواقص + تصنيف المصاريف + تقرير + نسخة احتياطية) === */
+/* === أدوات الإدارة العامة المستقلة (مواعيد + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
 (function () {
   'use strict';
 
   const EXPENSES_KEY = 'laith_daily_expenses_list';
   const LOW_STOCK_CACHE_KEY = 'laith_cached_low_stock_items';
+  const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
   const EXP_CATS = ['عام للمعمل', 'نجارة الغرف', 'نجارة الطقومة', 'قسم التنجيد', 'إكسسوارات', 'طلبية محددة'];
+  const STAGES = ['بانتظار البدء', 'نجارة الغرف', 'نجارة الطقومة', 'قسم التنجيد', 'مستودع التجهيز', 'جاهزة للتسليم', 'مسلّمة'];
 
   function loadJson(key, fallback) {
     try {
@@ -28,7 +30,31 @@
     const min = String(d.getMinutes()).padStart(2, '0');
     const p = h >= 12 ? 'م' : 'ص';
     h = h % 12 || 12;
-    return { date: `${yyyy}/${mm}/${dd}`, time: `${String(h).padStart(2, '0')}:${min} ${p}` };
+    return { date: `${yyyy}/${mm}/${dd}`, time: `${String(h).padStart(2, '0')}:${min} ${p}`, iso: `${yyyy}-${mm}-${dd}` };
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const target = new Date(dateStr + 'T00:00:00');
+    if (isNaN(target.getTime())) return null;
+    return Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  }
+
+  function getOrderAlertStatus(order) {
+    if (order.stage === 'مسلّمة') return { type: 'done', label: '✓ مسلّمة', color: '#34d399', border: '#10b981', urgent: false };
+    const diff = daysUntil(order.dueDate);
+    if (diff === null) return { type: 'nodate', label: 'بدون موعد', color: '#94a3b8', border: '#334155', urgent: false };
+    if (diff < 0) return { type: 'late', label: `🔴 متأخرة (${Math.abs(diff)} يوم)`, color: '#fca5a5', border: '#ef4444', urgent: true };
+    if (diff === 0) return { type: 'today', label: '🔴 التسليم اليوم!', color: '#fca5a5', border: '#ef4444', urgent: true };
+    if (diff <= 4) return { type: 'soon', label: `⚠️ باقي ${diff} ${diff === 1 ? 'يوم' : 'أيام'}`, color: '#fde68a', border: '#f59e0b', urgent: true };
+    return { type: 'ok', label: `✓ باقي ${diff} يوم`, color: '#34d399', border: '#10b981', urgent: false };
+  }
+
+  function countUrgentOrders() {
+    const orders = loadJson(ORDERS_TRACK_KEY, []);
+    return orders.filter(o => getOrderAlertStatus(o).urgent).length;
   }
 
   function formatMoney(num, cur) {
@@ -47,7 +73,6 @@
     const results = [];
     const seen = new Set();
 
-    // 1) قراءة من بطاقات المستودع الظاهرة
     const cards = Array.from(document.querySelectorAll('div')).filter(el => {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
       return t.includes('منخفض') && (t.includes('$') || t.includes('ل.س')) && t.length < 360 && el.children.length > 1;
@@ -68,7 +93,6 @@
       }
     });
 
-    // 2) قراءة من شريط التنبيه الأحمر
     const alertEl = Array.from(document.querySelectorAll('div, p, span')).find(el =>
       (el.textContent || '').includes('تنبيه انخفاض رصيد مواد بالمستودع') && el.children.length <= 2
     );
@@ -89,28 +113,117 @@
     return loadJson(LOW_STOCK_CACHE_KEY, []);
   }
 
+  function openOrderDetailsModal(order, onUpdate) {
+    const old = document.getElementById('laithOrderDetailModal');
+    if (old) old.remove();
+
+    const st = getOrderAlertStatus(order);
+    const expenses = loadJson(EXPENSES_KEY, []).filter(e => {
+      const ref = String(e.ref || '').trim().toLowerCase();
+      return ref && (ref === String(order.code || '').toLowerCase() || ref === String(order.customer || '').toLowerCase());
+    });
+
+    let expUsd = 0, expSyp = 0;
+    expenses.forEach(x => { if (x.cur === 'SYP') expSyp += Number(x.amt) || 0; else expUsd += Number(x.amt) || 0; });
+
+    const waNum = (order.phone || '').replace(/\D/g, '').replace(/^0/, '963');
+    const waMsg = [
+      `مرحباً أستاذ ${order.customer || ''}،`,
+      `تحديث بخصوص طلبيتكم رقم *${order.code}* من *معمل الليث لتصنيع المفروشات*:`,
+      `• الحالة الحالية: *${order.stage}*`,
+      order.dueDate ? `• موعد التسليم المتوقع: *${order.dueDate}*` : '',
+      order.notes ? `• ملاحظة: ${order.notes}` : ''
+    ].filter(Boolean).join('\n');
+
+    const ov = document.createElement('div');
+    ov.id = 'laithOrderDetailModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.92);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+    ov.innerHTML = `
+      <div style="width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:#0b1220;border:2px solid ${st.border};border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+          <h3 style="margin:0;color:#fbbf24;font-size:16px;">📋 تفصيل كامل — طلبية ${order.code}</h3>
+          <button id="lodClose" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:12px;">
+          <div style="padding:8px;border-radius:10px;background:#020617;border:1px solid #1e293b;">
+            <div style="color:#94a3b8;font-size:11px;">الزبون</div>
+            <strong style="font-size:14px;color:#f8fafc;">${order.customer || '-'}</strong>
+          </div>
+          <div style="padding:8px;border-radius:10px;background:#020617;border:1px solid ${st.border};">
+            <div style="color:#94a3b8;font-size:11px;">موعد التسليم</div>
+            <strong style="font-size:13px;color:${st.color};">${order.dueDate || 'غير محدد'} (${st.label})</strong>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;margin-bottom:12px;">
+          <label style="font-size:12px;color:#cbd5e1;">وين صارت الطلبية (المرحلة الحالية):
+            <select id="lodStage" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fbbf24;font-weight:bold;">
+              ${STAGES.map(s => `<option value="${s}" ${order.stage === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">تعديل موعد التسليم:
+            <input id="lodDate" type="date" value="${order.dueDate || ''}" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;box-sizing:border-box;" />
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">تفاصيل وملاحظات (شو صار فيها):
+            <textarea id="lodNotes" rows="3" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;box-sizing:border-box;font-family:inherit;">${order.notes || ''}</textarea>
+          </label>
+          <button id="lodSave" type="button" style="padding:9px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;">💾 حفظ التحديث</button>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div style="font-size:12px;color:#fbbf24;font-weight:bold;margin-bottom:6px;">💸 المصاريف النثرية المربوطة بها (${expenses.length}):</div>
+          ${expenses.length ? `
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              ${expenses.map(e => `<div style="padding:6px 8px;border-radius:8px;background:#020617;border:1px solid #1e293b;display:flex;justify-content:space-between;font-size:12px;"><span>${e.title} <small style="color:#94a3b8;">(${e.date})</small></span><strong style="color:#f87171;">${formatMoney(e.amt, e.cur)}</strong></div>`).join('')}
+              <div style="font-size:11px;color:#94a3b8;text-align:left;margin-top:2px;">المجموع: <strong style="color:#fbbf24;">${formatMoney(expUsd, 'USD')}</strong> ${expSyp > 0 ? `| <strong style="color:#38bdf8;">${formatMoney(expSyp, 'SYP')}</strong>` : ''}</div>
+            </div>
+          ` : `<div style="font-size:11px;color:#94a3b8;padding:8px;background:#020617;border-radius:8px;">لا توجد مصاريف نثرية مربوطة بـ ${order.code} بعد.</div>`}
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          ${waNum ? `<a href="https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}" target="_blank" style="padding:8px 14px;border-radius:8px;background:#22c55e;color:#020617;font-weight:bold;text-decoration:none;font-size:12px;">📲 إرسال تحديث للزبون واتساب</a>` : ''}
+          <button id="lodCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;font-size:12px;">📋 نسخ الملخص</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(ov);
+    document.getElementById('lodClose').onclick = () => ov.remove();
+    ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+    document.getElementById('lodCopy').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(waMsg).catch(() => {}); };
+    document.getElementById('lodSave').onclick = () => {
+      order.stage = document.getElementById('lodStage').value;
+      order.dueDate = document.getElementById('lodDate').value;
+      order.notes = document.getElementById('lodNotes').value.trim();
+      order.updatedAt = formatNow().date + ' ' + formatNow().time;
+      onUpdate(order);
+      ov.remove();
+    };
+  }
+
   function openAdminModal(initialTab) {
     const old = document.getElementById('laithAdminToolsModal');
     if (old) old.remove();
 
-    let activeTab = initialTab || 'lowstock';
+    let activeTab = initialTab || (countUrgentOrders() > 0 ? 'orders' : 'lowstock');
 
     const overlay = document.createElement('div');
     overlay.id = 'laithAdminToolsModal';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:640px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+      <div style="width:100%;max-width:680px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
           <h3 style="margin:0;color:#fbbf24;font-size:16px;">⚙️ أدوات الإدارة العامة — معمل الليث</h3>
           <button id="latClose" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;font-size:15px;">✕</button>
         </div>
 
-        <div id="latTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-          <button type="button" data-tab="lowstock" style="flex:1;min-width:110px;padding:8px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">🛒 النواقص</button>
-          <button type="button" data-tab="expenses" style="flex:1;min-width:110px;padding:8px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">💸 المصاريف</button>
-          <button type="button" data-tab="report" style="flex:1;min-width:110px;padding:8px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">📊 تقرير سريع</button>
-          <button type="button" data-tab="backup" style="flex:1;min-width:110px;padding:8px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">💾 نسخة احتياطية</button>
+        <div id="latTabs" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" data-tab="orders" style="flex:1;min-width:110px;padding:8px 6px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">📅 المواعيد والطلبيات</button>
+          <button type="button" data-tab="lowstock" style="flex:1;min-width:90px;padding:8px 6px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">🛒 النواقص</button>
+          <button type="button" data-tab="expenses" style="flex:1;min-width:90px;padding:8px 6px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">💸 المصاريف</button>
+          <button type="button" data-tab="report" style="flex:1;min-width:90px;padding:8px 6px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">📊 تقرير سريع</button>
+          <button type="button" data-tab="backup" style="flex:1;min-width:95px;padding:8px 6px;border-radius:10px;border:1px solid #334155;font-weight:bold;font-size:12px;cursor:pointer;">💾 نسخة احتياطية</button>
         </div>
 
         <div id="latBody"></div>
@@ -122,14 +235,111 @@
     overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
 
     function renderTab() {
+      const urgentCount = countUrgentOrders();
       overlay.querySelectorAll('#latTabs button').forEach(btn => {
         const isAct = btn.dataset.tab === activeTab;
         btn.style.background = isAct ? '#f59e0b' : '#111827';
         btn.style.color = isAct ? '#020617' : '#e2e8f0';
         btn.style.borderColor = isAct ? '#f59e0b' : '#334155';
+        if (btn.dataset.tab === 'orders') {
+          btn.innerHTML = urgentCount > 0 ? `📅 المواعيد <span style="background:#ef4444;color:#fff;padding:1px 5px;border-radius:99px;font-size:10px;margin-right:2px;">${urgentCount}</span>` : '📅 المواعيد والطلبيات';
+        }
       });
 
       const body = document.getElementById('latBody');
+
+      if (activeTab === 'orders') {
+        const list = loadJson(ORDERS_TRACK_KEY, []);
+        const sorted = [...list].sort((a, b) => {
+          const sa = getOrderAlertStatus(a), sb = getOrderAlertStatus(b);
+          if (sa.urgent !== sb.urgent) return sa.urgent ? -1 : 1;
+          return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+        });
+
+        body.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;margin-bottom:12px;">
+            <input id="loCode" type="text" placeholder="رقم الطلبية (L1)" style="padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#0b1220;color:#fbbf24;font-weight:bold;" />
+            <input id="loCustomer" type="text" placeholder="اسم الزبون" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
+            <input id="loPhone" type="tel" placeholder="موبايل (اختياري)" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
+            <input id="loDue" type="date" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
+            <select id="loStage" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;">
+              ${STAGES.map(s => `<option value="${s}">${s}</option>`).join('')}
+            </select>
+            <input id="loNotes" type="text" placeholder="تفاصيل / شو صار فيها..." style="grid-column:1/-1;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
+            <button id="loAdd" type="button" style="grid-column:1/-1;padding:9px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;">+ إضافة / تحديث طلبية وموعد تسليم</button>
+          </div>
+
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">تنبيه تلقائي قبل <strong>4 أيام</strong> من موعد التسليم:</div>
+          <div style="display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;">
+            ${sorted.length ? sorted.map(o => {
+              const st = getOrderAlertStatus(o);
+              return `
+                <div style="padding:9px 10px;border-radius:10px;background:#020617;border:1.5px solid ${st.border};display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:170px;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong style="color:#fbbf24;font-size:13px;">${o.code}</strong>
+                      <strong style="color:#f8fafc;font-size:13px;">${o.customer}</strong>
+                      <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:#111827;border:1px solid ${st.border};color:${st.color};font-weight:bold;">${st.label}</span>
+                    </div>
+                    <div style="font-size:11px;color:#94a3b8;margin-top:3px;">
+                      المرحلة: <strong style="color:#38bdf8;">${o.stage}</strong>
+                      ${o.dueDate ? ` • التسليم: <strong style="color:#e2e8f0;">${o.dueDate}</strong>` : ''}
+                    </div>
+                    ${o.notes ? `<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">📝 ${o.notes}</div>` : ''}
+                  </div>
+                  <div style="display:flex;gap:5px;">
+                    <button type="button" data-open-ord="${o.id}" style="padding:5px 9px;border-radius:7px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-size:11px;font-weight:bold;cursor:pointer;">👁️ تفصيل كامل</button>
+                    <button type="button" data-del-ord="${o.id}" style="padding:5px 8px;border-radius:7px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-size:11px;cursor:pointer;">حذف</button>
+                  </div>
+                </div>`;
+            }).join('') : `<div style="padding:14px;border-radius:10px;background:#020617;border:1px solid #334155;text-align:center;color:#94a3b8;font-size:12px;">لا توجد طلبيات مضافة بموعد تسليم بعد — أضف أول طلبية بالأعلى (مثلاً L1)</div>`}
+          </div>
+        `;
+
+        document.getElementById('loAdd').onclick = () => {
+          const code = (document.getElementById('loCode').value || '').trim().toUpperCase() || ('L' + (list.length + 1));
+          const customer = (document.getElementById('loCustomer').value || '').trim() || 'زبون';
+          const phone = (document.getElementById('loPhone').value || '').trim();
+          const dueDate = document.getElementById('loDue').value;
+          const stage = document.getElementById('loStage').value;
+          const notes = (document.getElementById('loNotes').value || '').trim();
+          const existingIdx = list.findIndex(x => x.code.toUpperCase() === code);
+          const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), code, customer, phone, dueDate, stage, notes, updatedAt: formatNow().date };
+          if (existingIdx >= 0) {
+            rec.id = list[existingIdx].id;
+            list[existingIdx] = rec;
+          } else {
+            list.unshift(rec);
+          }
+          saveJson(ORDERS_TRACK_KEY, list);
+          renderTab();
+          mountHeaderButton();
+        };
+
+        body.querySelectorAll('[data-open-ord]').forEach(btn => {
+          btn.onclick = () => {
+            const ord = list.find(x => x.id === btn.dataset.openOrd);
+            if (!ord) return;
+            openOrderDetailsModal(ord, updated => {
+              const i = list.findIndex(x => x.id === updated.id);
+              if (i >= 0) list[i] = updated;
+              saveJson(ORDERS_TRACK_KEY, list);
+              renderTab();
+              mountHeaderButton();
+            });
+          };
+        });
+
+        body.querySelectorAll('[data-del-ord]').forEach(btn => {
+          btn.onclick = () => {
+            const i = list.findIndex(x => x.id === btn.dataset.delOrd);
+            if (i >= 0) list.splice(i, 1);
+            saveJson(ORDERS_TRACK_KEY, list);
+            renderTab();
+            mountHeaderButton();
+          };
+        });
+      }
 
       if (activeTab === 'lowstock') {
         const items = scanAndCacheLowStock();
@@ -171,7 +381,7 @@
             <select id="latExpCat" style="padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#0b1220;color:#fbbf24;font-weight:bold;">
               ${EXP_CATS.map(c => `<option value="${c}">${c}</option>`).join('')}
             </select>
-            <input id="latExpRef" type="text" placeholder="رقم طلبية (مثلاً ORD-705#)" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;display:none;" />
+            <input id="latExpRef" type="text" placeholder="رقم طلبية (مثلاً L1) أو اسم الزبون" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;display:none;" />
             <input id="latExpTitle" type="text" placeholder="البيان (كهرباء، نقل، ضيافة، خشب...)" style="grid-column:1/-1;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
             <input id="latExpAmt" type="number" step="any" placeholder="المبلغ" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
             <select id="latExpCur" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;">
@@ -234,23 +444,28 @@
       if (activeTab === 'report') {
         const lowItems = scanAndCacheLowStock();
         const expList = loadJson(EXPENSES_KEY, []);
+        const urgentOrd = countUrgentOrders();
+        const allOrd = loadJson(ORDERS_TRACK_KEY, []).length;
         let expUsd = 0, expSyp = 0;
         expList.forEach(x => { if (x.cur === 'SYP') expSyp += Number(x.amt) || 0; else expUsd += Number(x.amt) || 0; });
-        const ordersCount = Array.from(document.querySelectorAll('div, span')).filter(e => /^ORD-\d+#?$/i.test((e.textContent || '').trim())).length;
 
         const st = formatNow();
         const waText = [
           '📊 *تقرير الإدارة السريع — معمل الليث*',
           `التاريخ: ${st.date} — ${st.time}`,
           '────────────────────',
+          `📅 طلبيات متابعة: *${allOrd}* (منها مستعجلة/قريبة ≤4 أيام: *${urgentOrd}*)`,
           `⚠️ مواد منخفضة الرصيد: *${lowItems.length}*`,
-          `📦 طلبيات ظاهرة بالشاشة: *${ordersCount}*`,
           `💸 مصاريف يومية ($): *${formatMoney(expUsd, 'USD')}*`,
           `💵 مصاريف يومية (ل.س): *${formatMoney(expSyp, 'SYP')}*`
         ].join('\n');
 
         body.innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+            <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid ${urgentOrd > 0 ? '#ef4444' : '#10b981'};">
+              <div style="font-size:11px;color:#94a3b8;">طلبيات قريبة (≤ 4 أيام)</div>
+              <div style="font-size:20px;font-weight:bold;color:${urgentOrd > 0 ? '#fca5a5' : '#34d399'};">${urgentOrd} / ${allOrd}</div>
+            </div>
             <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #ef4444;">
               <div style="font-size:11px;color:#94a3b8;">نواقص المستودع</div>
               <div style="font-size:20px;font-weight:bold;color:#fca5a5;">${lowItems.length} صنف</div>
@@ -262,10 +477,6 @@
             <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #38bdf8;">
               <div style="font-size:11px;color:#94a3b8;">مصاريف (ل.س)</div>
               <div style="font-size:18px;font-weight:bold;color:#38bdf8;">${formatMoney(expSyp, 'SYP')}</div>
-            </div>
-            <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #10b981;">
-              <div style="font-size:11px;color:#94a3b8;">عدد حركات المصاريف</div>
-              <div style="font-size:20px;font-weight:bold;color:#34d399;">${expList.length}</div>
             </div>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
@@ -281,7 +492,7 @@
       if (activeTab === 'backup') {
         body.innerHTML = `
           <div style="font-size:13px;color:#cbd5e1;margin-bottom:12px;line-height:1.6;">
-            احفظ نسخة احتياطية من كل بيانات المعمل المحلية (الأقسام، النواقص، سطور الكشف، المصاريف، الإعدادات) على جهازك، حتى لو انمسح الكاش ترجع كل شي بثانية:
+            احفظ نسخة احتياطية من كل بيانات المعمل المحلية (المواعيد، الأقسام، النواقص، سطور الكشف، المصاريف، الإعدادات) على جهازك:
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button id="latDownloadBak" type="button" style="flex:1;min-width:160px;padding:12px;border-radius:10px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:13px;cursor:pointer;">⬇️ تحميل نسخة احتياطية (JSON)</button>
@@ -369,9 +580,13 @@
       btn = document.createElement('button');
       btn.id = 'laithAdminFab';
       btn.type = 'button';
-      btn.textContent = '⚙️ أدوات الإدارة';
-      btn.onclick = () => openAdminModal('lowstock');
+      btn.onclick = () => openAdminModal(countUrgentOrders() > 0 ? 'orders' : 'lowstock');
     }
+
+    const urgent = countUrgentOrders();
+    btn.innerHTML = urgent > 0
+      ? `⚙️ أدوات الإدارة <span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:99px;font-size:10px;margin-right:4px;">${urgent}</span>`
+      : '⚙️ أدوات الإدارة';
 
     const anchor = findTopToolbarAnchor();
     if (anchor) {
