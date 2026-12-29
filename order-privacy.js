@@ -1,4 +1,4 @@
-/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط مع إدخال نوع الشغلة إجباري === */
+/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط في نموذج الطلبية الجديدة فقط === */
 (function () {
   'use strict';
 
@@ -76,17 +76,33 @@
     };
   }
 
-  /* === تحويل القائمة إلى أقسام فقط + حقل "شو هي الشغلة؟ (إجباري)" === */
+  /* === تحويل القائمة إلى أقسام فقط + حقل "شو هي الشغلة؟ (إجباري)" في نموذج الإضافة فقط === */
   function enhanceNewOrderItemInput() {
-    const selects = Array.from(document.querySelectorAll('select')).filter(sel =>
-      Array.from(sel.options).some(o => (o.textContent || '').includes('نجارة الطقومة') || (o.textContent || '').includes('نجارة غرف'))
-    );
+    // تنظيف أي مربع ظهر بالغلط جنب زر "إرجاع للقسم"
+    document.querySelectorAll('.laith-required-item-wrap').forEach(w => {
+      const parentTxt = (w.parentElement ? w.parentElement.textContent : '') || '';
+      if (parentTxt.includes('إرجاع للقسم') || parentTxt.includes('تحويل للتنجيد')) {
+        w.remove();
+      }
+    });
+
+    const selects = Array.from(document.querySelectorAll('select')).filter(sel => {
+      const hasSection = Array.from(sel.options).some(o => (o.textContent || '').includes('نجارة الطقومة') || (o.textContent || '').includes('نجارة غرف'));
+      if (!hasSection) return false;
+
+      // تجاهل قائمة "إرجاع للقسم" داخل بطاقات الإنتاج
+      const parentTxt = (sel.parentElement ? sel.parentElement.textContent : '') || '';
+      if (parentTxt.includes('إرجاع للقسم')) return false;
+
+      // التأكد إن القائمة فيها خيارات الأصناف الأساسية مثل طقم سبور أو غرفة نوم
+      const optTexts = Array.from(sel.options).map(o => o.textContent || '').join(' ');
+      return optTexts.includes('طقم سبور') || optTexts.includes('غرفة نوم') || optTexts.includes('صالون ملكي');
+    });
 
     selects.forEach(sel => {
       if (sel.dataset.laithCustomItemDone) return;
       sel.dataset.laithCustomItemDone = '1';
 
-      // تبسيط القائمة لتعرض الأقسام فقط (خيار واحد لكل قسم مع الإبقاء على قيمة النظام الأصلية)
       const opts = Array.from(sel.options);
       const keptSections = new Set();
       opts.forEach(opt => {
@@ -105,7 +121,6 @@
         }
       });
 
-      // إضافة حقل الكتابة الحرّة الإجباري فوق القائمة
       const wrap = document.createElement('div');
       wrap.className = 'laith-required-item-wrap';
       wrap.style.cssText = 'margin:6px 0 8px 0;direction:rtl;font-family:inherit;';
