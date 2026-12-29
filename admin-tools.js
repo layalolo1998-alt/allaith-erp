@@ -1,4 +1,4 @@
-/* === أدوات الإدارة العامة المستقلة (مواعيد + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
+/* === أدوات الإدارة العامة المستقلة (جدول مواعيد تلقائي + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
 (function () {
   'use strict';
 
@@ -113,7 +113,7 @@
     return loadJson(LOW_STOCK_CACHE_KEY, []);
   }
 
-  function openOrderDetailsModal(order, onUpdate) {
+  function openOrderDetailsModal(order, onUpdate, onDelete) {
     const old = document.getElementById('laithOrderDetailModal');
     if (old) old.remove();
 
@@ -181,9 +181,12 @@
           ` : `<div style="font-size:11px;color:#94a3b8;padding:8px;background:#020617;border-radius:8px;">لا توجد مصاريف نثرية مربوطة بـ ${order.code} بعد.</div>`}
         </div>
 
-        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-          ${waNum ? `<a href="https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}" target="_blank" style="padding:8px 14px;border-radius:8px;background:#22c55e;color:#020617;font-weight:bold;text-decoration:none;font-size:12px;">📲 إرسال تحديث للزبون واتساب</a>` : ''}
-          <button id="lodCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;font-size:12px;">📋 نسخ الملخص</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="lodDelete" type="button" style="padding:7px 10px;border-radius:8px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-weight:bold;cursor:pointer;font-size:11px;">🗑️ حذف من الجدول</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${waNum ? `<a href="https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}" target="_blank" style="padding:8px 14px;border-radius:8px;background:#22c55e;color:#020617;font-weight:bold;text-decoration:none;font-size:12px;">📲 واتساب الزبون</a>` : ''}
+            <button id="lodCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;font-size:12px;">📋 نسخ الملخص</button>
+          </div>
         </div>
       </div>`;
 
@@ -191,6 +194,12 @@
     document.getElementById('lodClose').onclick = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     document.getElementById('lodCopy').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(waMsg).catch(() => {}); };
+    document.getElementById('lodDelete').onclick = () => {
+      if (window.confirm(`حذف الطلبية ${order.code} من جدول المواعيد؟`)) {
+        onDelete(order);
+        ov.remove();
+      }
+    };
     document.getElementById('lodSave').onclick = () => {
       order.stage = document.getElementById('lodStage').value;
       order.dueDate = document.getElementById('lodDate').value;
@@ -206,13 +215,14 @@
     if (old) old.remove();
 
     let activeTab = initialTab || (countUrgentOrders() > 0 ? 'orders' : 'lowstock');
+    let showManualOrderForm = false;
 
     const overlay = document.createElement('div');
     overlay.id = 'laithAdminToolsModal';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:680px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+      <div style="width:100%;max-width:720px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
           <h3 style="margin:0;color:#fbbf24;font-size:16px;">⚙️ أدوات الإدارة العامة — معمل الليث</h3>
           <button id="latClose" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;font-size:15px;">✕</button>
@@ -257,86 +267,113 @@
         });
 
         body.innerHTML = `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;margin-bottom:12px;">
-            <input id="loCode" type="text" placeholder="رقم الطلبية (L1)" style="padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#0b1220;color:#fbbf24;font-weight:bold;" />
-            <input id="loCustomer" type="text" placeholder="اسم الزبون" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
-            <input id="loPhone" type="tel" placeholder="موبايل (اختياري)" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
-            <input id="loDue" type="date" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
-            <select id="loStage" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;">
-              ${STAGES.map(s => `<option value="${s}">${s}</option>`).join('')}
-            </select>
-            <input id="loNotes" type="text" placeholder="تفاصيل / شو صار فيها..." style="grid-column:1/-1;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
-            <button id="loAdd" type="button" style="grid-column:1/-1;padding:9px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;">+ إضافة / تحديث طلبية وموعد تسليم</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="font-size:12px;color:#94a3b8;">جدول تلقائي للطلبيات المسحوبة من الأقسام (تنبيه قبل <strong style="color:#fde68a;">4 أيام</strong>):</div>
+            <button id="loToggleForm" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #10b981;background:#052e16;color:#34d399;font-weight:bold;font-size:11px;cursor:pointer;">${showManualOrderForm ? '✕ إخفاء الإضافة اليدوية' : '+ إضافة يدوية'}</button>
           </div>
 
-          <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">تنبيه تلقائي قبل <strong>4 أيام</strong> من موعد التسليم:</div>
-          <div style="display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;">
-            ${sorted.length ? sorted.map(o => {
-              const st = getOrderAlertStatus(o);
-              return `
-                <div style="padding:9px 10px;border-radius:10px;background:#020617;border:1.5px solid ${st.border};display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <div style="flex:1;min-width:170px;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="color:#fbbf24;font-size:13px;">${o.code}</strong>
-                      <strong style="color:#f8fafc;font-size:13px;">${o.customer}</strong>
-                      <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:#111827;border:1px solid ${st.border};color:${st.color};font-weight:bold;">${st.label}</span>
-                    </div>
-                    <div style="font-size:11px;color:#94a3b8;margin-top:3px;">
-                      المرحلة: <strong style="color:#38bdf8;">${o.stage}</strong>
-                      ${o.dueDate ? ` • التسليم: <strong style="color:#e2e8f0;">${o.dueDate}</strong>` : ''}
-                    </div>
-                    ${o.notes ? `<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">📝 ${o.notes}</div>` : ''}
-                  </div>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" data-open-ord="${o.id}" style="padding:5px 9px;border-radius:7px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-size:11px;font-weight:bold;cursor:pointer;">👁️ تفصيل كامل</button>
-                    <button type="button" data-del-ord="${o.id}" style="padding:5px 8px;border-radius:7px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;font-size:11px;cursor:pointer;">حذف</button>
-                  </div>
-                </div>`;
-            }).join('') : `<div style="padding:14px;border-radius:10px;background:#020617;border:1px solid #334155;text-align:center;color:#94a3b8;font-size:12px;">لا توجد طلبيات مضافة بموعد تسليم بعد — أضف أول طلبية بالأعلى (مثلاً L1)</div>`}
+          ${showManualOrderForm ? `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;background:#020617;padding:10px;border-radius:10px;border:1px solid #10b981;margin-bottom:12px;">
+              <input id="loCode" type="text" placeholder="رقم الطلبية (L1)" style="padding:7px;border-radius:8px;border:1px solid #f59e0b;background:#0b1220;color:#fbbf24;font-weight:bold;font-size:12px;" />
+              <input id="loCustomer" type="text" placeholder="اسم الزبون" style="padding:7px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;font-size:12px;" />
+              <input id="loPhone" type="tel" placeholder="موبايل (اختياري)" style="padding:7px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-size:12px;" />
+              <input id="loDue" type="date" style="padding:7px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-size:12px;" />
+              <select id="loStage" style="padding:7px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-size:12px;">
+                ${STAGES.map(s => `<option value="${s}">${s}</option>`).join('')}
+              </select>
+              <input id="loNotes" type="text" placeholder="ملاحظة سريعة..." style="padding:7px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;font-size:12px;" />
+              <button id="loAdd" type="button" style="grid-column:1/-1;padding:8px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;font-size:12px;">💾 حفظ بالجدول</button>
+            </div>
+          ` : ''}
+
+          <div style="overflow-x:auto;border:1px solid #1e293b;border-radius:10px;background:#020617;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;min-width:520px;">
+              <thead>
+                <tr style="background:#0f172a;color:#fbbf24;border-bottom:1px solid #334155;">
+                  <th style="padding:8px 10px;">الطلبية</th>
+                  <th style="padding:8px 10px;">الزبون</th>
+                  <th style="padding:8px 10px;">المرحلة</th>
+                  <th style="padding:8px 10px;">موعد التسليم</th>
+                  <th style="padding:8px 10px;">الحالة</th>
+                  <th style="padding:8px 10px;text-align:center;">تفصيل</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sorted.length ? sorted.map(o => {
+                  const st = getOrderAlertStatus(o);
+                  return `
+                    <tr style="border-bottom:1px solid #1e293b;">
+                      <td style="padding:8px 10px;font-weight:bold;color:#fbbf24;">${o.code}</td>
+                      <td style="padding:8px 10px;color:#f8fafc;font-weight:bold;">${o.customer}</td>
+                      <td style="padding:8px 10px;color:#38bdf8;">${o.stage}</td>
+                      <td style="padding:8px 10px;color:#cbd5e1;white-space:nowrap;">${o.dueDate || '—'}</td>
+                      <td style="padding:8px 10px;white-space:nowrap;"><span style="font-size:10px;padding:2px 7px;border-radius:6px;background:#111827;border:1px solid ${st.border};color:${st.color};font-weight:bold;">${st.label}</span></td>
+                      <td style="padding:8px 10px;text-align:center;">
+                        <button type="button" data-open-ord="${o.id}" style="padding:4px 9px;border-radius:7px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-size:11px;font-weight:bold;cursor:pointer;white-space:nowrap;">👁️ فتح</button>
+                      </td>
+                    </tr>`;
+                }).join('') : `
+                  <tr>
+                    <td colspan="6" style="padding:18px;text-align:center;color:#94a3b8;">
+                      لا توجد طلبيات محفوظة بعد — افتح قسم «نجارة الغرف» وحدّد موعد التسليم ليظهر الجدول تلقائياً
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
           </div>
         `;
 
-        document.getElementById('loAdd').onclick = () => {
-          const code = (document.getElementById('loCode').value || '').trim().toUpperCase() || ('L' + (list.length + 1));
-          const customer = (document.getElementById('loCustomer').value || '').trim() || 'زبون';
-          const phone = (document.getElementById('loPhone').value || '').trim();
-          const dueDate = document.getElementById('loDue').value;
-          const stage = document.getElementById('loStage').value;
-          const notes = (document.getElementById('loNotes').value || '').trim();
-          const existingIdx = list.findIndex(x => x.code.toUpperCase() === code);
-          const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), code, customer, phone, dueDate, stage, notes, updatedAt: formatNow().date };
-          if (existingIdx >= 0) {
-            rec.id = list[existingIdx].id;
-            list[existingIdx] = rec;
-          } else {
-            list.unshift(rec);
-          }
-          saveJson(ORDERS_TRACK_KEY, list);
+        document.getElementById('loToggleForm').onclick = () => {
+          showManualOrderForm = !showManualOrderForm;
           renderTab();
-          mountHeaderButton();
         };
+
+        const addBtn = document.getElementById('loAdd');
+        if (addBtn) {
+          addBtn.onclick = () => {
+            const code = (document.getElementById('loCode').value || '').trim().toUpperCase() || ('L' + (list.length + 1));
+            const customer = (document.getElementById('loCustomer').value || '').trim() || 'زبون';
+            const phone = (document.getElementById('loPhone').value || '').trim();
+            const dueDate = document.getElementById('loDue').value;
+            const stage = document.getElementById('loStage').value;
+            const notes = (document.getElementById('loNotes').value || '').trim();
+            const existingIdx = list.findIndex(x => x.code.toUpperCase() === code);
+            const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), code, customer, phone, dueDate, stage, notes, updatedAt: formatNow().date };
+            if (existingIdx >= 0) {
+              rec.id = list[existingIdx].id;
+              list[existingIdx] = rec;
+            } else {
+              list.unshift(rec);
+            }
+            saveJson(ORDERS_TRACK_KEY, list);
+            showManualOrderForm = false;
+            renderTab();
+            mountHeaderButton();
+          };
+        }
 
         body.querySelectorAll('[data-open-ord]').forEach(btn => {
           btn.onclick = () => {
             const ord = list.find(x => x.id === btn.dataset.openOrd);
             if (!ord) return;
-            openOrderDetailsModal(ord, updated => {
-              const i = list.findIndex(x => x.id === updated.id);
-              if (i >= 0) list[i] = updated;
-              saveJson(ORDERS_TRACK_KEY, list);
-              renderTab();
-              mountHeaderButton();
-            });
-          };
-        });
-
-        body.querySelectorAll('[data-del-ord]').forEach(btn => {
-          btn.onclick = () => {
-            const i = list.findIndex(x => x.id === btn.dataset.delOrd);
-            if (i >= 0) list.splice(i, 1);
-            saveJson(ORDERS_TRACK_KEY, list);
-            renderTab();
-            mountHeaderButton();
+            openOrderDetailsModal(
+              ord,
+              updated => {
+                const i = list.findIndex(x => x.id === updated.id);
+                if (i >= 0) list[i] = updated;
+                saveJson(ORDERS_TRACK_KEY, list);
+                renderTab();
+                mountHeaderButton();
+              },
+              deleted => {
+                const i = list.findIndex(x => x.id === deleted.id);
+                if (i >= 0) list.splice(i, 1);
+                saveJson(ORDERS_TRACK_KEY, list);
+                renderTab();
+                mountHeaderButton();
+              }
+            );
           };
         });
       }
