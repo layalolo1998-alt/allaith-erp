@@ -1893,81 +1893,7 @@
 
   setTimeout(runSafeLightSync, 400);
 })();
-/* === إضافة خيار الأقسام المتعددة أيضاً في شريط "إضافة مادة جديدة" === */
-(function () {
-  'use strict';
-
-  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
-  const DEFAULT_DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
-
-  function loadDeptMap() {
-    try {
-      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
-      return m && typeof m === 'object' ? m : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function saveDeptMap(map) {
-    try {
-      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
-    } catch (_) {}
-  }
-
-  function mountMultiDeptOnAddRow() {
-    if (document.getElementById('laithAddRowDeptsBox')) return;
-
-    const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
-      (b.textContent || '').trim() === 'حفظ المادة'
-    );
-    if (!saveBtn) return;
-
-    const rowContainer = saveBtn.closest('form') || saveBtn.parentElement?.parentElement;
-    if (!rowContainer) return;
-
-    const nameInp = rowContainer.querySelector('input[type="text"], input[placeholder*="اسم"]');
-
-    const box = document.createElement('div');
-    box.id = 'laithAddRowDeptsBox';
-    box.style.cssText =
-      'grid-column:1/-1;width:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:#090e1a;border:1px solid #f59e0b;color:#f8fafc;direction:rtl;box-sizing:border-box;';
-
-    box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
-        <span style="font-size:11px;font-weight:bold;color:#fbbf24;">أقسام المادة الجديدة (اختار قسم أو أكثر):</span>
-        <span id="laithAddRowDeptsBadge" style="font-size:11px;color:#38bdf8;"></span>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        ${DEFAULT_DEPTS.map((dept, idx) => `
-          <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#111827;border:1px solid #334155;font-size:12px;cursor:pointer;color:#f8fafc;">
-            <input type="checkbox" data-add-dept="${idx}" value="${dept}" style="accent-color:#f59e0b;cursor:pointer;" />
-            <span>${dept}</span>
-          </label>
-        `).join('')}
-      </div>
-    `;
-
-    rowContainer.insertAdjacentElement('afterend', box);
-
-    const badge = document.getElementById('laithAddRowDeptsBadge');
-    const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
-
-    function getSelected() {
-      return cbs.filter(c => c.checked).map(c => c.value);
-    }
-
-    function updateBadge() {
-      const sel = getSelected();
-      if (badge) {
-        badge.textContent = sel.length ? `المحدد: ${sel.join(' + ')}` : 'لم يتم تحديد قسم بعد';
-      }
-    }
-
-    cbs.forEach(cb => cb.addEventListener('change', updateBadge));
-    updateBadge();
-
-    if (!saveBtn.dataset.laithAddDeptHooked) {
+laithAddDeptHooked) {
       saveBtn.dataset.laithAddDeptHooked = '1';
       saveBtn.addEventListener('click', () => {
         const title = nameInp ? (nameInp.value || '').trim() : '';
@@ -1989,4 +1915,221 @@
   }, true);
 
   setTimeout(mountMultiDeptOnAddRow, 400);
+})();
+/* === نافذة منبثقة مستقلة لـ "إضافة مادة للمستودع" بنفس ترتيب "تعديل بيانات المادة مباشرة" + اختيار قسم أو أكثر === */
+(function () {
+  'use strict';
+
+  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
+  const DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+
+  function loadDeptMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveDeptMap(map) {
+    try {
+      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function findOriginalAddRowControls() {
+    const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
+      (b.textContent || '').trim() === 'حفظ المادة' && !b.closest('#laithAddMaterialModal')
+    );
+    if (!saveBtn) return null;
+
+    const row = saveBtn.closest('form') || saveBtn.closest('tr') || saveBtn.parentElement?.parentElement;
+    if (!row) return null;
+
+    const inputs = Array.from(row.querySelectorAll('input'));
+    const selects = Array.from(row.querySelectorAll('select'));
+
+    return {
+      row,
+      saveBtn,
+      nameInp: inputs[0] || null,
+      unitInp: inputs[1] || null,
+      qtyInp: inputs[2] || null,
+      priceInp: inputs[3] || null,
+      deptSel: selects[0] || null,
+      curSel: selects[1] || null
+    };
+  }
+
+  function openAddMaterialModal() {
+    if (document.getElementById('laithAddMaterialModal')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'laithAddMaterialModal';
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:999995;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:540px;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px 18px;color:#f8fafc;box-shadow:0 20px 45px rgba(0,0,0,0.6);box-sizing:border-box;max-height:92vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid #1e293b;">
+          <h3 style="margin:0;color:#fbbf24;font-size:16px;">➕ إضافة مادة جديدة للمستودع</h3>
+          <button id="lamCloseBtn" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:16px;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div style="grid-column:1/-1;">
+            <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">اسم المادة *</label>
+            <input id="lamName" type="text" placeholder="مثال: إسفنج 4 سم" class="inp" style="width:100%;box-sizing:border-box;" />
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">وحدة القياس *</label>
+            <input id="lamUnit" type="text" placeholder="مثال: طقم ألواح / لوح / متر" class="inp" style="width:100%;box-sizing:border-box;" />
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">القسم الأساسي *</label>
+            <select id="lamDeptSel" class="inp" style="width:100%;box-sizing:border-box;">
+              ${DEPTS.map(d => `<option value="${d}">${d}</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="grid-column:1/-1;padding:10px;border-radius:10px;background:#090e1a;border:1px solid #f59e0b;box-sizing:border-box;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:bold;color:#fbbf24;">أقسام المادة (اختر قسم أو أكثر):</span>
+              <span id="lamDeptsPreview" style="font-size:11px;color:#38bdf8;"></span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${DEPTS.map((d, i) => `
+                <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:8px;background:#111827;border:1px solid #334155;font-size:12px;cursor:pointer;color:#f8fafc;">
+                  <input type="checkbox" data-lam-dept="${i}" value="${d}" ${i === 0 ? 'checked' : ''} style="accent-color:#f59e0b;cursor:pointer;" />
+                  <span>${d}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">الرصيد بالمستودع</label>
+            <input id="lamQty" type="number" step="any" value="0" class="inp ltr" style="width:100%;box-sizing:border-box;" />
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">سعر الوحدة والعملة</label>
+            <div style="display:flex;gap:6px;">
+              <input id="lamPrice" type="number" step="any" value="0" class="inp ltr" style="flex:1;min-width:0;box-sizing:border-box;" />
+              <select id="lamCur" class="inp" style="width:74px;box-sizing:border-box;">
+                <option value="USD">$</option>
+                <option value="SYP">ل.س</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;padding-top:10px;border-top:1px solid #1e293b;">
+          <button id="lamCancelBtn" type="button" style="padding:9px 16px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:bold;cursor:pointer;">إلغاء</button>
+          <button id="lamSaveBtn" type="button" style="padding:9px 22px;border-radius:10px;border:none;background:#fbbf24;color:#020617;font-weight:bold;font-size:14px;cursor:pointer;">💾 حفظ المادة</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const closeModal = () => overlay.remove();
+    document.getElementById('lamCloseBtn').onclick = closeModal;
+    document.getElementById('lamCancelBtn').onclick = closeModal;
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal();
+    });
+
+    const deptSel = document.getElementById('lamDeptSel');
+    const preview = document.getElementById('lamDeptsPreview');
+    const cbs = Array.from(overlay.querySelectorAll('input[type="checkbox"]'));
+
+    function syncPreview() {
+      const chosen = cbs.filter(c => c.checked).map(c => c.value);
+      preview.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'لم يتم تحديد قسم';
+      if (chosen.length > 0 && deptSel.value !== chosen[0]) {
+        deptSel.value = chosen[0];
+      }
+    }
+
+    cbs.forEach(c => c.addEventListener('change', syncPreview));
+    deptSel.addEventListener('change', () => {
+      const val = deptSel.value;
+      const targetCb = cbs.find(c => c.value === val);
+      if (targetCb) targetCb.checked = true;
+      syncPreview();
+    });
+    syncPreview();
+
+    document.getElementById('lamSaveBtn').onclick = () => {
+      const nameVal = document.getElementById('lamName').value.trim();
+      const unitVal = document.getElementById('lamUnit').value.trim();
+      const qtyVal = document.getElementById('lamQty').value;
+      const priceVal = document.getElementById('lamPrice').value;
+      const curVal = document.getElementById('lamCur').value;
+      const chosenDepts = cbs.filter(c => c.checked).map(c => c.value);
+
+      if (!nameVal) {
+        alert('الرجاء إدخال اسم المادة');
+        return;
+      }
+
+      const map = loadDeptMap();
+      if (chosenDepts.length > 0) {
+        map[nameVal] = chosenDepts;
+        saveDeptMap(map);
+      }
+
+      const orig = findOriginalAddRowControls();
+      if (orig) {
+        if (orig.nameInp) {
+          orig.nameInp.value = nameVal;
+          orig.nameInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (orig.unitInp) {
+          orig.unitInp.value = unitVal || 'قطعة';
+          orig.unitInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (orig.qtyInp) {
+          orig.qtyInp.value = qtyVal;
+          orig.qtyInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (orig.priceInp) {
+          orig.priceInp.value = priceVal;
+          orig.priceInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (orig.deptSel && chosenDepts[0]) {
+          const opt = Array.from(orig.deptSel.options).find(o => (o.textContent || o.value).trim() === chosenDepts[0]);
+          if (opt) {
+            orig.deptSel.value = opt.value;
+            orig.deptSel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        if (orig.curSel) {
+          const optC = Array.from(orig.curSel.options).find(o => o.value === curVal || (o.textContent || '').includes(curVal === 'USD' ? '$' : 'ل.س'));
+          if (optC) {
+            orig.curSel.value = optC.value;
+            orig.curSel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        orig.saveBtn.click();
+      }
+
+      closeModal();
+    };
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    if (txt.includes('إضافة مادة للمستودع') || txt.includes('إضافة مادة جديدة')) {
+      e.preventDefault();
+      e.stopPropagation();
+      openAddMaterialModal();
+    }
+  }, true);
 })();
