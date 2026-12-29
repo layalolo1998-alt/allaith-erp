@@ -96,7 +96,7 @@
   bindCanvasAndEraser();
 })();
 
-/* === فحص التحديثات مرة واحدة عند الفتح (بدون مؤقت يثقّل الجهاز) === */
+/* === فحص التحديثات مرة واحدة عند الفتح === */
 (function () {
   'use strict';
 
@@ -1695,7 +1695,7 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" بنفس التنسيق المرتب === */
+/* === اختيار قسمين أو أكثر (نسخة مانعة للتعليق والـ Infinite Loop) === */
 (function () {
   'use strict';
 
@@ -1785,56 +1785,68 @@
 
     const badge = document.getElementById('laithEditMultiBadge');
     const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
+    let isSyncing = false;
 
-    function syncMultiDepts() {
-      const chosen = cbs.filter(c => c.checked).map(c => c.value);
-      if (badge) {
-        badge.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'حسب القائمة';
-      }
-      if (chosen.length > 0) {
-        const optMatch = Array.from(sel.options).find(o => (o.textContent || o.value || '').trim() === chosen[0]);
-        if (optMatch && sel.value !== optMatch.value) {
-          sel.value = optMatch.value;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
+    function syncMultiDepts(updateSelect) {
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+        const chosen = cbs.filter(c => c.checked).map(c => c.value);
+        if (badge) {
+          badge.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'حسب القائمة';
         }
-      }
-      const curName = (nameInp.value || '').trim();
-      if (curName) {
-        const m = loadDeptMap();
-        if (chosen.length > 1) m[curName] = chosen;
-        else delete m[curName];
-        saveDeptMap(m);
+        if (updateSelect && chosen.length > 0) {
+          const optMatch = Array.from(sel.options).find(o => (o.textContent || o.value || '').trim() === chosen[0]);
+          if (optMatch && sel.value !== optMatch.value) {
+            sel.value = optMatch.value;
+          }
+        }
+        const curName = (nameInp.value || '').trim();
+        if (curName) {
+          const m = loadDeptMap();
+          if (chosen.length > 1) m[curName] = chosen;
+          else delete m[curName];
+          saveDeptMap(m);
+        }
+      } finally {
+        isSyncing = false;
       }
     }
 
-    cbs.forEach(cb => cb.addEventListener('change', syncMultiDepts));
-    sel.addEventListener('change', () => {
-      const curText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
-      if (curText && cbs.filter(c => c.checked).length === 0) {
-        const targetCb = cbs.find(c => c.value === curText);
-        if (targetCb) targetCb.checked = true;
-      }
-      syncMultiDepts();
-    });
+    cbs.forEach(cb => cb.addEventListener('change', () => syncMultiDepts(true)));
+
+    if (!sel.dataset.laithDeptChangeBound) {
+      sel.dataset.laithDeptChangeBound = '1';
+      sel.addEventListener('change', () => {
+        if (isSyncing) return;
+        const curText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
+        if (curText && cbs.filter(c => c.checked).length === 0) {
+          const targetCb = cbs.find(c => c.value === curText);
+          if (targetCb) targetCb.checked = true;
+        }
+        syncMultiDepts(false);
+      });
+    }
 
     const saveBtn = Array.from(modal.querySelectorAll('button')).find(b =>
       (b.textContent || '').includes('حفظ التعديل')
     );
     if (saveBtn && !saveBtn.dataset.laithDeptSaveHooked) {
       saveBtn.dataset.laithDeptSaveHooked = '1';
-      saveBtn.addEventListener('click', syncMultiDepts, true);
+      saveBtn.addEventListener('click', () => syncMultiDepts(true), true);
     }
 
-    syncMultiDepts();
+    syncMultiDepts(false);
   }
 
   window.__laithMountMultiDeptInEditModal = mountMultiDeptInEditModal;
   mountMultiDeptInEditModal();
 })();
 
-/* === منسّق خفيف يعمل عند فتح الشاشات وضغط الأزرار فقط (بدون MutationObserver يسبب تعليق) === */
+/* === منسّق خفيف مع قفل Debounce يمنع التراكم عند التعديلات المتتالية === */
 (function () {
   'use strict';
+  let syncTimer = null;
   let isRunning = false;
 
   function runSafeLightSync() {
@@ -1851,12 +1863,19 @@
       if (typeof window.__laithAttachApprovalDeleteButtons === 'function') window.__laithAttachApprovalDeleteButtons();
       if (typeof window.__laithMountMultiDeptInEditModal === 'function') window.__laithMountMultiDeptInEditModal();
     } catch (_) {}
-    isRunning = false;
+    setTimeout(() => {
+      isRunning = false;
+    }, 120);
+  }
+
+  function scheduleSync() {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(runSafeLightSync, 250);
   }
 
   document.addEventListener('click', (e) => {
     const el = e.target;
-    if (!el) return;
+    if (!el || el.closest('#laithMultiDeptInEditModal') || el.closest('#laithDirectRowEditor') || el.closest('#laithDirectAccountEditor')) return;
     const txt = (el.textContent || '').trim();
     if (
       txt.includes('كشف حساب') ||
@@ -1868,7 +1887,7 @@
       txt.includes('دخول') ||
       el.id === 'laithDirectEditAccBtn'
     ) {
-      setTimeout(runSafeLightSync, 180);
+      scheduleSync();
     }
   }, true);
 
