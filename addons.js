@@ -1695,7 +1695,7 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر (نسخة مانعة للتعليق والـ Infinite Loop) === */
+/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (مانعة للتعليق والـ Infinite Loop) === */
 (function () {
   'use strict';
 
@@ -1843,79 +1843,6 @@
   mountMultiDeptInEditModal();
 })();
 
-/* === منسّق خفيف مع قفل Debounce يمنع التراكم عند التعديلات المتتالية === */
-(function () {
-  'use strict';
-  let syncTimer = null;
-  let isRunning = false;
-
-  function runSafeLightSync() {
-    if (isRunning) return;
-    isRunning = true;
-    try {
-      if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
-      if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
-      if (typeof window.__laithSyncAccessAndAdminBox === 'function') window.__laithSyncAccessAndAdminBox();
-      if (typeof window.__laithHideWaBadge === 'function') window.__laithHideWaBadge();
-      if (typeof window.__laithMountBackBtn === 'function') window.__laithMountBackBtn();
-      if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
-      if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
-      if (typeof window.__laithAttachApprovalDeleteButtons === 'function') window.__laithAttachApprovalDeleteButtons();
-      if (typeof window.__laithMountMultiDeptInEditModal === 'function') window.__laithMountMultiDeptInEditModal();
-    } catch (_) {}
-    setTimeout(() => {
-      isRunning = false;
-    }, 120);
-  }
-
-  function scheduleSync() {
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(runSafeLightSync, 250);
-  }
-
-  document.addEventListener('click', (e) => {
-    const el = e.target;
-    if (!el || el.closest('#laithMultiDeptInEditModal') || el.closest('#laithDirectRowEditor') || el.closest('#laithDirectAccountEditor')) return;
-    const txt = (el.textContent || '').trim();
-    if (
-      txt.includes('كشف حساب') ||
-      txt.includes('العمال') ||
-      txt.includes('الطلبيات') ||
-      txt.includes('المستودع') ||
-      txt.includes('تعديل') ||
-      txt.includes('اعتماد') ||
-      txt.includes('دخول') ||
-      el.id === 'laithDirectEditAccBtn'
-    ) {
-      scheduleSync();
-    }
-  }, true);
-
-  setTimeout(runSafeLightSync, 400);
-})();
-laithAddDeptHooked) {
-      saveBtn.dataset.laithAddDeptHooked = '1';
-      saveBtn.addEventListener('click', () => {
-        const title = nameInp ? (nameInp.value || '').trim() : '';
-        const chosen = getSelected();
-        if (title && chosen.length > 0) {
-          const map = loadDeptMap();
-          map[title] = chosen;
-          saveDeptMap(map);
-        }
-      }, true);
-    }
-  }
-
-  document.addEventListener('click', (e) => {
-    const txt = (e.target && e.target.textContent || '').trim();
-    if (txt.includes('إضافة مادة') || txt.includes('المستودع')) {
-      setTimeout(mountMultiDeptOnAddRow, 200);
-    }
-  }, true);
-
-  setTimeout(mountMultiDeptOnAddRow, 400);
-})();
 /* === نافذة منبثقة مستقلة لـ "إضافة مادة للمستودع" بنفس ترتيب "تعديل بيانات المادة مباشرة" + اختيار قسم أو أكثر === */
 (function () {
   'use strict';
@@ -2132,4 +2059,61 @@ laithAddDeptHooked) {
       openAddMaterialModal();
     }
   }, true);
+})();
+
+/* === منسّق خفيف مع قفل Debounce يمنع التراكم عند التعديلات المتتالية === */
+(function () {
+  'use strict';
+  let syncTimer = null;
+  let isRunning = false;
+
+  function runSafeLightSync() {
+    if (isRunning) return;
+    isRunning = true;
+    try {
+      if (typeof window.__laithBindCanvasAndEraser === 'function') window.__laithBindCanvasAndEraser();
+      if (typeof window.__laithMountWorkerCalc === 'function') window.__laithMountWorkerCalc();
+      if (typeof window.__laithSyncAccessAndAdminBox === 'function') window.__laithSyncAccessAndAdminBox();
+      if (typeof window.__laithHideWaBadge === 'function') window.__laithHideWaBadge();
+      if (typeof window.__laithMountBackBtn === 'function') window.__laithMountBackBtn();
+      if (typeof window.__laithRefreshStatementAndHooks === 'function') window.__laithRefreshStatementAndHooks();
+      if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
+      if (typeof window.__laithAttachApprovalDeleteButtons === 'function') window.__laithAttachApprovalDeleteButtons();
+      if (typeof window.__laithMountMultiDeptInEditModal === 'function') window.__laithMountMultiDeptInEditModal();
+    } catch (_) {}
+    setTimeout(() => {
+      isRunning = false;
+    }, 120);
+  }
+
+  function scheduleSync() {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(runSafeLightSync, 250);
+  }
+
+  document.addEventListener('click', (e) => {
+    const el = e.target;
+    if (
+      !el ||
+      el.closest('#laithMultiDeptInEditModal') ||
+      el.closest('#laithAddMaterialModal') ||
+      el.closest('#laithDirectRowEditor') ||
+      el.closest('#laithDirectAccountEditor')
+    ) return;
+    const txt = (el.textContent || '').trim();
+    if (
+      txt.includes('كشف حساب') ||
+      txt.includes('العمال') ||
+      txt.includes('الطلبيات') ||
+      txt.includes('المستودع') ||
+      txt.includes('تعديل') ||
+      txt.includes('اعتماد') ||
+      txt.includes('دخول') ||
+      el.id === 'laithDirectEditAccBtn'
+    ) {
+      scheduleSync();
+    }
+  }, true);
+
+  setTimeout(runSafeLightSync, 400);
 })();
