@@ -1,9 +1,10 @@
-/* === أدوات الإدارة العامة المستقلة (نواقص + مصاريف يومية + تقرير سريع + نسخة احتياطية) === */
+/* === أدوات الإدارة العامة المستقلة (مدمجة بالشريط العلوي + حفظ النواقص + تصنيف المصاريف + تقرير + نسخة احتياطية) === */
 (function () {
   'use strict';
 
   const EXPENSES_KEY = 'laith_daily_expenses_list';
-  const BACKUP_EXCLUDE_KEYS = [];
+  const LOW_STOCK_CACHE_KEY = 'laith_cached_low_stock_items';
+  const EXP_CATS = ['عام للمعمل', 'نجارة الغرف', 'نجارة الطقومة', 'قسم التنجيد', 'إكسسوارات', 'طلبية محددة'];
 
   function loadJson(key, fallback) {
     try {
@@ -42,12 +43,14 @@
     return !loginBtn;
   }
 
-  function collectLowStockItems() {
+  function scanAndCacheLowStock() {
     const results = [];
     const seen = new Set();
+
+    // 1) قراءة من بطاقات المستودع الظاهرة
     const cards = Array.from(document.querySelectorAll('div')).filter(el => {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      return t.includes('منخفض') && (t.includes('$') || t.includes('ل.س')) && t.length < 350 && el.children.length > 1;
+      return t.includes('منخفض') && (t.includes('$') || t.includes('ل.س')) && t.length < 360 && el.children.length > 1;
     });
 
     cards.forEach(card => {
@@ -65,19 +68,25 @@
       }
     });
 
-    // قراءة من شريط التنبيه الأحمر كخيار احتياطي
-    if (!results.length) {
-      const alertEl = Array.from(document.querySelectorAll('div, p, span')).find(el =>
-        (el.textContent || '').includes('تنبيه انخفاض رصيد مواد بالمستودع') && el.children.length <= 2
-      );
-      if (alertEl) {
-        const raw = (alertEl.textContent || '').replace(/.*تنبيه انخفاض رصيد مواد بالمستودع:?/, '').trim();
-        raw.split('•').map(s => s.trim()).filter(Boolean).forEach(part => {
+    // 2) قراءة من شريط التنبيه الأحمر
+    const alertEl = Array.from(document.querySelectorAll('div, p, span')).find(el =>
+      (el.textContent || '').includes('تنبيه انخفاض رصيد مواد بالمستودع') && el.children.length <= 2
+    );
+    if (alertEl) {
+      const raw = (alertEl.textContent || '').replace(/.*تنبيه انخفاض رصيد مواد بالمستودع:?/, '').trim();
+      raw.split('•').map(s => s.trim()).filter(Boolean).forEach(part => {
+        if (!seen.has(part)) {
+          seen.add(part);
           results.push({ name: part, qtyText: 'منخفض' });
-        });
-      }
+        }
+      });
     }
-    return results;
+
+    if (results.length > 0) {
+      saveJson(LOW_STOCK_CACHE_KEY, results);
+      return results;
+    }
+    return loadJson(LOW_STOCK_CACHE_KEY, []);
   }
 
   function openAdminModal(initialTab) {
@@ -91,7 +100,7 @@
     overlay.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:620px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+      <div style="width:100%;max-width:640px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
           <h3 style="margin:0;color:#fbbf24;font-size:16px;">⚙️ أدوات الإدارة العامة — معمل الليث</h3>
           <button id="latClose" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;font-size:15px;">✕</button>
@@ -123,24 +132,24 @@
       const body = document.getElementById('latBody');
 
       if (activeTab === 'lowstock') {
-        const items = collectLowStockItems();
+        const items = scanAndCacheLowStock();
         const waText = [
           '🛒 *قائمة نواقص ومشتريات المستودع*',
           'معمل الليث لتصنيع المفروشات — جرمانا',
           `التاريخ: ${formatNow().date}`,
           '────────────────────',
-          ...(items.length ? items.map(i => `• ${i.name} (${i.qtyText})`) : ['لا توجد نواقص ظاهرة حالياً — افتح قسم المستودع أولاً للتحديث'])
+          ...(items.length ? items.map(i => `• ${i.name} (${i.qtyText})`) : ['لا توجد نواقص مسجلة حالياً'])
         ].join('\n');
 
         body.innerHTML = `
-          <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">تجميع تلقائي لكل المواد المنخفضة لإرسالها للمورد بضغطة واحدة:</div>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;">
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">تجميع تلقائي لكل المواد المنخفضة (يُحفظ تلقائياً عند فتح المستودع):</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;max-height:260px;overflow-y:auto;">
             ${items.length ? items.map(i => `
-              <div style="padding:9px 12px;border-radius:10px;background:#020617;border:1px solid #ef4444;display:flex;justify-content:space-between;align-items:center;">
+              <div style="padding:9px 12px;border-radius:10px;background:#020617;border:1px solid #ef4444;display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <span style="font-size:13px;font-weight:bold;color:#f8fafc;">⚠️ ${i.name}</span>
-                <span style="font-size:12px;color:#fca5a5;">${i.qtyText}</span>
+                <span style="font-size:12px;color:#fca5a5;white-space:nowrap;">${i.qtyText}</span>
               </div>
-            `).join('') : `<div style="padding:14px;border-radius:10px;background:#020617;border:1px solid #334155;text-align:center;color:#94a3b8;font-size:13px;">لا توجد نواقص مسجلة حالياً (لو بدك فحص دقيق افتح قسم المستودع أولاً)</div>`}
+            `).join('') : `<div style="padding:14px;border-radius:10px;background:#020617;border:1px solid #334155;text-align:center;color:#94a3b8;font-size:13px;">لا توجد نواقص محفوظة بعد — افتح قسم المستودع مرة واحدة ليتم حفظها</div>`}
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
             <button id="latCopyLow" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;">📋 نسخ القائمة</button>
@@ -159,7 +168,11 @@
 
         body.innerHTML = `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;background:#020617;padding:10px;border-radius:10px;border:1px solid #1e293b;margin-bottom:12px;">
-            <input id="latExpTitle" type="text" placeholder="البيان (كهرباء، نقل، ضيافة...)" style="grid-column:1/-1;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
+            <select id="latExpCat" style="padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#0b1220;color:#fbbf24;font-weight:bold;">
+              ${EXP_CATS.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+            <input id="latExpRef" type="text" placeholder="رقم طلبية (مثلاً ORD-705#)" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;display:none;" />
+            <input id="latExpTitle" type="text" placeholder="البيان (كهرباء، نقل، ضيافة، خشب...)" style="grid-column:1/-1;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;" />
             <input id="latExpAmt" type="number" step="any" placeholder="المبلغ" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;" />
             <select id="latExpCur" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;">
               <option value="SYP">ل.س</option>
@@ -177,11 +190,11 @@
             ${list.length ? list.map((x, idx) => `
               <div style="padding:8px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
-                  <div style="font-size:13px;font-weight:bold;color:#f8fafc;">${x.title}</div>
+                  <div style="font-size:13px;font-weight:bold;color:#f8fafc;">${x.title} <span style="font-size:10px;color:#fbbf24;background:#1e1b0b;border:1px solid #f59e0b;padding:1px 6px;border-radius:6px;margin-right:4px;">${x.cat || 'عام للمعمل'}${x.ref ? ' • ' + x.ref : ''}</span></div>
                   <div style="font-size:11px;color:#94a3b8;">${x.date} — ${x.time}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <strong style="color:#f87171;font-size:13px;">${formatMoney(x.amt, x.cur)}</strong>
+                  <strong style="color:#f87171;font-size:13px;white-space:nowrap;">${formatMoney(x.amt, x.cur)}</strong>
                   <button type="button" data-del-exp="${idx}" style="background:#450a0a;color:#fecaca;border:1px solid #ef4444;border-radius:6px;padding:3px 7px;cursor:pointer;font-size:11px;">حذف</button>
                 </div>
               </div>
@@ -189,13 +202,21 @@
           </div>
         `;
 
+        const catSel = document.getElementById('latExpCat');
+        const refInp = document.getElementById('latExpRef');
+        catSel.onchange = () => {
+          refInp.style.display = catSel.value === 'طلبية محددة' ? 'block' : 'none';
+        };
+
         document.getElementById('latExpAdd').onclick = () => {
           const t = (document.getElementById('latExpTitle').value || '').trim();
           const a = Number(document.getElementById('latExpAmt').value) || 0;
           const c = document.getElementById('latExpCur').value;
+          const cat = catSel.value;
+          const ref = cat === 'طلبية محددة' ? (refInp.value || '').trim() : '';
           if (!t || !a) return;
           const st = formatNow();
-          list.unshift({ title: t, amt: a, cur: c, date: st.date, time: st.time });
+          list.unshift({ title: t, amt: a, cur: c, cat, ref, date: st.date, time: st.time });
           saveJson(EXPENSES_KEY, list.slice(0, 300));
           renderTab();
         };
@@ -211,11 +232,11 @@
       }
 
       if (activeTab === 'report') {
-        const lowItems = collectLowStockItems();
+        const lowItems = scanAndCacheLowStock();
         const expList = loadJson(EXPENSES_KEY, []);
         let expUsd = 0, expSyp = 0;
         expList.forEach(x => { if (x.cur === 'SYP') expSyp += Number(x.amt) || 0; else expUsd += Number(x.amt) || 0; });
-        const ordersCount = document.querySelectorAll('button').length ? Array.from(document.querySelectorAll('div, span')).filter(e => /^ORD-\d+#?$/i.test((e.textContent || '').trim())).length : 0;
+        const ordersCount = Array.from(document.querySelectorAll('div, span')).filter(e => /^ORD-\d+#?$/i.test((e.textContent || '').trim())).length;
 
         const st = formatNow();
         const waText = [
@@ -260,7 +281,7 @@
       if (activeTab === 'backup') {
         body.innerHTML = `
           <div style="font-size:13px;color:#cbd5e1;margin-bottom:12px;line-height:1.6;">
-            احفظ نسخة احتياطية من كل بيانات المعمل المحلية (الأقسام، سطور الكشف، المصاريف، الإعدادات) على جهازك، حتى لو انمسح الكاش ترجع كل شي بثانية:
+            احفظ نسخة احتياطية من كل بيانات المعمل المحلية (الأقسام، النواقص، سطور الكشف، المصاريف، الإعدادات) على جهازك، حتى لو انمسح الكاش ترجع كل شي بثانية:
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button id="latDownloadBak" type="button" style="flex:1;min-width:160px;padding:12px;border-radius:10px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:13px;cursor:pointer;">⬇️ تحميل نسخة احتياطية (JSON)</button>
@@ -276,7 +297,7 @@
           const dump = {};
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (!BACKUP_EXCLUDE_KEYS.includes(k)) dump[k] = localStorage.getItem(k);
+            dump[k] = localStorage.getItem(k);
           }
           const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
@@ -320,24 +341,50 @@
     renderTab();
   }
 
-  function mountFloatingButton() {
+  function findTopToolbarAnchor() {
+    const backBtn = document.getElementById('laithBackBtn');
+    if (backBtn && backBtn.parentElement && !backBtn.style.position.includes('fixed')) {
+      return { parent: backBtn.parentElement, ref: backBtn.nextSibling };
+    }
+    const homeBtn = Array.from(document.querySelectorAll('button, a')).find(el =>
+      (el.textContent || '').trim().includes('الصفحة الرئيسية')
+    );
+    if (homeBtn && homeBtn.parentElement) {
+      return { parent: homeBtn.parentElement, ref: homeBtn.nextSibling };
+    }
+    return null;
+  }
+
+  function mountHeaderButton() {
     if (!document.body) return;
+    scanAndCacheLowStock();
+
     let btn = document.getElementById('laithAdminFab');
     if (!isLoggedIn()) {
       if (btn) btn.remove();
       return;
     }
+
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'laithAdminFab';
       btn.type = 'button';
       btn.textContent = '⚙️ أدوات الإدارة';
-      btn.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:999991;background:#f59e0b;color:#020617;border:2px solid #020617;border-radius:12px;padding:8px 13px;font-weight:bold;font-size:12px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.45);font-family:inherit;';
       btn.onclick = () => openAdminModal('lowstock');
+    }
+
+    const anchor = findTopToolbarAnchor();
+    if (anchor) {
+      btn.style.cssText = 'background:#f59e0b;color:#020617;border:1.5px solid #fbbf24;border-radius:10px;padding:6px 11px;font-weight:bold;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0;';
+      if (btn.parentElement !== anchor.parent || btn.nextSibling !== anchor.ref) {
+        anchor.parent.insertBefore(btn, anchor.ref);
+      }
+    } else if (!btn.parentElement) {
+      btn.style.cssText = 'position:fixed;top:12px;left:12px;z-index:999991;background:#f59e0b;color:#020617;border:1.5px solid #020617;border-radius:10px;padding:6px 11px;font-weight:bold;font-size:12px;cursor:pointer;font-family:inherit;';
       document.body.appendChild(btn);
     }
   }
 
-  setInterval(mountFloatingButton, 1500);
-  setTimeout(mountFloatingButton, 600);
+  setInterval(mountHeaderButton, 1500);
+  setTimeout(mountHeaderButton, 600);
 })();
