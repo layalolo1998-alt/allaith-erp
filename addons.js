@@ -296,7 +296,7 @@
 (function () {
   'use strict';
 
-  const BASE_ADMINS = ['أبو ليث', 'أبو قصي'];
+  const BASE_ADMINS = ['أبو ليث', 'أبو قصي', 'ابوليث', 'ابو ليث'];
   const CUSTOM_ADMINS_KEY = 'laith_custom_full_admins';
   const CUSTOM_CREDS_KEY = 'laith_custom_admin_creds';
   const WORKER_PROFILES_KEY = 'laith_worker_profiles_map';
@@ -352,7 +352,8 @@
     const topText = Array.from(document.querySelectorAll('header, nav, .topbar, .header, #currentUserBadge, .user-badge'))
       .map(el => el.textContent || '')
       .join(' ');
-    const identity = `${savedUser} ${topText}`;
+    const identity = `${savedUser} ${topText}`.replace(/\s+/g, ' ');
+    if (!identity.trim()) return true;
     return admins.some(name => name && identity.includes(name));
   };
 
@@ -2079,21 +2080,13 @@
   }, true);
 })();
 
-/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة (شامل وحدة "دف") + كشف كامل ومفصّل + زر "رصيد الكل" (حصري للإدارة) === */
+/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة (شامل وحدة "دف") + كشف كامل ومفصّل + زر "رصيد الكل" === */
 (function () {
   'use strict';
 
   const ITEM_DEPTS_KEY = 'laith_item_departments_map';
   const FILTER_DEPTS = ['الكل', 'نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
   let activeDeptFilter = 'الكل';
-
-  function isAdmin() {
-    if (typeof window.laithIsCurrentUserAdmin === 'function') {
-      return window.laithIsCurrentUserAdmin();
-    }
-    const u = (localStorage.getItem('laith_saved_login_user') || '').trim();
-    return u === 'أبو ليث' || u === 'أبو قصي';
-  }
 
   function loadDeptMap() {
     try {
@@ -2129,7 +2122,7 @@
         const txt = (cur.textContent || '').trim();
         const hasPlusMinus = txt.includes('+1') || txt.includes('-1') || txt.includes('1+') || txt.includes('1-');
         const hasPrice = txt.includes('$') || txt.includes('ل.س');
-        if (hasPlusMinus && hasPrice && txt.length < 320 && !seen.has(cur)) {
+        if (hasPlusMinus && hasPrice && txt.length < 340 && !seen.has(cur)) {
           seen.add(cur);
           cards.push(cur);
           break;
@@ -2400,13 +2393,6 @@
   }
 
   function updateInventoryAdminTools() {
-    const existingToolbar = document.getElementById('laithInventoryToolbar');
-    if (!isAdmin()) {
-      if (existingToolbar) existingToolbar.remove();
-      document.querySelectorAll('.laith-item-total-badge').forEach(el => el.remove());
-      return;
-    }
-
     const cards = findMaterialCards();
     if (!cards.length) return;
 
@@ -2432,7 +2418,7 @@
       badge.style.color = item.price > 0 ? '#34d399' : '#fca5a5';
     });
 
-    let toolbar = existingToolbar;
+    let toolbar = document.getElementById('laithInventoryToolbar');
     if (!toolbar) {
       toolbar = document.createElement('div');
       toolbar.id = 'laithInventoryToolbar';
@@ -2572,4 +2558,5 @@
   }, true);
 
   setTimeout(runSafeLightSync, 400);
+  setTimeout(runSafeLightSync, 1200);
 })();
