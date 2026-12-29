@@ -1,4 +1,4 @@
-/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + إدخال نوع الشغلة إجباري === */
+/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط مع إدخال نوع الشغلة إجباري === */
 (function () {
   'use strict';
 
@@ -76,7 +76,7 @@
     };
   }
 
-  /* === حقل "شو هي الشغلة؟ (إجباري)" في نموذج إضافة طلبية جديدة === */
+  /* === تحويل القائمة إلى أقسام فقط + حقل "شو هي الشغلة؟ (إجباري)" === */
   function enhanceNewOrderItemInput() {
     const selects = Array.from(document.querySelectorAll('select')).filter(sel =>
       Array.from(sel.options).some(o => (o.textContent || '').includes('نجارة الطقومة') || (o.textContent || '').includes('نجارة غرف'))
@@ -85,6 +85,25 @@
     selects.forEach(sel => {
       if (sel.dataset.laithCustomItemDone) return;
       sel.dataset.laithCustomItemDone = '1';
+
+      // تبسيط القائمة لتعرض الأقسام فقط (خيار واحد لكل قسم مع الإبقاء على قيمة النظام الأصلية)
+      const opts = Array.from(sel.options);
+      const keptSections = new Set();
+      opts.forEach(opt => {
+        const t = (opt.textContent || '').trim();
+        let sectionName = '';
+        if (t.includes('نجارة الطقومة')) sectionName = 'نجارة الطقومة';
+        else if (t.includes('نجارة غرف')) sectionName = 'نجارة غرف ونجارة عامة';
+
+        if (sectionName) {
+          if (keptSections.has(sectionName)) {
+            opt.remove();
+          } else {
+            keptSections.add(sectionName);
+            opt.textContent = sectionName;
+          }
+        }
+      });
 
       // إضافة حقل الكتابة الحرّة الإجباري فوق القائمة
       const wrap = document.createElement('div');
@@ -105,7 +124,6 @@
       const itemInp = wrap.querySelector('.laith-required-item-input');
       const errDiv = wrap.querySelector('.laith-required-item-err');
 
-      // ربط التحقق بزر الحفظ / الإضافة داخل نفس النموذج
       const form = sel.closest('form') || sel.closest('div[role="dialog"]') || sel.parentElement.parentElement.parentElement;
       if (form) {
         const submitBtns = Array.from(form.querySelectorAll('button')).filter(b => {
@@ -130,7 +148,6 @@
             errDiv.style.display = 'none';
             itemInp.style.borderColor = '#10b981';
 
-            // دمج اسم الشغلة تلقائياً في حقل الموديل/المقاسات إذا لم يكن مكتوباً فيه
             const modelInp = Array.from(form.querySelectorAll('input, textarea')).find(i =>
               i !== itemInp && /موديل|مقاس|وصف|بيان/.test((i.placeholder || '') + ' ' + (i.name || ''))
             );
@@ -156,7 +173,6 @@
     const admin = isAdmin();
     const meta = loadJson(ORDER_META_KEY, {});
 
-    // 1) إخفاء زر "حذف من الورشة" و"إضافة مادة جديدة للقسم" عن غير الإدارة
     document.querySelectorAll('button, a, summary').forEach(el => {
       const txt = (el.textContent || '').trim();
       if (txt.includes('حذف من الورشة') || txt.includes('إضافة مادة جديدة للقسم') || txt.includes('إضافة مادة جديدة')) {
@@ -173,10 +189,8 @@
       }
     });
 
-    // 2) تفعيل حقل "شو هي الشغلة؟ (إجباري)"
     enhanceNewOrderItemInput();
 
-    // 3) تنظيف أي صناديق مكررة
     const seenBoxes = new Set();
     document.querySelectorAll('.laith-admin-private-box').forEach(b => {
       const bid = b.dataset.seqId || '';
@@ -187,7 +201,6 @@
       }
     });
 
-    // 4) ترقيم الطلبيات من L1
     const candidates = Array.from(document.querySelectorAll('div, span, p, h3, h4')).filter(el => {
       if (el.children.length > 0) return false;
       if (el.closest('.laith-admin-private-box') || el.closest('.laith-room-addon-box') || el.closest('#laithAdminToolsModal')) return false;
@@ -218,7 +231,6 @@
       }
       if (!card) return;
 
-      // 5) إخفاء رقم الهاتف فقط عن غير الإدارة
       const phoneLines = Array.from(card.querySelectorAll('div, span, p')).filter(n =>
         n.children.length === 0 && !n.closest('.laith-admin-private-box') && /09\d{8}/.test(n.textContent || '')
       );
@@ -231,7 +243,6 @@
         }
       });
 
-      // 6) شريط الإدارة الخاص بالرقم والعنوان وواتساب
       let box = document.querySelector(`.laith-admin-private-box[data-seq-id="${seqId}"]`);
       if (!admin) {
         if (box) box.remove();
