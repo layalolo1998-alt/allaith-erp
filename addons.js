@@ -1695,7 +1695,7 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (مانعة للتعليق والـ Infinite Loop) === */
+/* === اختيار قسمين أو أكثر (نسخة مصحّحة 100% لا ترجّع القسم لورا) === */
 (function () {
   'use strict';
 
@@ -1787,56 +1787,69 @@
     const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
     let isSyncing = false;
 
-    function syncMultiDepts(updateSelect) {
+    function updateBadgeAndStorage(chosen) {
+      if (badge) {
+        badge.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'حسب القائمة';
+      }
+      const curName = (nameInp.value || '').trim();
+      if (curName) {
+        const m = loadDeptMap();
+        if (chosen.length > 0) m[curName] = chosen;
+        else delete m[curName];
+        saveDeptMap(m);
+      }
+    }
+
+    function onCheckboxChange() {
       if (isSyncing) return;
       isSyncing = true;
       try {
         const chosen = cbs.filter(c => c.checked).map(c => c.value);
-        if (badge) {
-          badge.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'حسب القائمة';
-        }
-        if (updateSelect && chosen.length > 0) {
+        updateBadgeAndStorage(chosen);
+        if (chosen.length > 0) {
           const optMatch = Array.from(sel.options).find(o => (o.textContent || o.value || '').trim() === chosen[0]);
-          if (optMatch && sel.value !== optMatch.value) {
-            sel.value = optMatch.value;
-          }
-        }
-        const curName = (nameInp.value || '').trim();
-        if (curName) {
-          const m = loadDeptMap();
-          if (chosen.length > 1) m[curName] = chosen;
-          else delete m[curName];
-          saveDeptMap(m);
+          if (optMatch) sel.value = optMatch.value;
         }
       } finally {
         isSyncing = false;
       }
     }
 
-    cbs.forEach(cb => cb.addEventListener('change', () => syncMultiDepts(true)));
+    cbs.forEach(cb => cb.addEventListener('change', onCheckboxChange));
 
-    if (!sel.dataset.laithDeptChangeBound) {
-      sel.dataset.laithDeptChangeBound = '1';
-      sel.addEventListener('change', () => {
-        if (isSyncing) return;
+    sel.onchange = () => {
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
         const curText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
-        if (curText && cbs.filter(c => c.checked).length === 0) {
-          const targetCb = cbs.find(c => c.value === curText);
-          if (targetCb) targetCb.checked = true;
+        if (curText) {
+          const checkedNow = cbs.filter(c => c.checked);
+          if (checkedNow.length <= 1) {
+            cbs.forEach(c => { c.checked = (c.value === curText); });
+          } else {
+            const targetCb = cbs.find(c => c.value === curText);
+            if (targetCb) targetCb.checked = true;
+          }
+          const finalChosen = cbs.filter(c => c.checked).map(c => c.value);
+          updateBadgeAndStorage(finalChosen);
         }
-        syncMultiDepts(false);
-      });
-    }
+      } finally {
+        isSyncing = false;
+      }
+    };
 
     const saveBtn = Array.from(modal.querySelectorAll('button')).find(b =>
       (b.textContent || '').includes('حفظ التعديل')
     );
     if (saveBtn && !saveBtn.dataset.laithDeptSaveHooked) {
       saveBtn.dataset.laithDeptSaveHooked = '1';
-      saveBtn.addEventListener('click', () => syncMultiDepts(true), true);
+      saveBtn.addEventListener('click', () => {
+        const chosen = cbs.filter(c => c.checked).map(c => c.value);
+        updateBadgeAndStorage(chosen);
+      }, true);
     }
 
-    syncMultiDepts(false);
+    updateBadgeAndStorage(cbs.filter(c => c.checked).map(c => c.value));
   }
 
   window.__laithMountMultiDeptInEditModal = mountMultiDeptInEditModal;
@@ -1985,8 +1998,13 @@
     cbs.forEach(c => c.addEventListener('change', syncPreview));
     deptSel.addEventListener('change', () => {
       const val = deptSel.value;
-      const targetCb = cbs.find(c => c.value === val);
-      if (targetCb) targetCb.checked = true;
+      const checkedNow = cbs.filter(c => c.checked);
+      if (checkedNow.length <= 1) {
+        cbs.forEach(c => { c.checked = (c.value === val); });
+      } else {
+        const targetCb = cbs.find(c => c.value === val);
+        if (targetCb) targetCb.checked = true;
+      }
       syncPreview();
     });
     syncPreview();
