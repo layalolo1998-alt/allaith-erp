@@ -1925,7 +1925,7 @@
 
           <div>
             <label style="display:block;font-size:12px;color:#e2e8f0;margin-bottom:4px;">وحدة القياس *</label>
-            <input id="lamUnit" type="text" placeholder="مثال: طقم ألواح / لوح / متر" class="inp" style="width:100%;box-sizing:border-box;" />
+            <input id="lamUnit" type="text" placeholder="مثال: طقم ألواح / لوح / متر / دف" class="inp" style="width:100%;box-sizing:border-box;" />
           </div>
 
           <div>
@@ -2079,7 +2079,7 @@
   }, true);
 })();
 
-/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة + كشف كامل ومفصّل للأعداد (حصري للإدارة) === */
+/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة (شامل وحدة "دف") + كشف كامل ومفصّل + زر "رصيد الكل" (حصري للإدارة) === */
 (function () {
   'use strict';
 
@@ -2154,7 +2154,7 @@
 
     let qty = 0;
     let unit = 'قطعة';
-    const qtyMatch = text.match(/(\d+(?:\.\d+)?)\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة)/);
+    const qtyMatch = text.match(/(\d+(?:\.\d+)?)\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/);
     if (qtyMatch) {
       qty = toEnNum(qtyMatch[1]);
       unit = qtyMatch[2];
@@ -2168,7 +2168,7 @@
       !l.includes('منخفض') &&
       !l.includes('الإجمالي:') &&
       !/^[-+1\s]+$/.test(l) &&
-      !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة)/.test(l)
+      !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/.test(l)
     ) || 'مادة';
 
     const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
@@ -2177,6 +2177,48 @@
     const isLow = text.includes('منخفض') || qty <= 2;
 
     return { card, name, qty, unit, price, currency, total: qty * price, depts, isLow };
+  }
+
+  function openTotalBalanceModal(allItems) {
+    const old = document.getElementById('laithTotalOnlyModal');
+    if (old) old.remove();
+
+    let totalUsd = 0;
+    let totalSyp = 0;
+    allItems.forEach(i => {
+      if (i.currency === 'SYP') totalSyp += i.total;
+      else totalUsd += i.total;
+    });
+
+    const overlay = document.createElement('div');
+    overlay.id = 'laithTotalOnlyModal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:999997;background:rgba(2,6,23,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:420px;background:#0b1220;border:1.5px solid #10b981;border-radius:16px;padding:18px;color:#f8fafc;box-sizing:border-box;text-align:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+          <h3 style="margin:0;color:#34d399;font-size:16px;">💰 رصيد المستودع الكامل (الكل)</h3>
+          <button id="ltmClose" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="padding:14px;border-radius:12px;background:#020617;border:1px solid #10b981;margin-bottom:10px;">
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">الإجمالي بالدولار ($)</div>
+          <div style="font-size:24px;font-weight:bold;color:#34d399;">${formatMoney(totalUsd, 'USD')}</div>
+        </div>
+
+        ${totalSyp > 0 ? `
+        <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #38bdf8;margin-bottom:10px;">
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">الإجمالي بالليرة السورية (ل.س)</div>
+          <div style="font-size:20px;font-weight:bold;color:#38bdf8;">${formatMoney(totalSyp, 'SYP')}</div>
+        </div>` : ''}
+
+        <div style="font-size:13px;color:#fbbf24;font-weight:bold;margin-top:8px;">عدد الأصناف الكلي: ${allItems.length} صنف</div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.getElementById('ltmClose').onclick = () => overlay.remove();
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   }
 
   function openFullFinancialReport(items, filterLabel) {
@@ -2410,12 +2452,10 @@
             ${deptBtnsHtml}
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #1e293b;padding-top:8px;">
-          <div id="laithInvGrandTotal" style="font-size:13px;font-weight:bold;color:#34d399;"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="laithInvFullReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">📋 كشف كامل (مالي + أعداد)</button>
-            <button id="laithInvCountsReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-weight:bold;font-size:12px;cursor:pointer;">🔢 كشف مفصّل للأعداد</button>
-          </div>
+        <div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;border-top:1px solid #1e293b;padding-top:8px;">
+          <button id="laithInvFullReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">📋 كشف كامل (مالي + أعداد)</button>
+          <button id="laithInvCountsReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-weight:bold;font-size:12px;cursor:pointer;">🔢 كشف مفصّل للأعداد</button>
+          <button id="laithInvTotalOnlyBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #10b981;background:#052e16;color:#34d399;font-weight:bold;font-size:12px;cursor:pointer;">💰 رصيد الكل</button>
         </div>
       `;
 
@@ -2445,8 +2485,6 @@
 
     const q = (document.getElementById('laithInvSearchInput')?.value || '').trim().toLowerCase();
     const visibleItems = [];
-    let totalUsd = 0;
-    let totalSyp = 0;
 
     allParsed.forEach(item => {
       const matchSearch = !q || item.name.toLowerCase().includes(q) || (item.card.textContent || '').toLowerCase().includes(q);
@@ -2455,23 +2493,15 @@
       item.card.style.display = show ? '' : 'none';
       if (show) {
         visibleItems.push(item);
-        if (item.currency === 'SYP') totalSyp += item.total;
-        else totalUsd += item.total;
       }
     });
 
-    const grandEl = document.getElementById('laithInvGrandTotal');
-    if (grandEl) {
-      const parts = [`💰 رصيد (${activeDeptFilter}): ${formatMoney(totalUsd, 'USD')}`];
-      if (totalSyp > 0) parts.push(formatMoney(totalSyp, 'SYP'));
-      parts.push(`• ${visibleItems.length} صنف`);
-      grandEl.textContent = parts.join(' | ');
-    }
-
     const fullBtn = document.getElementById('laithInvFullReportBtn');
     const countsBtn = document.getElementById('laithInvCountsReportBtn');
+    const totalOnlyBtn = document.getElementById('laithInvTotalOnlyBtn');
     if (fullBtn) fullBtn.onclick = () => openFullFinancialReport(visibleItems, activeDeptFilter);
     if (countsBtn) countsBtn.onclick = () => openDetailedCountsReport(visibleItems, activeDeptFilter);
+    if (totalOnlyBtn) totalOnlyBtn.onclick = () => openTotalBalanceModal(allParsed);
   }
 
   window.__laithUpdateInventoryAdminTools = updateInventoryAdminTools;
@@ -2518,7 +2548,8 @@
       el.closest('#laithDirectRowEditor') ||
       el.closest('#laithDirectAccountEditor') ||
       el.closest('#laithInventoryToolbar') ||
-      el.closest('#laithInvReportModal')
+      el.closest('#laithInvReportModal') ||
+      el.closest('#laithTotalOnlyModal')
     ) return;
     const txt = (el.textContent || '').trim();
     if (
