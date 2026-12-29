@@ -1,8 +1,9 @@
-/* === نظام القطع الفرعية (الطلبية الأم والقطعة الفرعية) — معمل الليث === */
+/* === نظام القطع الفرعية (الطلبية الأم والقطعة الفرعية) + دمج تلقائي مع جدول الإدارة === */
 (function () {
   'use strict';
 
   const SUB_ITEMS_KEY = 'laith_sub_items_v1';
+  const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
 
@@ -34,6 +35,57 @@
     return labor + mats;
   }
 
+  /* === دمج القطع الفرعية تلقائياً داخل جدول الإدارة (المواعيد والطلبيات) === */
+  function syncSubItemsToAdminTable() {
+    const subs = loadJson(SUB_ITEMS_KEY, []);
+    let orders = loadJson(ORDERS_TRACK_KEY, []);
+    let changed = false;
+
+    // البحث عن اسم الزبون للطلبية الأم إن وجد
+    const parentCustomerMap = {};
+    orders.forEach(o => {
+      if (o.code && !o.code.includes('-') && o.customer && o.customer !== 'زبون') {
+        parentCustomerMap[o.code.toUpperCase()] = o.customer;
+      }
+    });
+
+    subs.forEach(sub => {
+      const custName = parentCustomerMap[sub.parentCode.toUpperCase()] || 'زبون';
+      const displayCustomer = `${custName} — ${sub.partName}`;
+      const stageText = sub.status === 'done' ? `✅ جاهزة (${sub.dept})` : `🟡 ${sub.dept}`;
+      const idx = orders.findIndex(o => o.code === sub.subCode);
+
+      if (idx >= 0) {
+        if (orders[idx].stage !== stageText || orders[idx].dueDate !== sub.dueDate || orders[idx].customer !== displayCustomer) {
+          orders[idx].stage = stageText;
+          orders[idx].dueDate = sub.dueDate || orders[idx].dueDate;
+          orders[idx].customer = displayCustomer;
+          changed = true;
+        }
+      } else {
+        orders.unshift({
+          id: sub.id,
+          code: sub.subCode,
+          customer: displayCustomer,
+          phone: '',
+          dueDate: sub.dueDate || '',
+          stage: stageText,
+          notes: sub.notes || '',
+          updatedAt: new Date().toLocaleDateString('en-CA')
+        });
+        changed = true;
+      }
+    });
+
+    // إزالة أي سطر فرعي من جدول الإدارة إذا حُذفت القطعة
+    const validSubCodes = new Set(subs.map(s => s.subCode));
+    const beforeLen = orders.length;
+    orders = orders.filter(o => !o.id?.startsWith('SUB-') || validSubCodes.has(o.code));
+    if (orders.length !== beforeLen) changed = true;
+
+    if (changed) saveJson(ORDERS_TRACK_KEY, orders);
+  }
+
   /* === 1) نافذة إضافة/تحويل قطعة فرعية (للإدارة فقط) === */
   function openCreateSubModal(parentCode, onDone) {
     const old = document.getElementById('laithSubCreateModal');
@@ -50,7 +102,7 @@
         </div>
         <div style="display:flex;flex-direction:column;gap:9px;font-size:12px;">
           <label style="color:#cbd5e1;">اسم القطعة (إجباري) *:
-            <input id="lscName" type="text" placeholder="مثلاً: تخت، سجلونة، باف، كراسي..." style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
+            <input id="lscName" type="text" placeholder="مثلاً: تخت، سجلونة، باف، تابورية..." style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #f59e0b;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
           </label>
           <label style="color:#cbd5e1;">لوين التحويل؟
             <select id="lscDept" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-family:inherit;">
@@ -92,17 +144,18 @@
         labor: Number(document.getElementById('lscLabor').value || 0),
         dueDate: document.getElementById('lscDue').value || '',
         notes: (document.getElementById('lscNotes').value || '').trim(),
-        status: 'pending', // pending | done
+        status: 'pending',
         materials: [],
         createdAt: new Date().toLocaleDateString('en-CA')
       });
       saveJson(SUB_ITEMS_KEY, list);
+      syncSubItemsToAdminTable();
       ov.remove();
       if (onDone) onDone();
     };
   }
 
-  /* === 2) لوحة عرض وإدارة كل القطع المحوّلة (متاحة للإدارة والعمال مع فصل الصلاحيات) === */
+  /* === 2) لوحة عرض وإدارة القطع المحوّلة === */
   function openSubBoardModal(filterParent = '') {
     const old = document.getElementById('laithSubBoardModal');
     if (old) old.remove();
@@ -134,7 +187,7 @@
       const card = document.createElement('div');
       card.style.cssText = `padding:11px;border-radius:12px;background:#020617;border:1px solid ${done ? '#10b981' : '#f59e0b'};font-size:12px;`;
 
-      const matsHtml = (item.materials || []).map((m, idx) => `
+      const matsHtml = (item.materials || []).map(m => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px;background:#0b1220;border-radius:6px;margin-top:4px;">
           <span>• ${m.name} — الكمية: <strong>${m.qty}</strong></span>
           ${admin ? `<span style="color:#fde68a;">التكلفة: ${m.cost || 0}</span>` : ''}
@@ -184,7 +237,6 @@
         </div>
       `;
 
-      // إضافة مادة (للعامل كميات فقط — وللإدارة كمية + تكلفة)
       card.querySelector('.lm-add').onclick = () => {
         const mName = card.querySelector('.lm-name').value.trim();
         const mQty = card.querySelector('.lm-qty').value.trim();
@@ -196,35 +248,35 @@
           fresh[idx].materials = fresh[idx].materials || [];
           fresh[idx].materials.push({ name: mName, qty: mQty, cost: mCost });
           saveJson(SUB_ITEMS_KEY, fresh);
+          syncSubItemsToAdminTable();
           openSubBoardModal(filterParent);
           renderSubBarsOnCards();
         }
       };
 
-      // زر جاهز / قيد التنفيذ
       card.querySelector('.lm-toggle').onclick = () => {
         const fresh = loadJson(SUB_ITEMS_KEY, []);
         const idx = fresh.findIndex(x => x.id === item.id);
         if (idx >= 0) {
           fresh[idx].status = fresh[idx].status === 'done' ? 'pending' : 'done';
           saveJson(SUB_ITEMS_KEY, fresh);
+          syncSubItemsToAdminTable();
           openSubBoardModal(filterParent);
           renderSubBarsOnCards();
         }
       };
 
-      // زر واتساب للإدارة
       card.querySelector('.lm-wa').onclick = () => {
         const msg = `🔔 تحديث قطعة فرعية: *${item.subCode}*\n• القسم: ${item.dept}\n• الحالة: ${item.status === 'done' ? 'جاهزة ✅' : 'قيد التنفيذ ⏳'}`;
         window.open(`https://wa.me/${ADMIN_WA_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
       };
 
-      // حذف (للإدارة فقط)
       if (admin && card.querySelector('.lm-del')) {
         card.querySelector('.lm-del').onclick = () => {
           if (!confirm(`حذف القطعة الفرعية ${item.subCode}؟`)) return;
           const fresh = loadJson(SUB_ITEMS_KEY, []).filter(x => x.id !== item.id);
           saveJson(SUB_ITEMS_KEY, fresh);
+          syncSubItemsToAdminTable();
           openSubBoardModal(filterParent);
           renderSubBarsOnCards();
         };
@@ -234,19 +286,33 @@
     });
   }
 
-  /* === 3) زر عائم صغير لفتح لوحة القطع المحوّلة من أي قسم === */
-  function ensureFloatingButton() {
-    if (document.getElementById('laithSubFloatBtn')) return;
-    const btn = document.createElement('button');
-    btn.id = 'laithSubFloatBtn';
+  /* === 3) زر مرتب داخل الشريط العلوي (بدل الزر العائم فوق البطاقات) === */
+  function ensureToolbarButton() {
+    const oldFloat = document.getElementById('laithSubFloatBtn');
+    if (oldFloat) oldFloat.remove();
+
+    const subsCount = loadJson(SUB_ITEMS_KEY, []).length;
+    let btn = document.getElementById('laithSubTopBtn');
+    if (btn) {
+      btn.textContent = `📦 القطع المحوّلة${subsCount ? ` (${subsCount})` : ''}`;
+      return;
+    }
+
+    const adminBtn = Array.from(document.querySelectorAll('button')).find(b =>
+      (b.textContent || '').includes('أدوات الإدارة') || (b.textContent || '').includes('الصفحة الرئيسية')
+    );
+    if (!adminBtn || !adminBtn.parentElement) return;
+
+    btn = document.createElement('button');
+    btn.id = 'laithSubTopBtn';
     btn.type = 'button';
-    btn.textContent = '📦 القطع المحوّلة';
-    btn.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:99990;padding:8px 13px;border-radius:999px;border:1.5px solid #38bdf8;background:#0b1220;color:#7dd3fc;font-weight:bold;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.45);cursor:pointer;font-family:inherit;';
+    btn.textContent = `📦 القطع المحوّلة${subsCount ? ` (${subsCount})` : ''}`;
+    btn.style.cssText = 'padding:6px 11px;border-radius:10px;border:1px solid #38bdf8;background:#082f49;color:#7dd3fc;font-weight:bold;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;';
     btn.onclick = () => openSubBoardModal('');
-    document.body.appendChild(btn);
+    adminBtn.parentElement.insertBefore(btn, adminBtn);
   }
 
-  /* === 4) شريط القطع الفرعية + التكلفة المجمّعة داخل بطاقة الغرفة الأم === */
+  /* === 4) شريط القطع الفرعية داخل بطاقة الغرفة الأم === */
   function renderSubBarsOnCards() {
     const admin = isAdmin();
     const allSubs = loadJson(SUB_ITEMS_KEY, []);
@@ -293,7 +359,6 @@
       const addBtn = subBar.querySelector('.ls-add-btn');
       if (addBtn) addBtn.onclick = () => openCreateSubModal(parentCode, renderSubBarsOnCards);
 
-      // حماية زر "تم التسليم للعميل" إذا كان هناك قطعة فرعية لم تجهز بعد
       const deliverBtn = Array.from(card.querySelectorAll('button')).find(b => (b.textContent || '').includes('تم التسليم للعميل'));
       if (deliverBtn && !deliverBtn.dataset.laithSubGuard) {
         deliverBtn.dataset.laithSubGuard = '1';
@@ -313,11 +378,13 @@
   }
 
   setInterval(() => {
-    ensureFloatingButton();
+    syncSubItemsToAdminTable();
+    ensureToolbarButton();
     renderSubBarsOnCards();
   }, 1500);
   setTimeout(() => {
-    ensureFloatingButton();
+    syncSubItemsToAdminTable();
+    ensureToolbarButton();
     renderSubBarsOnCards();
   }, 600);
 })();
