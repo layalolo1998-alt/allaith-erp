@@ -1,9 +1,9 @@
-/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف بالإدارة === */
+/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف بالإدارة (بدون أي تكرار) === */
 (function () {
   'use strict';
 
-  const ORDER_MAP_KEY = 'laith_order_seq_map';      // { "ORD-705#": "L1" }
-  const ORDER_SEQ_KEY = 'laith_order_seq_counter';  // آخر رقم تم الوصول إليه
+  const ORDER_MAP_KEY = 'laith_order_seq_map';       // { "ORD-705#": "L1" }
+  const ORDER_SEQ_KEY = 'laith_order_seq_counter';   // آخر رقم تم الوصول إليه
   const ORDER_META_KEY = 'laith_order_private_meta'; // { "L1": { phone, address } }
 
   function loadJson(k, fb) {
@@ -14,14 +14,11 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
 
-  // التحقق إذا كان الحساب الحالي هو الإدارة (أبو ليث)
   function isAdmin() {
     const headerText = (document.body.innerText || '').slice(0, 1200);
-    // إذا ظهر اسم أبو ليث بشريط الحساب أو زر العمال والصلاحيات فهو أدمن
     return headerText.includes('أبو ليث') || headerText.includes('العمال والصلاحيات') || headerText.includes('الإدارة العامة');
   }
 
-  // إعطاء كل طلبية رقم تسلسلي ثابت L1, L2, L3...
   function getOrAssignSeqId(rawId) {
     const clean = String(rawId || '').trim().toUpperCase().replace(/\s+/g, '');
     if (/^L\d+$/.test(clean)) return clean;
@@ -39,7 +36,6 @@
     return newId;
   }
 
-  // نافذة تعديل رقم الموبايل والعنوان (للإدارة فقط)
   function openMetaModal(seqId) {
     const old = document.getElementById('laithOrderMetaModal');
     if (old) old.remove();
@@ -92,12 +88,26 @@
       }
     });
 
-    // 2) البحث عن عناصر رقم الطلبية (مثل ORD-705#) وتحويلها إلى L1, L2...
+    // 2) تنظيف أي صناديق مكررة لنفس الطلبية إن وجدت
+    const seenBoxes = new Set();
+    document.querySelectorAll('.laith-admin-private-box').forEach(b => {
+      const bid = b.dataset.seqId || '';
+      if (!bid || seenBoxes.has(bid)) {
+        b.remove();
+      } else {
+        seenBoxes.add(bid);
+      }
+    });
+
+    // 3) البحث عن عناصر رقم الطلبية (مثل ORD-705#) وتحويلها إلى L1, L2...
     const candidates = Array.from(document.querySelectorAll('div, span, p, h3, h4')).filter(el => {
       if (el.children.length > 0) return false;
+      if (el.closest('.laith-admin-private-box') || el.closest('.laith-room-addon-box') || el.closest('#laithAdminToolsModal')) return false;
       const t = (el.textContent || '').trim();
       return /ORD-\d+#?/i.test(t) || el.dataset.laithSeqId;
     });
+
+    const processedSeqIds = new Set();
 
     candidates.forEach(el => {
       let seqId = el.dataset.laithSeqId;
@@ -110,6 +120,10 @@
         el.textContent = el.textContent.replace(match[0], seqId);
       }
 
+      // منع معالجة نفس رقم الطلبية أكثر من مرة واحدة
+      if (processedSeqIds.has(seqId)) return;
+      processedSeqIds.add(seqId);
+
       // العثور على بطاقة الطلبية الأب
       let card = el.parentElement;
       for (let i = 0; i < 6 && card; i++) {
@@ -118,22 +132,21 @@
       }
       if (!card) return;
 
-      // 3) إخفاء رقم الهاتف الموجود بالنص العادي عن العمال
+      // 4) إخفاء رقم الهاتف الموجود بالنص العادي عن العمال
       const phoneLines = Array.from(card.querySelectorAll('div, span, p')).filter(n =>
-        n.children.length === 0 && /09\d{8}/.test(n.textContent || '')
+        n.children.length === 0 && !n.closest('.laith-admin-private-box') && /09\d{8}/.test(n.textContent || '')
       );
       phoneLines.forEach(n => {
         if (!n.dataset.origText) n.dataset.origText = n.textContent;
         if (!admin) {
-          // إبقاء اسم الزبون فقط وإخفاء الرقم
           n.textContent = n.dataset.origText.replace(/[•\-–—]?\s*09\d{8}/g, '').trim();
         } else {
           n.textContent = n.dataset.origText;
         }
       });
 
-      // 4) شريط الإدارة الخاص بالرقم والعنوان وواتساب (للأدمن فقط)
-      let box = card.querySelector('.laith-admin-private-box');
+      // 5) شريط الإدارة الخاص بالرقم والعنوان وواتساب (مرة واحدة فقط لكل طلبية)
+      let box = document.querySelector(`.laith-admin-private-box[data-seq-id="${seqId}"]`);
       if (!admin) {
         if (box) box.remove();
         return;
@@ -143,6 +156,7 @@
       if (!box) {
         box = document.createElement('div');
         box.className = 'laith-admin-private-box';
+        box.dataset.seqId = seqId;
         box.style.cssText = 'margin:6px 0;padding:7px 10px;border-radius:10px;background:#020617;border:1px dashed #f59e0b;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;direction:rtl;';
         el.parentElement.insertAdjacentElement('afterend', box);
       }
