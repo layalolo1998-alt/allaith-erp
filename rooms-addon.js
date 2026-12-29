@@ -1,4 +1,4 @@
-/* === إضافات قسم نجارة الغرف والنجارة العامة (إصلاح قراءة اسم الزبون + منع تكرار الطلبية مع الإدارة) === */
+/* === إضافات قسم نجارة الغرف والنجارة العامة (استخراج اسم الزبون بدقة + منع تكرار الطلبية مع الإدارة) === */
 (function () {
   'use strict';
 
@@ -46,7 +46,6 @@
   }
 
   function extractCustomerName(card) {
-    // استخراج النص من نسخة نظيفة بدون صناديق الإضافات أو شريط الإدارة
     const clone = card.cloneNode(true);
     clone.querySelectorAll('.laith-admin-private-box, .laith-room-addon-box').forEach(el => el.remove());
 
@@ -55,24 +54,31 @@
       .map(s => s.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
-    // إذا كان هناك سطر فيه الاسم • الرقم
+    // 1) إذا كان الاسم مكتوب بصيغة: الاسم • 09xxxxxxxx
     const hit = lines.find(l => l.includes('•') && /09\d{8}/.test(l) && !l.includes('خاص بالإدارة'));
-    if (hit) return hit.split('•')[0].trim();
+    if (hit) {
+      const namePart = hit.split('•')[0].trim();
+      if (namePart && !/^L\d+#?$/i.test(namePart)) return namePart;
+    }
 
+    // 2) استبعاد أي كود أو نص غير اسم الزبون
     const skip = [
       'غرفة نوم', 'تفصيل على الطلب', 'الإجمالي', 'ملاحظة', 'قيد العمل',
       'الإنجاز', 'خصم مواد', 'خاص بالإدارة', 'متابعة قطع', 'موعد التسليم',
       'لا يوجد رقم', 'تعديل', 'واتساب', 'أجرة الفني', 'الخشب', 'الإسفنج',
-      'تفصيل التكلفة', 'لامايكا', 'تم التسليم', 'حذف من الورشة'
+      'تفصيل التكلفة', 'لامايكا', 'تم التسليم', 'حذف من الورشة', 'إرجاع للقسم',
+      'تحويل للتنجيد', 'صالة المعمل', 'مستودع التجهيز', 'إيقاف مؤقت'
     ];
 
     const found = lines.find(l =>
       l.length > 2 &&
       l.length < 35 &&
+      !l.includes('#') &&
       !l.includes('$') &&
       !l.includes('ل.س') &&
       !l.includes('ORD-') &&
       !/^L\d+#?$/i.test(l) &&
+      !/\bL\d+\b/i.test(l) &&
       !/09\d{8}/.test(l) &&
       !/\d{4}/.test(l) &&
       !skip.some(k => l.includes(k))
@@ -90,22 +96,21 @@
     const cleanCode = mapToSeqId(code);
     let list = loadJson(ORDERS_TRACK_KEY, []);
 
-    // تنظيف أي سطر قديم مخزّن باسم "خاص بالإدارة" أو بكود ORD- مطابق لنفس الطلبية
+    // تنظيف أي سطر مكرر لنفس الطلبية
     list = list.filter(o => {
       const oCode = mapToSeqId(o.code);
       if (oCode !== cleanCode) return true;
-      // نحتفظ بسجل واحد فقط لنفس الكود
       return o.code.toUpperCase() === cleanCode.toUpperCase();
     });
 
-    const isGoodName = customer && customer !== 'زبون' && !customer.includes('خاص بالإدارة');
+    const isGoodName = customer && customer !== 'زبون' && !customer.includes('خاص بالإدارة') && !/^L\d+#?$/i.test(customer) && !customer.includes('#');
     const idx = list.findIndex(o => mapToSeqId(o.code) === cleanCode);
 
     if (idx >= 0) {
       list[idx].code = cleanCode;
       if (isGoodName) {
         list[idx].customer = customer;
-      } else if ((list[idx].customer || '').includes('خاص بالإدارة')) {
+      } else if ((list[idx].customer || '').includes('خاص بالإدارة') || (list[idx].customer || '').includes('#')) {
         list[idx].customer = 'زبون';
       }
       if (phone && !list[idx].phone) list[idx].phone = phone;
