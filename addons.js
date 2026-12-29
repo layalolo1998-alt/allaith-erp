@@ -1,3 +1,4 @@
+/* === التراجع عن الرسم على اللوحة === */
 (function () {
   'use strict';
 
@@ -95,6 +96,7 @@
   bindCanvasAndEraser();
 })();
 
+/* === فحص التحديثات مرة واحدة عند الفتح (بدون مؤقت يثقّل الجهاز) === */
 (function () {
   'use strict';
 
@@ -144,7 +146,6 @@
   }
 
   setTimeout(checkForAppUpdate, 5000);
-  setInterval(checkForAppUpdate, 180000);
 })();
 
 (function () {
@@ -1087,7 +1088,13 @@
       const typeVal = typeSel ? typeSel.value : '';
       let numVal = Number(valInput && valInput.value) || 0;
       if (!numVal && (typeVal === 'hours' || typeVal === 'out_pass') && startInp && endInp) {
-        numVal = computeRangeHours(startInp.value, endInp.value);
+        const [h1, m1] = (startInp.value || '09:00').split(':').map(Number);
+        const [h2, m2] = (endInp.value || '18:00').split(':').map(Number);
+        if (![h1, m1, h2, m2].some(isNaN)) {
+          let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+          if (mins < 0) mins += 1440;
+          numVal = Number((mins / 60).toFixed(2));
+        }
       }
       if (!numVal) return;
 
@@ -1825,10 +1832,9 @@
   mountMultiDeptInEditModal();
 })();
 
-/* === منسّق استجابة آمن بدون حلقة تعليق === */
+/* === منسّق خفيف يعمل عند فتح الشاشات وضغط الأزرار فقط (بدون MutationObserver يسبب تعليق) === */
 (function () {
   'use strict';
-  let debounceTimer = null;
   let isRunning = false;
 
   function runSafeLightSync() {
@@ -1845,40 +1851,7 @@
       if (typeof window.__laithAttachApprovalDeleteButtons === 'function') window.__laithAttachApprovalDeleteButtons();
       if (typeof window.__laithMountMultiDeptInEditModal === 'function') window.__laithMountMultiDeptInEditModal();
     } catch (_) {}
-    setTimeout(() => {
-      isRunning = false;
-    }, 80);
-  }
-
-  function scheduleSafeSync() {
-    if (isRunning) return;
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(runSafeLightSync, 220);
-  }
-
-  if (document.body && typeof MutationObserver !== 'undefined') {
-    const observer = new MutationObserver((mutations) => {
-      if (isRunning) return;
-      const relevant = mutations.some(m => {
-        const t = m.target;
-        if (!t) return false;
-        if (
-          t.id === 'laithDetailedStatementBox' ||
-          t.id === 'laithDirectRowEditor' ||
-          t.id === 'laithDirectAccountEditor' ||
-          t.id === 'laithMultiDeptInEditModal'
-        ) return false;
-        if (
-          t.closest &&
-          (t.closest('#laithDirectRowEditor') ||
-            t.closest('#laithDirectAccountEditor') ||
-            t.closest('#laithMultiDeptInEditModal'))
-        ) return false;
-        return m.type === 'childList' && m.addedNodes.length > 0;
-      });
-      if (relevant) scheduleSafeSync();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    isRunning = false;
   }
 
   document.addEventListener('click', (e) => {
@@ -1891,9 +1864,13 @@
       txt.includes('الطلبيات') ||
       txt.includes('المستودع') ||
       txt.includes('تعديل') ||
+      txt.includes('اعتماد') ||
+      txt.includes('دخول') ||
       el.id === 'laithDirectEditAccBtn'
     ) {
-      setTimeout(runSafeLightSync, 120);
+      setTimeout(runSafeLightSync, 180);
     }
   }, true);
+
+  setTimeout(runSafeLightSync, 400);
 })();
