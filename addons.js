@@ -1695,7 +1695,7 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر (نسخة مصحّحة 100% لا ترجّع القسم لورا) === */
+/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (مانعة للتعليق ولا ترجّع القسم لورا) === */
 (function () {
   'use strict';
 
@@ -2079,6 +2079,405 @@
   }, true);
 })();
 
+/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة + كشف كامل ومفصّل للأعداد (حصري للإدارة) === */
+(function () {
+  'use strict';
+
+  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
+  const FILTER_DEPTS = ['الكل', 'نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+  let activeDeptFilter = 'الكل';
+
+  function isAdmin() {
+    if (typeof window.laithIsCurrentUserAdmin === 'function') {
+      return window.laithIsCurrentUserAdmin();
+    }
+    const u = (localStorage.getItem('laith_saved_login_user') || '').trim();
+    return u === 'أبو ليث' || u === 'أبو قصي';
+  }
+
+  function loadDeptMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function toEnNum(str) {
+    const cleaned = String(str || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/,/g, '');
+    const m = cleaned.match(/-?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : 0;
+  }
+
+  function formatMoney(num, cur) {
+    const rounded = Math.round((Number(num) || 0) * 100) / 100;
+    return cur === 'SYP' ? `${rounded.toLocaleString('en-US')} ل.س` : `$${rounded.toLocaleString('en-US')}`;
+  }
+
+  function findMaterialCards() {
+    const editBtns = Array.from(document.querySelectorAll('button')).filter(b =>
+      (b.textContent || '').trim().includes('تعديل')
+    );
+
+    const cards = [];
+    const seen = new Set();
+
+    editBtns.forEach(btn => {
+      let cur = btn.parentElement;
+      for (let i = 0; i < 5 && cur; i++) {
+        const txt = (cur.textContent || '').trim();
+        const hasPlusMinus = txt.includes('+1') || txt.includes('-1') || txt.includes('1+') || txt.includes('1-');
+        const hasPrice = txt.includes('$') || txt.includes('ل.س');
+        if (hasPlusMinus && hasPrice && txt.length < 320 && !seen.has(cur)) {
+          seen.add(cur);
+          cards.push(cur);
+          break;
+        }
+        cur = cur.parentElement;
+      }
+    });
+
+    return cards;
+  }
+
+  function parseCardData(card, deptMap) {
+    const text = (card.innerText || card.textContent || '').replace(/\s+/g, ' ').trim();
+
+    const isSyp = text.includes('ل.س');
+    const currency = isSyp ? 'SYP' : 'USD';
+    let price = 0;
+    const priceMatch = text.match(/(\$|ل\.س)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(\$|ل\.س)/);
+    if (priceMatch) {
+      price = toEnNum(priceMatch[2] || priceMatch[3]);
+    }
+
+    let qty = 0;
+    let unit = 'قطعة';
+    const qtyMatch = text.match(/(\d+(?:\.\d+)?)\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة)/);
+    if (qtyMatch) {
+      qty = toEnNum(qtyMatch[1]);
+      unit = qtyMatch[2];
+    }
+
+    const lines = (card.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
+    const name = lines.find(l =>
+      !l.includes('تعديل') &&
+      !l.includes('$') &&
+      !l.includes('ل.س') &&
+      !l.includes('منخفض') &&
+      !l.includes('الإجمالي:') &&
+      !/^[-+1\s]+$/.test(l) &&
+      !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة)/.test(l)
+    ) || 'مادة';
+
+    const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
+    const textMatchedDepts = FILTER_DEPTS.slice(1).filter(d => text.includes(d));
+    const depts = savedDepts.length ? savedDepts : (textMatchedDepts.length ? textMatchedDepts : ['عام']);
+    const isLow = text.includes('منخفض') || qty <= 2;
+
+    return { card, name, qty, unit, price, currency, total: qty * price, depts, isLow };
+  }
+
+  function openFullFinancialReport(items, filterLabel) {
+    const old = document.getElementById('laithInvReportModal');
+    if (old) old.remove();
+
+    let totalUsd = 0;
+    let totalSyp = 0;
+    items.forEach(i => {
+      if (i.currency === 'SYP') totalSyp += i.total;
+      else totalUsd += i.total;
+    });
+    const zeroPriceCount = items.filter(i => i.price <= 0).length;
+
+    const rows = items.map(i => `
+      <tr style="border-bottom:1px solid #1e293b;">
+        <td style="padding:7px 6px;font-size:12px;color:#f8fafc;">
+          ${i.name}${i.price <= 0 ? ' <span style="color:#f87171;font-size:10px;">(بدون سعر)</span>' : ''}
+          <div style="font-size:10px;color:#94a3b8;">${i.depts.join(' + ')}</div>
+        </td>
+        <td style="padding:7px 6px;font-size:12px;color:#cbd5e1;white-space:nowrap;">${i.qty} ${i.unit}</td>
+        <td style="padding:7px 6px;font-size:12px;color:#fbbf24;white-space:nowrap;">${formatMoney(i.price, i.currency)}</td>
+        <td style="padding:7px 6px;font-size:12px;font-weight:bold;color:#34d399;white-space:nowrap;">${formatMoney(i.total, i.currency)}</td>
+      </tr>
+    `).join('') || `<tr><td colspan="4" style="padding:12px;text-align:center;color:#94a3b8;">لا توجد مواد مطابقة للتصفية الحالية</td></tr>`;
+
+    const waLines = [
+      `📦 *كشف جرد ورصيد المستودع الكامل (${filterLabel})*`,
+      'معمل الليث لتصنيع المفروشات',
+      `عدد الأصناف: ${items.length}`,
+      '────────────────────',
+      ...items.map(i => `• ${i.name} [${i.depts.join(' + ')}]: ${i.qty} ${i.unit} × ${formatMoney(i.price, i.currency)} = *${formatMoney(i.total, i.currency)}*`),
+      '────────────────────',
+      `💰 *الإجمالي بالدولار:* *${formatMoney(totalUsd, 'USD')}*`,
+      ...(totalSyp > 0 ? [`💵 *الإجمالي بالليرة:* *${formatMoney(totalSyp, 'SYP')}*`] : [])
+    ].join('\n');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'laithInvReportModal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:999996;background:rgba(2,6,23,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:650px;max-height:88vh;overflow-y:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+          <h3 style="margin:0;color:#fbbf24;font-size:15px;">📋 كشف كامل (مالي + أعداد) — ${filterLabel}</h3>
+          <button id="lirClose" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="flex:1;min-width:130px;padding:10px;border-radius:10px;background:#020617;border:1px solid #10b981;">
+            <div style="font-size:11px;color:#94a3b8;">الإجمالي ($)</div>
+            <div style="font-size:15px;font-weight:bold;color:#34d399;">${formatMoney(totalUsd, 'USD')}</div>
+          </div>
+          ${totalSyp > 0 ? `
+          <div style="flex:1;min-width:130px;padding:10px;border-radius:10px;background:#020617;border:1px solid #38bdf8;">
+            <div style="font-size:11px;color:#94a3b8;">الإجمالي (ل.س)</div>
+            <div style="font-size:15px;font-weight:bold;color:#38bdf8;">${formatMoney(totalSyp, 'SYP')}</div>
+          </div>` : ''}
+          <div style="flex:1;min-width:110px;padding:10px;border-radius:10px;background:#020617;border:1px solid #334155;">
+            <div style="font-size:11px;color:#94a3b8;">عدد الأصناف</div>
+            <div style="font-size:15px;font-weight:bold;color:#fbbf24;">${items.length}${zeroPriceCount ? ` <span style="font-size:10px;color:#f87171;">(${zeroPriceCount} بدون سعر)</span>` : ''}</div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;text-align:right;">
+            <thead>
+              <tr style="background:#020617;color:#fbbf24;font-size:12px;border-bottom:1px solid #334155;">
+                <th style="padding:7px 6px;">المادة والقسم</th>
+                <th style="padding:7px 6px;">الكمية</th>
+                <th style="padding:7px 6px;">السعر</th>
+                <th style="padding:7px 6px;">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button id="lirCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-weight:bold;cursor:pointer;">📋 نسخ الكشف</button>
+          <button id="lirWa" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#22c55e;color:#020617;font-weight:bold;cursor:pointer;">📲 إرسال واتساب</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.getElementById('lirClose').onclick = () => overlay.remove();
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.getElementById('lirCopy').onclick = () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(waLines).catch(() => {});
+    };
+    document.getElementById('lirWa').onclick = () => {
+      window.open(`https://wa.me/?text=${encodeURIComponent(waLines)}`, '_blank');
+    };
+  }
+
+  function openDetailedCountsReport(items, filterLabel) {
+    const old = document.getElementById('laithInvReportModal');
+    if (old) old.remove();
+
+    const byUnit = {};
+    items.forEach(i => {
+      byUnit[i.unit] = (byUnit[i.unit] || 0) + (Number(i.qty) || 0);
+    });
+
+    const unitBadgesHtml = Object.entries(byUnit).map(([u, total]) => `
+      <div style="padding:8px 12px;border-radius:10px;background:#020617;border:1px solid #38bdf8;font-size:12px;">
+        <span style="color:#94a3b8;">إجمالي (${u}): </span>
+        <strong style="color:#38bdf8;font-size:14px;">${total.toLocaleString('en-US')}</strong>
+      </div>
+    `).join('');
+
+    const rows = items.map(i => `
+      <tr style="border-bottom:1px solid #1e293b;">
+        <td style="padding:7px 6px;font-size:12px;color:#f8fafc;">${i.name}</td>
+        <td style="padding:7px 6px;font-size:11px;color:#cbd5e1;">${i.depts.join(' + ')}</td>
+        <td style="padding:7px 6px;font-size:13px;font-weight:bold;color:#fbbf24;white-space:nowrap;">${i.qty}</td>
+        <td style="padding:7px 6px;font-size:12px;color:#94a3b8;white-space:nowrap;">${i.unit}</td>
+        <td style="padding:7px 6px;font-size:11px;font-weight:bold;color:${i.isLow ? '#f87171' : '#34d399'};white-space:nowrap;">${i.isLow ? '⚠️ منخفض' : '✓ متوفر'}</td>
+      </tr>
+    `).join('') || `<tr><td colspan="5" style="padding:12px;text-align:center;color:#94a3b8;">لا توجد مواد مطابقة</td></tr>`;
+
+    const waLines = [
+      `🔢 *كشف مفصّل للأعداد والجرد (${filterLabel})*`,
+      'معمل الليث لتصنيع المفروشات',
+      `عدد الأصناف: ${items.length}`,
+      '────────────────────',
+      ...Object.entries(byUnit).map(([u, total]) => `• إجمالي (${u}): *${total.toLocaleString('en-US')}*`),
+      '────────────────────',
+      ...items.map(i => `• ${i.name} [${i.depts.join(' + ')}]: *${i.qty} ${i.unit}* (${i.isLow ? 'منخفض' : 'متوفر'})`)
+    ].join('\n');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'laithInvReportModal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:999996;background:rgba(2,6,23,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:650px;max-height:88vh;overflow-y:auto;background:#0b1220;border:1.5px solid #38bdf8;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+          <h3 style="margin:0;color:#38bdf8;font-size:15px;">🔢 كشف مفصّل للأعداد (جرد كميات) — ${filterLabel}</h3>
+          <button id="lirClose" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          ${unitBadgesHtml}
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;text-align:right;">
+            <thead>
+              <tr style="background:#020617;color:#38bdf8;font-size:12px;border-bottom:1px solid #334155;">
+                <th style="padding:7px 6px;">المادة</th>
+                <th style="padding:7px 6px;">القسم</th>
+                <th style="padding:7px 6px;">العدد</th>
+                <th style="padding:7px 6px;">الوحدة</th>
+                <th style="padding:7px 6px;">الحالة</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button id="lirCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-weight:bold;cursor:pointer;">📋 نسخ الجرد</button>
+          <button id="lirWa" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#22c55e;color:#020617;font-weight:bold;cursor:pointer;">📲 إرسال واتساب</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    document.getElementById('lirClose').onclick = () => overlay.remove();
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.getElementById('lirCopy').onclick = () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(waLines).catch(() => {});
+    };
+    document.getElementById('lirWa').onclick = () => {
+      window.open(`https://wa.me/?text=${encodeURIComponent(waLines)}`, '_blank');
+    };
+  }
+
+  function updateInventoryAdminTools() {
+    const existingToolbar = document.getElementById('laithInventoryToolbar');
+    if (!isAdmin()) {
+      if (existingToolbar) existingToolbar.remove();
+      document.querySelectorAll('.laith-item-total-badge').forEach(el => el.remove());
+      return;
+    }
+
+    const cards = findMaterialCards();
+    if (!cards.length) return;
+
+    const firstCard = cards[0];
+    const gridParent = firstCard.parentElement;
+    if (!gridParent) return;
+
+    const deptMap = loadDeptMap();
+    const allParsed = cards.map(c => parseCardData(c, deptMap));
+
+    allParsed.forEach(item => {
+      let badge = item.card.querySelector('.laith-item-total-badge');
+      if (!badge) {
+        badge = document.createElement('div');
+        badge.className = 'laith-item-total-badge';
+        badge.style.cssText = 'margin-top:6px;padding:4px 8px;border-radius:8px;background:#020617;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;text-align:center;';
+        item.card.appendChild(badge);
+      }
+      badge.textContent = item.price > 0
+        ? `الإجمالي: ${formatMoney(item.total, item.currency)}`
+        : 'الإجمالي: بدون سعر ⚠️';
+      badge.style.borderColor = item.price > 0 ? '#10b981' : '#ef4444';
+      badge.style.color = item.price > 0 ? '#34d399' : '#fca5a5';
+    });
+
+    let toolbar = existingToolbar;
+    if (!toolbar) {
+      toolbar = document.createElement('div');
+      toolbar.id = 'laithInventoryToolbar';
+      toolbar.style.cssText = 'width:100%;margin:10px 0 12px;padding:12px;border-radius:12px;background:#0b1220;border:1.5px solid #f59e0b;display:flex;flex-direction:column;gap:10px;direction:rtl;box-sizing:border-box;';
+
+      const deptBtnsHtml = FILTER_DEPTS.map(d => `
+        <button type="button" data-laith-dept-filter="${d}" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#111827;color:#e2e8f0;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap;">${d}</button>
+      `).join('');
+
+      toolbar.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:5px;flex:1;min-width:190px;">
+            <input id="laithInvSearchInput" type="text" placeholder="🔍 ابحث عن مادة (اسفنج، سكك، مفصلات)..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#f8fafc;font-family:inherit;font-size:13px;" />
+            <button id="laithInvClearSearch" type="button" style="padding:7px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;">✕</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            ${deptBtnsHtml}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #1e293b;padding-top:8px;">
+          <div id="laithInvGrandTotal" style="font-size:13px;font-weight:bold;color:#34d399;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="laithInvFullReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">📋 كشف كامل (مالي + أعداد)</button>
+            <button id="laithInvCountsReportBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-weight:bold;font-size:12px;cursor:pointer;">🔢 كشف مفصّل للأعداد</button>
+          </div>
+        </div>
+      `;
+
+      gridParent.parentElement.insertBefore(toolbar, gridParent);
+
+      const searchInp = document.getElementById('laithInvSearchInput');
+      document.getElementById('laithInvClearSearch').onclick = () => {
+        searchInp.value = '';
+        updateInventoryAdminTools();
+      };
+      searchInp.addEventListener('input', () => updateInventoryAdminTools());
+
+      toolbar.querySelectorAll('[data-laith-dept-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDeptFilter = btn.dataset.laithDeptFilter || 'الكل';
+          updateInventoryAdminTools();
+        });
+      });
+    }
+
+    toolbar.querySelectorAll('[data-laith-dept-filter]').forEach(btn => {
+      const isAct = btn.dataset.laithDeptFilter === activeDeptFilter;
+      btn.style.background = isAct ? '#f59e0b' : '#111827';
+      btn.style.color = isAct ? '#020617' : '#e2e8f0';
+      btn.style.borderColor = isAct ? '#f59e0b' : '#334155';
+    });
+
+    const q = (document.getElementById('laithInvSearchInput')?.value || '').trim().toLowerCase();
+    const visibleItems = [];
+    let totalUsd = 0;
+    let totalSyp = 0;
+
+    allParsed.forEach(item => {
+      const matchSearch = !q || item.name.toLowerCase().includes(q) || (item.card.textContent || '').toLowerCase().includes(q);
+      const matchDept = activeDeptFilter === 'الكل' || item.depts.includes(activeDeptFilter);
+      const show = matchSearch && matchDept;
+      item.card.style.display = show ? '' : 'none';
+      if (show) {
+        visibleItems.push(item);
+        if (item.currency === 'SYP') totalSyp += item.total;
+        else totalUsd += item.total;
+      }
+    });
+
+    const grandEl = document.getElementById('laithInvGrandTotal');
+    if (grandEl) {
+      const parts = [`💰 رصيد (${activeDeptFilter}): ${formatMoney(totalUsd, 'USD')}`];
+      if (totalSyp > 0) parts.push(formatMoney(totalSyp, 'SYP'));
+      parts.push(`• ${visibleItems.length} صنف`);
+      grandEl.textContent = parts.join(' | ');
+    }
+
+    const fullBtn = document.getElementById('laithInvFullReportBtn');
+    const countsBtn = document.getElementById('laithInvCountsReportBtn');
+    if (fullBtn) fullBtn.onclick = () => openFullFinancialReport(visibleItems, activeDeptFilter);
+    if (countsBtn) countsBtn.onclick = () => openDetailedCountsReport(visibleItems, activeDeptFilter);
+  }
+
+  window.__laithUpdateInventoryAdminTools = updateInventoryAdminTools;
+  updateInventoryAdminTools();
+})();
+
 /* === منسّق خفيف مع قفل Debounce يمنع التراكم عند التعديلات المتتالية === */
 (function () {
   'use strict';
@@ -2098,6 +2497,7 @@
       if (typeof window.__laithSetupAutoFillLogin === 'function') window.__laithSetupAutoFillLogin();
       if (typeof window.__laithAttachApprovalDeleteButtons === 'function') window.__laithAttachApprovalDeleteButtons();
       if (typeof window.__laithMountMultiDeptInEditModal === 'function') window.__laithMountMultiDeptInEditModal();
+      if (typeof window.__laithUpdateInventoryAdminTools === 'function') window.__laithUpdateInventoryAdminTools();
     } catch (_) {}
     setTimeout(() => {
       isRunning = false;
@@ -2116,7 +2516,9 @@
       el.closest('#laithMultiDeptInEditModal') ||
       el.closest('#laithAddMaterialModal') ||
       el.closest('#laithDirectRowEditor') ||
-      el.closest('#laithDirectAccountEditor')
+      el.closest('#laithDirectAccountEditor') ||
+      el.closest('#laithInventoryToolbar') ||
+      el.closest('#laithInvReportModal')
     ) return;
     const txt = (el.textContent || '').trim();
     if (
@@ -2127,6 +2529,11 @@
       txt.includes('تعديل') ||
       txt.includes('اعتماد') ||
       txt.includes('دخول') ||
+      txt.includes('+1') ||
+      txt.includes('-1') ||
+      txt.includes('1+') ||
+      txt.includes('1-') ||
+      txt.includes('حفظ') ||
       el.id === 'laithDirectEditAccBtn'
     ) {
       scheduleSync();
