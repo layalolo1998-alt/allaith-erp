@@ -1,10 +1,10 @@
-/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف بالإدارة (بدون أي تكرار) === */
+/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف بالإدارة (إصلاح إظهار اسم الزبون) === */
 (function () {
   'use strict';
 
-  const ORDER_MAP_KEY = 'laith_order_seq_map';       // { "ORD-705#": "L1" }
-  const ORDER_SEQ_KEY = 'laith_order_seq_counter';   // آخر رقم تم الوصول إليه
-  const ORDER_META_KEY = 'laith_order_private_meta'; // { "L1": { phone, address } }
+  const ORDER_MAP_KEY = 'laith_order_seq_map';
+  const ORDER_SEQ_KEY = 'laith_order_seq_counter';
+  const ORDER_META_KEY = 'laith_order_private_meta';
 
   function loadJson(k, fb) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
@@ -15,8 +15,8 @@
   }
 
   function isAdmin() {
-    const headerText = (document.body.innerText || '').slice(0, 1200);
-    return headerText.includes('أبو ليث') || headerText.includes('العمال والصلاحيات') || headerText.includes('الإدارة العامة');
+    const allText = document.body.innerText || '';
+    return allText.includes('أبو ليث') || allText.includes('العمال والصلاحيات') || allText.includes('الإدارة العامة') || allText.includes('أدوات الإدارة');
   }
 
   function getOrAssignSeqId(rawId) {
@@ -88,7 +88,7 @@
       }
     });
 
-    // 2) تنظيف أي صناديق مكررة لنفس الطلبية إن وجدت
+    // 2) تنظيف أي صناديق مكررة
     const seenBoxes = new Set();
     document.querySelectorAll('.laith-admin-private-box').forEach(b => {
       const bid = b.dataset.seqId || '';
@@ -99,7 +99,7 @@
       }
     });
 
-    // 3) البحث عن عناصر رقم الطلبية (مثل ORD-705#) وتحويلها إلى L1, L2...
+    // 3) ترقيم الطلبيات من L1
     const candidates = Array.from(document.querySelectorAll('div, span, p, h3, h4')).filter(el => {
       if (el.children.length > 0) return false;
       if (el.closest('.laith-admin-private-box') || el.closest('.laith-room-addon-box') || el.closest('#laithAdminToolsModal')) return false;
@@ -120,11 +120,9 @@
         el.textContent = el.textContent.replace(match[0], seqId);
       }
 
-      // منع معالجة نفس رقم الطلبية أكثر من مرة واحدة
       if (processedSeqIds.has(seqId)) return;
       processedSeqIds.add(seqId);
 
-      // العثور على بطاقة الطلبية الأب
       let card = el.parentElement;
       for (let i = 0; i < 6 && card; i++) {
         if ((card.textContent || '').length > 100) break;
@@ -132,7 +130,7 @@
       }
       if (!card) return;
 
-      // 4) إخفاء رقم الهاتف الموجود بالنص العادي عن العمال
+      // 4) إخفاء رقم الهاتف فقط عن غير الإدارة (مع الحفاظ التام على اسم الزبون)
       const phoneLines = Array.from(card.querySelectorAll('div, span, p')).filter(n =>
         n.children.length === 0 && !n.closest('.laith-admin-private-box') && /09\d{8}/.test(n.textContent || '')
       );
@@ -145,7 +143,7 @@
         }
       });
 
-      // 5) شريط الإدارة الخاص بالرقم والعنوان وواتساب (مرة واحدة فقط لكل طلبية)
+      // 5) شريط الإدارة الخاص بالرقم والعنوان وواتساب
       let box = document.querySelector(`.laith-admin-private-box[data-seq-id="${seqId}"]`);
       if (!admin) {
         if (box) box.remove();
