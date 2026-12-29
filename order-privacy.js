@@ -1,4 +1,4 @@
-/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف بالإدارة (إصلاح إظهار اسم الزبون) === */
+/* === خصوصية الطلبيات + ترقيم تسلسلي من L1 + حصر الحذف وإضافة المواد بالإدارة === */
 (function () {
   'use strict';
 
@@ -80,11 +80,21 @@
     const admin = isAdmin();
     const meta = loadJson(ORDER_META_KEY, {});
 
-    // 1) إخفاء زر "حذف من الورشة" عن غير الإدارة
-    document.querySelectorAll('button').forEach(btn => {
-      const txt = (btn.textContent || '').trim();
-      if (txt.includes('حذف من الورشة')) {
-        btn.style.display = admin ? '' : 'none';
+    // 1) إخفاء زر "حذف من الورشة" وزر "إضافة مادة جديدة للقسم" عن غير الإدارة
+    document.querySelectorAll('button, a, summary').forEach(el => {
+      const txt = (el.textContent || '').trim();
+      if (txt.includes('حذف من الورشة') || txt.includes('إضافة مادة جديدة للقسم') || txt.includes('إضافة مادة جديدة')) {
+        el.style.display = admin ? '' : 'none';
+      }
+    });
+
+    // إخفاء حاوية نموذج "إضافة مادة جديدة للقسم" عن غير الإدارة إن كانت مفتوحة
+    document.querySelectorAll('div, section, fieldset').forEach(el => {
+      if (el.children.length > 0 && el.children.length <= 6) {
+        const txt = (el.textContent || '').trim();
+        if (txt.startsWith('إضافة مادة جديدة للقسم') && txt.length < 220) {
+          el.style.display = admin ? '' : 'none';
+        }
       }
     });
 
