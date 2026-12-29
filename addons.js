@@ -1893,3 +1893,100 @@
 
   setTimeout(runSafeLightSync, 400);
 })();
+/* === إضافة خيار الأقسام المتعددة أيضاً في شريط "إضافة مادة جديدة" === */
+(function () {
+  'use strict';
+
+  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
+  const DEFAULT_DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+
+  function loadDeptMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveDeptMap(map) {
+    try {
+      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function mountMultiDeptOnAddRow() {
+    if (document.getElementById('laithAddRowDeptsBox')) return;
+
+    const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
+      (b.textContent || '').trim() === 'حفظ المادة'
+    );
+    if (!saveBtn) return;
+
+    const rowContainer = saveBtn.closest('form') || saveBtn.parentElement?.parentElement;
+    if (!rowContainer) return;
+
+    const nameInp = rowContainer.querySelector('input[type="text"], input[placeholder*="اسم"]');
+
+    const box = document.createElement('div');
+    box.id = 'laithAddRowDeptsBox';
+    box.style.cssText =
+      'grid-column:1/-1;width:100%;margin-top:8px;padding:8px 10px;border-radius:10px;background:#090e1a;border:1px solid #f59e0b;color:#f8fafc;direction:rtl;box-sizing:border-box;';
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:11px;font-weight:bold;color:#fbbf24;">أقسام المادة الجديدة (اختار قسم أو أكثر):</span>
+        <span id="laithAddRowDeptsBadge" style="font-size:11px;color:#38bdf8;"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${DEFAULT_DEPTS.map((dept, idx) => `
+          <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#111827;border:1px solid #334155;font-size:12px;cursor:pointer;color:#f8fafc;">
+            <input type="checkbox" data-add-dept="${idx}" value="${dept}" style="accent-color:#f59e0b;cursor:pointer;" />
+            <span>${dept}</span>
+          </label>
+        `).join('')}
+      </div>
+    `;
+
+    rowContainer.insertAdjacentElement('afterend', box);
+
+    const badge = document.getElementById('laithAddRowDeptsBadge');
+    const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
+
+    function getSelected() {
+      return cbs.filter(c => c.checked).map(c => c.value);
+    }
+
+    function updateBadge() {
+      const sel = getSelected();
+      if (badge) {
+        badge.textContent = sel.length ? `المحدد: ${sel.join(' + ')}` : 'لم يتم تحديد قسم بعد';
+      }
+    }
+
+    cbs.forEach(cb => cb.addEventListener('change', updateBadge));
+    updateBadge();
+
+    if (!saveBtn.dataset.laithAddDeptHooked) {
+      saveBtn.dataset.laithAddDeptHooked = '1';
+      saveBtn.addEventListener('click', () => {
+        const title = nameInp ? (nameInp.value || '').trim() : '';
+        const chosen = getSelected();
+        if (title && chosen.length > 0) {
+          const map = loadDeptMap();
+          map[title] = chosen;
+          saveDeptMap(map);
+        }
+      }, true);
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const txt = (e.target && e.target.textContent || '').trim();
+    if (txt.includes('إضافة مادة') || txt.includes('المستودع')) {
+      setTimeout(mountMultiDeptOnAddRow, 200);
+    }
+  }, true);
+
+  setTimeout(mountMultiDeptOnAddRow, 400);
+})();
