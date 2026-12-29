@@ -1,4 +1,4 @@
-/* === شريط إدارة المستودع المستقل (بحث + أقسام + كشف كامل + كشف أعداد + رصيد الكل + دعم وحدة دف) === */
+/* === شريط إدارة المستودع المستقل (تثبيت مباشر تحت العنوان - بحث + أقسام + كشف كامل + كشف أعداد + رصيد الكل) === */
 (function () {
   'use strict';
 
@@ -81,6 +81,13 @@
     return { card, name, qty, unit, price, currency, total: qty * price, depts, isLow };
   }
 
+  function findHeadingAnchor() {
+    return Array.from(document.querySelectorAll('h1,h2,h3,h4,div,p,span')).find(el => {
+      const t = (el.textContent || '').trim();
+      return t.includes('جرد مستودع بضاعة للتصنيع') && el.children.length <= 2 && t.length < 60;
+    });
+  }
+
   function openTotalModal(allItems) {
     const old = document.getElementById('wbTotalModal');
     if (old) old.remove();
@@ -89,7 +96,7 @@
 
     const ov = document.createElement('div');
     ov.id = 'wbTotalModal';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:999997;background:rgba(2,6,23,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;';
     ov.innerHTML = `
       <div style="width:100%;max-width:420px;background:#0b1220;border:1.5px solid #10b981;border-radius:16px;padding:18px;color:#f8fafc;text-align:center;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
@@ -140,7 +147,7 @@
 
     const ov = document.createElement('div');
     ov.id = 'wbReportModal';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:999997;background:rgba(2,6,23,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:inherit;';
     ov.innerHTML = `
       <div style="width:100%;max-width:650px;max-height:88vh;overflow-y:auto;background:#0b1220;border:1.5px solid ${countsOnly ? '#38bdf8' : '#f59e0b'};border-radius:16px;padding:16px;color:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
@@ -163,8 +170,6 @@
   function renderBar() {
     const cards = findMaterialCards();
     if (!cards.length) return;
-    const gridParent = cards[0].parentElement;
-    if (!gridParent || !gridParent.parentElement) return;
 
     const deptMap = loadDeptMap();
     const allParsed = cards.map(c => parseCardData(c, deptMap));
@@ -184,22 +189,26 @@
 
     let bar = document.getElementById('wbToolbar');
     if (!bar) {
+      const anchor = findHeadingAnchor() || cards[0].parentElement;
+      if (!anchor) return;
+
       bar = document.createElement('div');
       bar.id = 'wbToolbar';
-      bar.style.cssText = 'width:100%;margin:10px 0 12px;padding:12px;border-radius:12px;background:#0b1220;border:1.5px solid #f59e0b;display:flex;flex-direction:column;gap:10px;direction:rtl;box-sizing:border-box;';
+      bar.style.cssText = 'display:block;width:100%;max-width:100%;margin:12px 0;padding:12px;border-radius:12px;background:#0b1220;border:2px solid #f59e0b;direction:rtl;box-sizing:border-box;position:relative;z-index:50;';
       bar.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <input id="wbSearch" type="text" placeholder="🔍 ابحث عن مادة..." style="flex:1;min-width:160px;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-family:inherit;font-size:13px;" />
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="wbSearch" type="text" placeholder="🔍 ابحث عن مادة..." style="flex:1;min-width:170px;padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-family:inherit;font-size:13px;" />
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${FILTER_DEPTS.map(d => `<button type="button" data-wb-dept="${d}" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#111827;color:#e2e8f0;font-size:12px;font-weight:bold;cursor:pointer;">${d}</button>`).join('')}
+            ${FILTER_DEPTS.map(d => `<button type="button" data-wb-dept="${d}" style="padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#111827;color:#e2e8f0;font-size:12px;font-weight:bold;cursor:pointer;">${d}</button>`).join('')}
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #1e293b;padding-top:8px;">
-          <button id="wbFullBtn" type="button" style="padding:7px 12px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">📋 كشف كامل (مالي + أعداد)</button>
-          <button id="wbCountsBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-weight:bold;font-size:12px;cursor:pointer;">🔢 كشف مفصّل للأعداد</button>
-          <button id="wbTotalBtn" type="button" style="padding:7px 12px;border-radius:8px;border:1px solid #10b981;background:#052e16;color:#34d399;font-weight:bold;font-size:12px;cursor:pointer;">💰 رصيد الكل</button>
+          <button id="wbFullBtn" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">📋 كشف كامل (مالي + أعداد)</button>
+          <button id="wbCountsBtn" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-weight:bold;font-size:12px;cursor:pointer;">🔢 كشف مفصّل للأعداد</button>
+          <button id="wbTotalBtn" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #10b981;background:#052e16;color:#34d399;font-weight:bold;font-size:12px;cursor:pointer;">💰 رصيد الكل</button>
         </div>`;
-      gridParent.parentElement.insertBefore(bar, gridParent);
+
+      anchor.insertAdjacentElement('afterend', bar);
 
       document.getElementById('wbSearch').addEventListener('input', renderBar);
       bar.querySelectorAll('[data-wb-dept]').forEach(btn => {
@@ -227,6 +236,6 @@
   }
 
   document.addEventListener('click', () => setTimeout(renderBar, 250), true);
-  setTimeout(renderBar, 500);
-  setTimeout(renderBar, 1500);
+  setTimeout(renderBar, 400);
+  setTimeout(renderBar, 1200);
 })();
