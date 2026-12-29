@@ -1,10 +1,11 @@
-/* === إضافات قسم نجارة الغرف والنجارة العامة (موعد تسليم + ربط تلقائي بالإدارة + قائمة قطع + مواصفات + ملاحظة الفني + تأكيد التسليم) === */
+/* === إضافات قسم نجارة الغرف والنجارة العامة (إصلاح قراءة اسم الزبون + منع تكرار الطلبية مع الإدارة) === */
 (function () {
   'use strict';
 
   const ROOM_DATA_KEY = 'laith_rooms_checklist_meta';
   const TECH_NOTES_KEY = 'laith_tech_notifications_log';
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
+  const ORDER_MAP_KEY = 'laith_order_seq_map';
   const ADMIN_WA_NUMBER = '963936501473';
 
   const DEFAULT_PIECES = [
@@ -28,21 +29,56 @@
     return t.includes('نجارة غرف ونجارة عامة') || t.includes('غرفة نوم');
   }
 
+  function mapToSeqId(rawCode) {
+    const clean = String(rawCode || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (/^L\d+$/.test(clean)) return clean;
+    const map = loadJson(ORDER_MAP_KEY, {});
+    return map[clean] || clean;
+  }
+
   function getOrderCodeFromCard(card) {
     const txt = (card.textContent || '');
     const mSeq = txt.match(/\b(L\d+)\b/i);
     if (mSeq) return mSeq[1].toUpperCase();
     const mOrd = txt.match(/ORD-\d+#?/i);
-    if (mOrd) return mOrd[0].toUpperCase();
+    if (mOrd) return mapToSeqId(mOrd[0]);
     return 'ROOM-' + Math.abs((txt.slice(0, 40).split('').reduce((a, b) => ((a << 5) - a) + b.charCodeAt(0), 0)));
   }
 
   function extractCustomerName(card) {
-    const lines = (card.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
-    const hit = lines.find(l => l.includes('•') && /09\d{8}/.test(l));
+    // استخراج النص من نسخة نظيفة بدون صناديق الإضافات أو شريط الإدارة
+    const clone = card.cloneNode(true);
+    clone.querySelectorAll('.laith-admin-private-box, .laith-room-addon-box').forEach(el => el.remove());
+
+    const lines = (clone.textContent || '')
+      .split('\n')
+      .map(s => s.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+
+    // إذا كان هناك سطر فيه الاسم • الرقم
+    const hit = lines.find(l => l.includes('•') && /09\d{8}/.test(l) && !l.includes('خاص بالإدارة'));
     if (hit) return hit.split('•')[0].trim();
-    const skip = ['غرفة نوم', 'تفصيل على الطلب', 'الإجمالي', 'ملاحظة', 'قيد العمل', 'الإنجاز', 'خصم مواد'];
-    return lines.find(l => l.length > 3 && l.length < 35 && !/\d{4}/.test(l) && !l.includes('$') && !skip.some(k => l.includes(k))) || 'زبون';
+
+    const skip = [
+      'غرفة نوم', 'تفصيل على الطلب', 'الإجمالي', 'ملاحظة', 'قيد العمل',
+      'الإنجاز', 'خصم مواد', 'خاص بالإدارة', 'متابعة قطع', 'موعد التسليم',
+      'لا يوجد رقم', 'تعديل', 'واتساب', 'أجرة الفني', 'الخشب', 'الإسفنج',
+      'تفصيل التكلفة', 'لامايكا', 'تم التسليم', 'حذف من الورشة'
+    ];
+
+    const found = lines.find(l =>
+      l.length > 2 &&
+      l.length < 35 &&
+      !l.includes('$') &&
+      !l.includes('ل.س') &&
+      !l.includes('ORD-') &&
+      !/^L\d+#?$/i.test(l) &&
+      !/09\d{8}/.test(l) &&
+      !/\d{4}/.test(l) &&
+      !skip.some(k => l.includes(k))
+    );
+
+    return found || '';
   }
 
   function extractPhone(card) {
@@ -51,20 +87,37 @@
   }
 
   function syncOrderToAdmin(code, customer, phone, dueDate, noteText) {
-    const list = loadJson(ORDERS_TRACK_KEY, []);
-    const idx = list.findIndex(o => String(o.code || '').toUpperCase() === code.toUpperCase());
+    const cleanCode = mapToSeqId(code);
+    let list = loadJson(ORDERS_TRACK_KEY, []);
+
+    // تنظيف أي سطر قديم مخزّن باسم "خاص بالإدارة" أو بكود ORD- مطابق لنفس الطلبية
+    list = list.filter(o => {
+      const oCode = mapToSeqId(o.code);
+      if (oCode !== cleanCode) return true;
+      // نحتفظ بسجل واحد فقط لنفس الكود
+      return o.code.toUpperCase() === cleanCode.toUpperCase();
+    });
+
+    const isGoodName = customer && customer !== 'زبون' && !customer.includes('خاص بالإدارة');
+    const idx = list.findIndex(o => mapToSeqId(o.code) === cleanCode);
+
     if (idx >= 0) {
-      if (customer && customer !== 'زبون') list[idx].customer = customer;
+      list[idx].code = cleanCode;
+      if (isGoodName) {
+        list[idx].customer = customer;
+      } else if ((list[idx].customer || '').includes('خاص بالإدارة')) {
+        list[idx].customer = 'زبون';
+      }
       if (phone && !list[idx].phone) list[idx].phone = phone;
-      if (dueDate !== undefined) list[idx].dueDate = dueDate;
+      if (dueDate !== undefined && dueDate !== '') list[idx].dueDate = dueDate;
       if (noteText) list[idx].notes = noteText;
       list[idx].stage = list[idx].stage || 'نجارة الغرف';
       list[idx].updatedAt = new Date().toLocaleDateString('en-CA');
     } else {
       list.unshift({
         id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        code,
-        customer: customer || 'زبون',
+        code: cleanCode,
+        customer: isGoodName ? customer : 'زبون',
         phone: phone || '',
         dueDate: dueDate || '',
         stage: 'نجارة الغرف',
@@ -97,13 +150,11 @@
     }
     const state = allData[code];
 
-    // جلب الموعد من الإدارة لو كان مسجل هناك
-    const tracked = loadJson(ORDERS_TRACK_KEY, []).find(o => String(o.code || '').toUpperCase() === code.toUpperCase());
+    const tracked = loadJson(ORDERS_TRACK_KEY, []).find(o => mapToSeqId(o.code) === code);
     if (tracked && tracked.dueDate && !state.dueDate) {
       state.dueDate = tracked.dueDate;
     }
 
-    // مزامنة تلقائية للطلبية مع لوحة الإدارة فور ظهور البطاقة
     syncOrderToAdmin(code, customer, phone, state.dueDate || '');
 
     const box = document.createElement('div');
