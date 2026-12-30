@@ -563,3 +563,37 @@
     renderSubBarsOnCards();
   }, 300);
 })();
+/* === إخفاء رقم هاتف الزبون عن العمال فقط (إبقاء الاسم ظاهراً) === */
+(function () {
+  'use strict';
+
+  function isAdminNow() {
+    const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
+    if (session) return session.type === 'admin';
+    const badge = document.getElementById('sessionUserBadge');
+    return !!(badge && (badge.textContent || '').includes('👑'));
+  }
+
+  function maskCustomerPhonesForWorkers() {
+    if (isAdminNow()) return; // الإدارة تشوف الرقم عادي
+
+    document.querySelectorAll('article, .panel').forEach(card => {
+      card.querySelectorAll('span.ltr, div.xs.muted').forEach(el => {
+        const txt = (el.textContent || '').trim();
+        if (/09\d{8}/.test(txt)) {
+          if (el.tagName === 'SPAN' && el.classList.contains('ltr')) {
+            el.style.display = 'none';
+            // إزالة النقطة (•) التي قبل الرقم إن وجدت
+            const prev = el.previousSibling;
+            if (prev && prev.nodeType === 3 && prev.textContent.includes('•')) {
+              prev.textContent = prev.textContent.replace('•', '').trim();
+            }
+          }
+        }
+      });
+    });
+  }
+
+  setInterval(maskCustomerPhonesForWorkers, 400);
+  setTimeout(maskCustomerPhonesForWorkers, 200);
+})();
