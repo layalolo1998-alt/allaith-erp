@@ -7,7 +7,6 @@
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
 
-  // مطابقة أسماء الأقسام مع أكواد المراحل (stage) في التطبيق الأصلي
   const DEPT_STAGE_MAP = {
     'قسم التنجيد': 'upholstery',
     'نجارة الطقومة': 'sofa_carpentry',
@@ -23,9 +22,23 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
 
+  /* === التحقق الدقيق من حساب المدير العام (من الجلسة الحقيقية فقط) === */
   function isAdmin() {
-    const allText = document.body.innerText || '';
-    return allText.includes('أبو ليث') || allText.includes('العمال والصلاحيات') || allText.includes('الإدارة العامة') || allText.includes('أدوات الإدارة');
+    const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
+    if (session) return session.type === 'admin';
+    const badge = document.getElementById('sessionUserBadge');
+    return !!(badge && (badge.textContent || '').includes('👑'));
+  }
+
+  /* === إخفاء أزرار الإدارة والقطع المحوّلة فوراً عن العمال === */
+  function hideAdminButtonsForWorkers() {
+    const admin = isAdmin();
+    document.querySelectorAll('button').forEach(b => {
+      const t = (b.textContent || '').trim();
+      if (t.includes('أدوات الإدارة') || t.includes('القطع المحوّلة')) {
+        b.style.display = admin ? '' : 'none';
+      }
+    });
   }
 
   function getParentCode(card) {
@@ -47,7 +60,6 @@
     return 'زبون';
   }
 
-  /* === حقن القطعة الفرعية مباشرة داخل قاعدة بيانات التطبيق الأصلية (db.orders) === */
   function pushToNativeDbOrder(subItem) {
     try {
       if (typeof window.db === 'undefined' || !window.db || !Array.isArray(window.db.orders)) {
@@ -86,7 +98,6 @@
       };
 
       if (existingIdx >= 0) {
-        // تحديث الحالة والملاحظات فقط دون مسح المواد المخصومة
         window.db.orders[existingIdx].stage = orderObj.stage;
         window.db.orders[existingIdx].customerName = orderObj.customerName;
         window.db.orders[existingIdx].notes = orderObj.notes;
@@ -152,7 +163,6 @@
         changed = true;
       }
 
-      // ضمان وجود القطعة في db.orders الأصلية
       pushToNativeDbOrder(sub);
     });
 
@@ -187,7 +197,6 @@
     return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ باقي ${diff} يوم</span>`;
   }
 
-  /* === 1) نافذة إنشاء أو تعديل قطعة فرعية (للإدارة فقط) === */
   function openCreateOrEditSubModal(parentCode, existingItem, onDone) {
     const old = document.getElementById('laithSubCreateModal');
     if (old) old.remove();
@@ -286,7 +295,6 @@
     };
   }
 
-  /* === 2) نافذة التفاصيل الكاملة (عند الضغط على "فتح") === */
   function openSubDetailModal(itemId, onRefresh) {
     const old = document.getElementById('laithSubDetailModal');
     if (old) old.remove();
@@ -303,18 +311,6 @@
     const ov = document.createElement('div');
     ov.id = 'laithSubDetailModal';
     ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.92);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;';
-
-    const matsHtml = (item.materials || []).map((m, idx) => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;background:#020617;border-radius:7px;margin-top:4px;border:1px solid #1e293b;font-size:12px;">
-        <span>• ${m.name} — الكمية: <strong>${m.qty}</strong> ${admin ? `<span style="color:#fde68a;margin-right:6px;">(التكلفة: ${m.cost || 0})</span>` : ''}</span>
-        ${admin ? `
-          <div style="display:flex;gap:4px;">
-            <button type="button" class="lm-edit-mat" data-idx="${idx}" style="padding:2px 7px;border-radius:5px;border:1px solid #38bdf8;background:#082f49;color:#7dd3fc;font-size:11px;cursor:pointer;">تعديل</button>
-            <button type="button" class="lm-del-mat" data-idx="${idx}" style="padding:2px 7px;border-radius:5px;border:1px solid #ef4444;background:#450a0a;color:#fca5a5;font-size:11px;cursor:pointer;">حذف</button>
-          </div>
-        ` : ''}
-      </div>
-    `).join('');
 
     ov.innerHTML = `
       <div style="width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#0b1220;border:1.5px solid #f59e0b;border-radius:16px;padding:16px;color:#f8fafc;">
@@ -396,7 +392,6 @@
     }
   }
 
-  /* === 3) بناء جدول القطع المرتّب داخل نافذة "القطع المحوّلة" === */
   function openSubBoardModal(filterParent = '') {
     const old = document.getElementById('laithSubBoardModal');
     if (old) old.remove();
@@ -465,8 +460,13 @@
   }
 
   function ensureToolbarButton() {
-    const subsCount = loadJson(SUB_ITEMS_KEY, []).length;
     let btn = document.getElementById('laithSubTopBtn');
+    if (!isAdmin()) {
+      if (btn) btn.remove();
+      return;
+    }
+
+    const subsCount = loadJson(SUB_ITEMS_KEY, []).length;
     if (btn) {
       btn.textContent = `📦 القطع المحوّلة${subsCount ? ` (${subsCount})` : ''}`;
       return;
@@ -551,13 +551,15 @@
   }
 
   setInterval(() => {
+    hideAdminButtonsForWorkers();
     syncSubItemsToAdminTable();
     ensureToolbarButton();
     renderSubBarsOnCards();
-  }, 1500);
+  }, 500);
   setTimeout(() => {
+    hideAdminButtonsForWorkers();
     syncSubItemsToAdminTable();
     ensureToolbarButton();
     renderSubBarsOnCards();
-  }, 600);
+  }, 300);
 })();
