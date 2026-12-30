@@ -906,3 +906,68 @@
   setInterval(attachDirectHandlers, 800);
   setTimeout(attachDirectHandlers, 300);
 })();
+/* === إصلاح تلقائي لحساب الإجمالي (العدد × السعر) لأي مادة جديدة أو قديمة بالمستودع === */
+(function () {
+  'use strict';
+
+  function parseFirstNumber(str) {
+    if (!str) return null;
+    const clean = String(str).replace(/,/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const m = clean.match(/-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : null;
+  }
+
+  function fixInventoryTotals() {
+    const cards = Array.from(document.querySelectorAll('div')).filter(el => {
+      const t = el.textContent || '';
+      return t.includes('الإجمالي:') && (t.includes('$') || t.includes('ل.س')) && t.includes('تعديل') && t.length < 400;
+    });
+
+    cards.forEach(card => {
+      const text = card.innerText || card.textContent || '';
+      if (!text.includes('الإجمالي:')) return;
+
+      const isSyp = text.includes('ل.س');
+      const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
+
+      const priceLine = lines.find(l => l.includes('/') && (l.includes('$') || l.includes('ل.س')));
+      const priceMatch = text.match(/\$?\s*(\d+(?:\.\d+)?)\s*\/|\$\s*(\d+(?:\.\d+)?)/);
+      let unitPrice = null;
+      if (priceLine) {
+        unitPrice = parseFirstNumber(priceLine);
+      } else if (priceMatch) {
+        unitPrice = Number(priceMatch[1] || priceMatch[2]);
+      }
+
+      const qtyLine = lines.find(l =>
+        !l.includes('الإجمالي') &&
+        !l.includes('تعديل') &&
+        !l.includes('منخفض') &&
+        !l.includes('/') &&
+        !l.includes('$') &&
+        !l.includes('ل.س') &&
+        /\d/.test(l)
+      );
+      const qty = parseFirstNumber(qtyLine);
+
+      if (unitPrice === null || qty === null || isNaN(unitPrice) || isNaN(qty)) return;
+
+      const calcTotal = Math.round(unitPrice * qty * 100) / 100;
+      const totalEls = Array.from(card.querySelectorAll('div, span, strong')).filter(el =>
+        el.children.length === 0 && (el.textContent || '').includes('الإجمالي:')
+      );
+
+      totalEls.forEach(el => {
+        const expectedText = isSyp
+          ? `الإجمالي: ${calcTotal.toLocaleString('en-US')} ل.س`
+          : `الإجمالي: ${calcTotal}$`;
+        if (el.textContent.trim() !== expectedText) {
+          el.textContent = expectedText;
+        }
+      });
+    });
+  }
+
+  setInterval(fixInventoryTotals, 700);
+  setTimeout(fixInventoryTotals, 300);
+})();
