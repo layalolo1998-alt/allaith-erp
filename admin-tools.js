@@ -1025,7 +1025,8 @@
   setInterval(fixInventoryTotalsClean, 800);
   setTimeout(fixInventoryTotalsClean, 300);
 })();
-/* === كشف المشتريات اليومي والموردين (مرتب حسب التاريخ والمورد مع بحث وفلترة وتعديل/حذف) === */
+
+/* === كشف المشتريات اليومي والموردين (مرتب حسب التاريخ والمورد مع بحث وفلترة وحذف) === */
 (function () {
   'use strict';
 
@@ -1269,4 +1270,479 @@
 
   setInterval(mountStatementButton, 800);
   setTimeout(mountStatementButton, 300);
+})();
+
+/* === أقسام المادة المتعددة (اختر قسم واحد أو أكثر) عند إضافة أو تعديل مادة === */
+(function () {
+  'use strict';
+
+  const ITEM_DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+
+  function findDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.inventory)) return d;
+    }
+    if (window.db && Array.isArray(window.db.inventory)) return window.db;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.includes('"inventory"')) continue;
+        const p = JSON.parse(raw);
+        if (p && Array.isArray(p.inventory)) {
+          p._storageKey = k;
+          return p;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function persist(db) {
+    if (!db) return;
+    try {
+      if (typeof window.saveDb === 'function') window.saveDb();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
+      if (db._storageKey) {
+        const copy = Object.assign({}, db);
+        delete copy._storageKey;
+        localStorage.setItem(db._storageKey, JSON.stringify(copy));
+      }
+    } catch (_) {}
+  }
+
+  function getSelectedDepts(box) {
+    return Array.from(box.querySelectorAll('input[type="checkbox"][data-dept]'))
+      .filter(cb => cb.checked)
+      .map(cb => cb.dataset.dept);
+  }
+
+  function updateSelectedLabel(box) {
+    const lbl = box.querySelector('#laithDeptSelectedLabel');
+    if (!lbl) return;
+    const chosen = getSelectedDepts(box);
+    lbl.textContent = chosen.length ? `المحدد: ${chosen.join('، ')}` : 'المحدد: لا يوجد';
+  }
+
+  function buildDeptSelectorBlock(initialSelected, onChangeSelection) {
+    const set = new Set(Array.isArray(initialSelected) ? initialSelected : []);
+    const wrap = document.createElement('div');
+    wrap.className = 'laith-multi-dept-box';
+    wrap.style.cssText = 'border:1.5px solid #f59e0b;border-radius:14px;padding:12px;margin:10px 0;background:#090d16;direction:rtl;';
+
+    wrap.innerHTML = `
+      <div style="font-size:14px;font-weight:bold;color:#f8fafc;margin-bottom:4px;">أقسام المادة (اختر قسم واحد أو أكثر):</div>
+      <div id="laithDeptSelectedLabel" style="font-size:12px;color:#38bdf8;margin-bottom:10px;font-weight:bold;"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${ITEM_DEPTS.map(dept => {
+          const checked = set.has(dept);
+          return `
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid ${checked ? '#f59e0b' : 'rgba(148,163,184,0.35)'};background:${checked ? 'rgba(245,158,11,0.12)' : '#0f172a'};cursor:pointer;color:#f8fafc;font-size:13px;font-weight:bold;">
+              <span>${dept}</span>
+              <input type="checkbox" data-dept="${dept}" ${checked ? 'checked' : ''} style="width:18px;height:18px;accent-color:#f59e0b;cursor:pointer;" />
+            </label>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    wrap.querySelectorAll('input[type="checkbox"][data-dept]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const lblRow = cb.closest('label');
+        if (lblRow) {
+          lblRow.style.borderColor = cb.checked ? '#f59e0b' : 'rgba(148,163,184,0.35)';
+          lblRow.style.background = cb.checked ? 'rgba(245,158,11,0.12)' : '#0f172a';
+        }
+        updateSelectedLabel(wrap);
+        if (typeof onChangeSelection === 'function') onChangeSelection(getSelectedDepts(wrap));
+      });
+    });
+
+    updateSelectedLabel(wrap);
+    return wrap;
+  }
+
+  function findSaveButtonInsideForm(container) {
+    const btns = Array.from(container.querySelectorAll('button'));
+    return btns.find(b => {
+      const t = (b.textContent || '').trim();
+      return t.includes('حفظ') || t.includes('إضافة') || t.includes('تثبيت');
+    }) || null;
+  }
+
+  function matchInventoryItemFromForm(db, container) {
+    if (!db || !Array.isArray(db.inventory)) return null;
+    const text = (container.innerText || container.textContent || '');
+    for (const item of db.inventory) {
+      if (item && item.name && text.includes(String(item.name).trim())) return item;
+    }
+    const inputs = Array.from(container.querySelectorAll('input[type="text"]'));
+    for (const inp of inputs) {
+      const val = (inp.value || '').trim();
+      if (!val) continue;
+      const found = db.inventory.find(x => x && String(x.name || '').trim() === val);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function mountMultiDeptSelectors() {
+    const db = findDb();
+    const panels = Array.from(document.querySelectorAll('div, form, section')).filter(el => {
+      if (el.closest('.laith-multi-dept-box') || el.querySelector('.laith-multi-dept-box')) return false;
+      if (el.offsetParent === null) return false;
+      const hasNumInput = el.querySelector('input[type="number"]') !== null;
+      const saveBtn = findSaveButtonInsideForm(el);
+      const t = (el.textContent || '');
+      return hasNumInput && saveBtn && (t.includes('سعر الوحدة') || t.includes('حفظ التعديل') || t.includes('إضافة للمستودع')) && el.innerHTML.length < 18000;
+    });
+
+    panels.forEach(panel => {
+      const saveBtn = findSaveButtonInsideForm(panel);
+      if (!saveBtn || !saveBtn.parentElement) return;
+      if (panel.querySelector('.laith-multi-dept-box')) return;
+
+      const matchedItem = matchInventoryItemFromForm(db, panel);
+      const initialDepts = matchedItem
+        ? (Array.isArray(matchedItem.depts) ? matchedItem.depts : (matchedItem.dept ? [matchedItem.dept] : []))
+        : [];
+
+      let currentSelected = [...initialDepts];
+      const block = buildDeptSelectorBlock(initialDepts, sel => {
+        currentSelected = sel;
+      });
+
+      saveBtn.parentElement.insertBefore(block, saveBtn);
+
+      saveBtn.addEventListener('click', () => {
+        const latestDb = findDb();
+        if (!latestDb || !Array.isArray(latestDb.inventory)) return;
+        const target = matchInventoryItemFromForm(latestDb, panel);
+        if (target) {
+          target.depts = [...currentSelected];
+          target.dept = currentSelected[0] || '';
+          persist(latestDb);
+        }
+      }, true);
+    });
+  }
+
+  setInterval(mountMultiDeptSelectors, 900);
+  setTimeout(mountMultiDeptSelectors, 400);
+})();
+
+/* === فتح نافذة التثبيت المنظمة عند ضغط زر "إضافة للمستودع وتثبيت الفاتورة" === */
+(function () {
+  'use strict';
+
+  const DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+
+  function findDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.purchases)) return d;
+    }
+    if (window.db && Array.isArray(window.db.purchases)) return window.db;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.includes('"purchases"')) continue;
+        const p = JSON.parse(raw);
+        if (p && Array.isArray(p.purchases)) {
+          p._storageKey = k;
+          return p;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveDb(db) {
+    if (!db) return;
+    try {
+      if (typeof window.saveDb === 'function') window.saveDb();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
+      if (db._storageKey) {
+        const copy = Object.assign({}, db);
+        delete copy._storageKey;
+        localStorage.setItem(db._storageKey, JSON.stringify(copy));
+      }
+      if (typeof window.render === 'function') window.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+    } catch (_) {}
+  }
+
+  function todayIso() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function nextPurchaseId(db) {
+    const list = (db && Array.isArray(db.purchases)) ? db.purchases : [];
+    let maxNum = 100;
+    list.forEach(p => {
+      const m = String((p && p.id) || '').match(/(\d+)/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
+    });
+    return `P-${maxNum + 1}`;
+  }
+
+  function scrapePurchaseFormValues(btn) {
+    const container = btn.closest('div, section, form') || document.body;
+    const scope = container.parentElement && container.parentElement.innerHTML.length < 15000 ? container.parentElement : container;
+
+    const selects = Array.from(scope.querySelectorAll('select'));
+    const inputs = Array.from(scope.querySelectorAll('input'));
+
+    let matName = '';
+    let currency = 'USD';
+    selects.forEach(sel => {
+      const txt = (sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : sel.value || '').trim();
+      if (txt.includes('ل.س') || txt.includes('SYP')) {
+        currency = 'SYP';
+      } else if (txt.includes('$') || txt.includes('USD')) {
+        currency = 'USD';
+      } else if (txt && !matName) {
+        matName = txt.replace(/\s*\([^)]*\)\s*$/, '').trim();
+      }
+    });
+
+    let qty = '';
+    let unitPrice = '';
+    let supplier = '';
+    let date = todayIso();
+
+    inputs.forEach(inp => {
+      const ph = (inp.placeholder || '').trim();
+      const val = (inp.value || '').trim();
+      if (inp.type === 'date') {
+        if (val) date = val;
+      } else if (inp.type === 'number' || ph.includes('العدد') || ph.includes('الكمية') || ph.includes('0.00')) {
+        if (!qty && val) qty = val;
+        else if (!unitPrice && val) unitPrice = val;
+      } else if (ph.includes('مورد') || ph.includes('المورد')) {
+        supplier = val;
+      } else if (inp.type === 'text' && val && !matName) {
+        matName = val;
+      }
+    });
+
+    return { matName, qty, unitPrice, currency, supplier, date };
+  }
+
+  function openConfirmStructuredModal(prefill) {
+    const db = findDb();
+    if (!db) return;
+    if (!Array.isArray(db.inventory)) db.inventory = [];
+
+    const old = document.getElementById('laithStructuredPurchaseModal');
+    if (old) old.remove();
+
+    const matchedMat = db.inventory.find(m => m && String(m.name || '').trim() === prefill.matName);
+    const initUnit = matchedMat && matchedMat.unit ? matchedMat.unit : 'لوح';
+    const initDepts = matchedMat
+      ? (Array.isArray(matchedMat.depts) ? matchedMat.depts : (matchedMat.dept ? [matchedMat.dept] : []))
+      : [];
+
+    const ov = document.createElement('div');
+    ov.id = 'laithStructuredPurchaseModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.9);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    ov.innerHTML = `
+      <div style="width:100%;max-width:620px;max-height:92vh;overflow-y:auto;background:#090d16;border:2px solid #f59e0b;border-radius:18px;padding:18px;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:10px;">
+          <strong style="color:#fbbf24;font-size:16px;">تثبيت الفاتورة وتغذية المستودع</strong>
+          <button id="lspClose" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">اسم المادة *</label>
+            <input id="lspName" type="text" value="${(prefill.matName || '').replace(/"/g, '&quot;')}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">وحدة القياس *</label>
+            <input id="lspUnit" type="text" value="${initUnit.replace(/"/g, '&quot;')}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-bottom:12px;">
+          <div style="border:1.5px solid #f59e0b;border-radius:14px;padding:10px;background:#060911;">
+            <div style="font-size:13px;font-weight:bold;color:#f8fafc;margin-bottom:4px;">أقسام المادة (اختر قسم واحد أو أكثر):</div>
+            <div id="lspDeptSummary" style="font-size:11px;color:#38bdf8;font-weight:bold;margin-bottom:8px;"></div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${DEPTS.map(d => {
+                const chk = initDepts.includes(d);
+                return `
+                  <label style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:9px;border:1px solid ${chk ? '#f59e0b' : 'rgba(148,163,184,0.3)'};background:${chk ? 'rgba(245,158,11,0.12)' : '#0f172a'};cursor:pointer;font-size:12px;font-weight:bold;">
+                    <span>${d}</span>
+                    <input type="checkbox" data-lsp-dept="${d}" ${chk ? 'checked' : ''} style="width:16px;height:16px;accent-color:#f59e0b;cursor:pointer;" />
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">الكمية المشتراة *</label>
+              <input id="lspQty" type="number" step="any" value="${prefill.qty || ''}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">اسم المورد *</label>
+              <input id="lspSupplier" type="text" value="${(prefill.supplier || '').replace(/"/g, '&quot;')}" placeholder="اسم المورد" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">التاريخ</label>
+              <input id="lspDate" type="date" value="${prefill.date || todayIso()}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 110px 1fr;gap:10px;align-items:end;margin-bottom:14px;">
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">سعر الوحدة *</label>
+            <input id="lspPrice" type="number" step="any" value="${prefill.unitPrice || ''}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">العملة</label>
+            <select id="lspCur" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;">
+              <option value="USD" ${prefill.currency !== 'SYP' ? 'selected' : ''}>$ USD</option>
+              <option value="SYP" ${prefill.currency === 'SYP' ? 'selected' : ''}>ل.س</option>
+            </select>
+          </div>
+          <div style="padding:9px 10px;border-radius:10px;background:#020617;border:1px solid #10b981;text-align:center;">
+            <div style="font-size:11px;color:#94a3b8;">الإجمالي</div>
+            <strong id="lspCalcTotal" style="color:#34d399;font-size:14px;">$0</strong>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:10px;">
+          <button id="lspCancel" type="button" style="padding:10px 16px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;">إلغاء</button>
+          <button id="lspSave" type="button" style="flex:1;padding:10px 16px;border-radius:10px;border:none;background:#f59e0b;color:#020617;font-weight:bold;font-size:14px;cursor:pointer;">✓ إضافة للمستودع وتثبيت الفاتورة</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.querySelector('#lspClose').onclick = close;
+    ov.querySelector('#lspCancel').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+
+    function getChosenDepts() {
+      return Array.from(ov.querySelectorAll('input[type="checkbox"][data-lsp-dept]'))
+        .filter(cb => cb.checked)
+        .map(cb => cb.dataset.lspDept);
+    }
+
+    function refreshDeptUi() {
+      const chosen = getChosenDepts();
+      ov.querySelector('#lspDeptSummary').textContent = chosen.length ? `المحدد: ${chosen.join('، ')}` : 'المحدد: لا يوجد';
+      ov.querySelectorAll('input[type="checkbox"][data-lsp-dept]').forEach(cb => {
+        const lbl = cb.closest('label');
+        if (!lbl) return;
+        lbl.style.borderColor = cb.checked ? '#f59e0b' : 'rgba(148,163,184,0.3)';
+        lbl.style.background = cb.checked ? 'rgba(245,158,11,0.12)' : '#0f172a';
+      });
+    }
+
+    function refreshTotalUi() {
+      const q = Number(ov.querySelector('#lspQty').value || 0);
+      const u = Number(ov.querySelector('#lspPrice').value || 0);
+      const cur = ov.querySelector('#lspCur').value;
+      const tot = Math.round(q * u * 100) / 100;
+      ov.querySelector('#lspCalcTotal').textContent = cur === 'SYP' ? `${tot.toLocaleString('en-US')} ل.س` : `$${tot}`;
+    }
+
+    ov.querySelectorAll('input[type="checkbox"][data-lsp-dept]').forEach(cb => cb.addEventListener('change', refreshDeptUi));
+    ov.querySelector('#lspQty').addEventListener('input', refreshTotalUi);
+    ov.querySelector('#lspPrice').addEventListener('input', refreshTotalUi);
+    ov.querySelector('#lspCur').addEventListener('change', refreshTotalUi);
+    refreshDeptUi();
+    refreshTotalUi();
+
+    ov.querySelector('#lspSave').onclick = () => {
+      const matName = (ov.querySelector('#lspName').value || '').trim();
+      const unit = (ov.querySelector('#lspUnit').value || '').trim() || 'قطعة';
+      const qty = Number(ov.querySelector('#lspQty').value || 0);
+      const unitPrice = Number(ov.querySelector('#lspPrice').value || 0);
+      const currency = ov.querySelector('#lspCur').value === 'SYP' ? 'SYP' : 'USD';
+      const supplier = (ov.querySelector('#lspSupplier').value || '').trim();
+      const date = ov.querySelector('#lspDate').value || todayIso();
+      const depts = getChosenDepts();
+
+      if (!matName || qty <= 0) {
+        window.alert('يرجى إدخال اسم المادة وكمية صحيحة أكبر من 0.');
+        return;
+      }
+
+      let mat = db.inventory.find(m => m && String(m.name || '').trim() === matName);
+      if (!mat) {
+        mat = {
+          id: 'MAT-' + Date.now().toString(36),
+          name: matName,
+          unit,
+          qty: 0,
+          unitPrice,
+          currency,
+          depts,
+          dept: depts[0] || ''
+        };
+        db.inventory.push(mat);
+      } else {
+        mat.unit = unit || mat.unit;
+        mat.unitPrice = unitPrice;
+        mat.currency = currency;
+        if (depts.length) {
+          mat.depts = depts;
+          mat.dept = depts[0];
+        }
+      }
+
+      mat.qty = Number(((Number(mat.qty || 0) + qty)).toFixed(4));
+      const total = Number((qty * unitPrice).toFixed(2));
+      const pId = nextPurchaseId(db);
+
+      db.purchases.unshift({
+        id: pId,
+        matId: mat.id,
+        matName,
+        unit,
+        qty,
+        unitPrice,
+        currency,
+        total,
+        supplier,
+        date,
+        depts,
+        dept: depts[0] || ''
+      });
+
+      saveDb(db);
+      close();
+    };
+  }
+
+  document.addEventListener('click', e => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn || btn.id === 'lspSave') return;
+    const label = (btn.textContent || '').trim();
+    if (label.includes('إضافة للمستودع وتثبيت الفاتورة')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const prefill = scrapePurchaseFormValues(btn);
+      openConfirmStructuredModal(prefill);
+    }
+  }, true);
 })();
