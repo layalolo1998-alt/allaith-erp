@@ -2104,7 +2104,6 @@
       async function pushCloudNow() {
         if (!db) return;
         if (cloudSyncBusy) {
-          // إذا كان هناك رفع شغّال، نسجّل التعديل الجديد في الطابور ليُرفع فوراً بعده
           pendingPush = true;
           return;
         }
@@ -2138,7 +2137,6 @@
             pendingPush = true;
             return;
           }
-          // فقط إذا لم يحدث تعديل جديد أثناء عملية الرفع نعتبر النسخة متزامنة بالكامل
           if (localEditVersion === versionAtStart) {
             hasPendingLocalEdits = false;
             setSyncPill('ok', '☁️ متزامن');
@@ -3643,7 +3641,13 @@
           if (!m) return;
           m.name = document.getElementById('emMatNameInput').value.trim();
           m.unit = document.getElementById('emMatUnitInput').value.trim() || 'قطعة';
-          m.category = document.getElementById('emMatCatInput').value;
+          const checkedDepts = Array.from(document.querySelectorAll('#laithMultiDeptInEditModal input[type="checkbox"]:checked'));
+          if (checkedDepts.length > 0) {
+            m.category = checkedDepts[0].getAttribute('data-dept-val') || document.getElementById('emMatCatInput').value;
+            m.departments = checkedDepts.map(c => c.value);
+          } else {
+            m.category = document.getElementById('emMatCatInput').value;
+          }
           m.qty = Math.max(0, Number(document.getElementById('emMatQtyInput').value || 0));
           m.unitPrice = Math.max(0, Number(document.getElementById('emMatPriceInput').value || 0));
           m.currency = document.getElementById('emMatCurrencyInput').value === 'USD' ? 'USD' : 'SYP';
