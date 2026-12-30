@@ -1025,3 +1025,248 @@
   setInterval(fixInventoryTotalsClean, 800);
   setTimeout(fixInventoryTotalsClean, 300);
 })();
+/* === كشف المشتريات اليومي والموردين (مرتب حسب التاريخ والمورد مع بحث وفلترة وتعديل/حذف) === */
+(function () {
+  'use strict';
+
+  function getDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.purchases)) return d;
+    }
+    if (window.db && Array.isArray(window.db.purchases)) {
+      return window.db;
+    }
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.includes('"purchases"')) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.purchases)) {
+          parsed._storageKey = k;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveDb(db) {
+    if (!db) return;
+    try {
+      if (typeof window.saveDb === 'function') window.saveDb();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
+      if (db._storageKey) {
+        const clone = Object.assign({}, db);
+        delete clone._storageKey;
+        localStorage.setItem(db._storageKey, JSON.stringify(clone));
+      }
+      if (typeof window.render === 'function') window.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+    } catch (_) {}
+  }
+
+  function adjustInventory(db, pur, deltaQty) {
+    if (!db || !Array.isArray(db.inventory) || !pur || !deltaQty) return;
+    const targetName = String(pur.matName || pur.name || '').trim();
+    const mat = db.inventory.find(m =>
+      (pur.matId && m && m.id === pur.matId) ||
+      (targetName && m && String(m.name || '').trim() === targetName)
+    );
+    if (!mat) return;
+    mat.qty = Math.max(0, Number(((Number(mat.qty || 0) + deltaQty)).toFixed(4)));
+  }
+
+  function getPurchaseTotal(p) {
+    if (typeof p.total === 'number' && !isNaN(p.total)) return p.total;
+    const q = Number(p.qty || 0);
+    const u = Number(p.unitPrice ?? p.price ?? 0);
+    return Number((q * u).toFixed(2));
+  }
+
+  function formatAmt(num, cur) {
+    const v = Math.round((Number(num) || 0) * 100) / 100;
+    return cur === 'SYP' ? `${v.toLocaleString('en-US')} ل.س` : `$${v.toLocaleString('en-US')}`;
+  }
+
+  function openPurchasesStatementModal() {
+    const db = getDb();
+    const purchases = (db && Array.isArray(db.purchases)) ? db.purchases : [];
+
+    const old = document.getElementById('laithPurStatementModal');
+    if (old) old.remove();
+
+    const uniqueSuppliers = Array.from(new Set(
+      purchases.map(p => String(p.supplier || p.vendor || '').trim()).filter(Boolean)
+    ));
+
+    const ov = document.createElement('div');
+    ov.id = 'laithPurStatementModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.9);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
+
+    ov.innerHTML = `
+      <div style="width:100%;max-width:780px;max-height:90vh;overflow-y:auto;background:#0b1220;border:1.5px solid #38bdf8;border-radius:16px;padding:16px;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+          <h3 style="margin:0;color:#38bdf8;font-size:16px;">📋 كشف المشتريات — التاريخ والمورد</h3>
+          <button id="lpsClose" type="button" style="width:32px;height:32px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px;">
+          <input id="lpsSearch" type="text" placeholder="بحث بالمادة أو رقم الفاتورة..." style="padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-family:inherit;font-size:12px;" />
+          <select id="lpsSupplier" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fbbf24;font-size:12px;">
+            <option value="">كل الموردين</option>
+            ${uniqueSuppliers.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('')}
+          </select>
+          <input id="lpsDate" type="date" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-size:12px;" />
+        </div>
+
+        <div id="lpsSummary" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;"></div>
+        <div id="lpsContent" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    `;
+
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.querySelector('#lpsClose').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+
+    function renderStatement() {
+      const q = (ov.querySelector('#lpsSearch').value || '').trim().toLowerCase();
+      const supFilter = (ov.querySelector('#lpsSupplier').value || '').trim();
+      const dateFilter = (ov.querySelector('#lpsDate').value || '').trim();
+
+      const filtered = purchases.filter(p => {
+        if (!p) return false;
+        const sup = String(p.supplier || p.vendor || '').trim();
+        const dt = String(p.date || '').trim();
+        const mat = String(p.matName || p.name || '').toLowerCase();
+        const id = String(p.id || '').toLowerCase();
+
+        if (supFilter && sup !== supFilter) return false;
+        if (dateFilter && !dt.startsWith(dateFilter)) return false;
+        if (q && !mat.includes(q) && !id.includes(q) && !sup.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      let sumUsd = 0, sumSyp = 0;
+      filtered.forEach(p => {
+        const tot = getPurchaseTotal(p);
+        if (p.currency === 'SYP') sumSyp += tot; else sumUsd += tot;
+      });
+
+      ov.querySelector('#lpsSummary').innerHTML = `
+        <div style="flex:1;padding:8px 10px;border-radius:10px;background:#020617;border:1px solid #334155;">عدد الفواتير: <strong style="color:#38bdf8;">${filtered.length}</strong></div>
+        <div style="flex:1;padding:8px 10px;border-radius:10px;background:#020617;border:1px solid #f59e0b;">الإجمالي ($): <strong style="color:#fbbf24;">${formatAmt(sumUsd, 'USD')}</strong></div>
+        <div style="flex:1;padding:8px 10px;border-radius:10px;background:#020617;border:1px solid #10b981;">الإجمالي (ل.س): <strong style="color:#34d399;">${formatAmt(sumSyp, 'SYP')}</strong></div>
+      `;
+
+      const groups = {};
+      filtered.forEach(p => {
+        const dt = String(p.date || 'بدون تاريخ').trim();
+        if (!groups[dt]) groups[dt] = [];
+        groups[dt].push(p);
+      });
+
+      const sortedDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+      const box = ov.querySelector('#lpsContent');
+
+      if (!sortedDates.length) {
+        box.innerHTML = `<div style="padding:18px;text-align:center;color:#94a3b8;background:#020617;border-radius:10px;border:1px solid #1e293b;">لا توجد فواتير مطابقة للبحث أو الفلترة.</div>`;
+        return;
+      }
+
+      box.innerHTML = sortedDates.map(dt => {
+        const items = groups[dt];
+        let dayUsd = 0, daySyp = 0;
+        items.forEach(x => {
+          const t = getPurchaseTotal(x);
+          if (x.currency === 'SYP') daySyp += t; else dayUsd += t;
+        });
+
+        return `
+          <div style="border:1px solid #1e293b;border-radius:12px;background:#020617;overflow:hidden;">
+            <div style="padding:8px 12px;background:#0f172a;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-bottom:1px solid #1e293b;">
+              <strong style="color:#fbbf24;font-size:13px;">📅 التاريخ: ${dt}</strong>
+              <span style="font-size:11px;color:#cbd5e1;">
+                مجموع اليوم: <strong style="color:#fbbf24;">${formatAmt(dayUsd, 'USD')}</strong>
+                ${daySyp > 0 ? ` | <strong style="color:#34d399;">${formatAmt(daySyp, 'SYP')}</strong>` : ''}
+              </span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;min-width:540px;">
+                <thead>
+                  <tr style="color:#94a3b8;border-bottom:1px solid #1e293b;">
+                    <th style="padding:7px 10px;">الفاتورة</th>
+                    <th style="padding:7px 10px;">المورد</th>
+                    <th style="padding:7px 10px;">المادة</th>
+                    <th style="padding:7px 10px;">الكمية</th>
+                    <th style="padding:7px 10px;">الإجمالي</th>
+                    <th style="padding:7px 10px;text-align:center;">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map(p => {
+                    const supLabel = String(p.supplier || p.vendor || '').trim() || 'غير محدد';
+                    const cur = p.currency === 'SYP' ? 'SYP' : 'USD';
+                    return `
+                      <tr style="border-bottom:1px solid #1e293b;">
+                        <td style="padding:7px 10px;color:#38bdf8;font-weight:bold;">#${p.id}</td>
+                        <td style="padding:7px 10px;color:#fbbf24;font-weight:bold;">${supLabel}</td>
+                        <td style="padding:7px 10px;color:#f8fafc;">${p.matName || p.name || '-'}</td>
+                        <td style="padding:7px 10px;color:#cbd5e1;">${p.qty || 0} ${p.unit || ''}</td>
+                        <td style="padding:7px 10px;color:#34d399;font-weight:bold;">${formatAmt(getPurchaseTotal(p), cur)}</td>
+                        <td style="padding:7px 10px;text-align:center;">
+                          <button type="button" data-del-pur-id="${String(p.id)}" style="padding:3px 8px;border-radius:6px;border:1px solid #ef4444;background:#450a0a;color:#fecaca;cursor:pointer;font-size:11px;">حذف</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-del-pur-id]').forEach(btn => {
+        btn.onclick = () => {
+          const targetId = btn.dataset.delPurId;
+          const idx = purchases.findIndex(x => String(x.id) === String(targetId));
+          if (idx < 0) return;
+          const pur = purchases[idx];
+          if (!window.confirm(`حذف الفاتورة #${pur.id} (${pur.matName || ''}) وتحديث رصيد المستودع؟`)) return;
+          adjustInventory(db, pur, -Number(pur.qty || 0));
+          purchases.splice(idx, 1);
+          saveDb(db);
+          renderStatement();
+        };
+      });
+    }
+
+    ov.querySelector('#lpsSearch').oninput = renderStatement;
+    ov.querySelector('#lpsSupplier').onchange = renderStatement;
+    ov.querySelector('#lpsDate').onchange = renderStatement;
+    renderStatement();
+  }
+
+  function mountStatementButton() {
+    const grid = document.getElementById('purchasesHistoryGrid');
+    if (!grid || !grid.parentElement) return;
+    if (document.getElementById('laithPurStatementBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'laithPurStatementBtn';
+    btn.type = 'button';
+    btn.className = 'btn btn-sm btn-sky';
+    btn.textContent = '📋 كشف التاريخ والمورد';
+    btn.style.cssText = 'margin-bottom:10px;font-weight:bold;cursor:pointer;';
+    btn.onclick = openPurchasesStatementModal;
+
+    grid.parentElement.insertBefore(btn, grid);
+  }
+
+  setInterval(mountStatementButton, 800);
+  setTimeout(mountStatementButton, 300);
+})();
