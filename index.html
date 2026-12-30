@@ -1698,9 +1698,13 @@
       let customAddedPieces = [];
       let orderSketchColor = '#fbbf24';
       let orderSketchHasStroke = false;
+
+      // === متغيرات طابور المزامنة الذكي لمنع ضياع التعديلات المتتالية ===
       let cloudPushTimer = null;
       let cloudSyncBusy = false;
-      let cloudPushQueued = false;
+      let pendingPush = false;
+      let hasPendingLocalEdits = false;
+      let localEditVersion = 0;
 
       function setSyncPill(mode, label) {
         const pill = document.getElementById('firebaseSyncPill');
@@ -2055,6 +2059,8 @@
       }
 
       function saveDb() {
+        localEditVersion++;
+        hasPendingLocalEdits = true;
         try {
           safeStorage.setItem(DB_KEY, JSON.stringify(db));
         } catch (e) {}
@@ -2063,6 +2069,9 @@
 
       function applyCloudPayload(payload) {
         if (!payload || typeof payload !== 'object') return false;
+        // لا نسمح للسحابة بالكتابة فوق تعديل محلي قيد الرفع
+        if (hasPendingLocalEdits || pendingPush) return false;
+
         let changed = false;
         if (payload.customLogo && typeof payload.customLogo === 'string') {
           if (safeStorage.getItem(CUSTOM_LOGO_KEY) !== payload.customLogo) {
@@ -2095,11 +2104,13 @@
       async function pushCloudNow() {
         if (!db) return;
         if (cloudSyncBusy) {
-          cloudPushQueued = true;
+          // إذا كان هناك رفع شغّال، نسجّل التعديل الجديد في الطابور ليُرفع فوراً بعده
+          pendingPush = true;
           return;
         }
+        const versionAtStart = localEditVersion;
         cloudSyncBusy = true;
-        cloudPushQueued = false;
+        pendingPush = false;
         setSyncPill('syncing', '🔄 جاري المزامنة...');
         try {
           if (typeof window.stripBase64ImagesToStorage === 'function' && Array.isArray(db?.orders)) {
@@ -2124,21 +2135,29 @@
           });
           if (!res.ok) {
             setSyncPill('local', 'خطأ ' + res.status);
+            pendingPush = true;
             return;
           }
-          setSyncPill('ok', '☁️ متزامن');
+          // فقط إذا لم يحدث تعديل جديد أثناء عملية الرفع نعتبر النسخة متزامنة بالكامل
+          if (localEditVersion === versionAtStart) {
+            hasPendingLocalEdits = false;
+            setSyncPill('ok', '☁️ متزامن');
+          } else {
+            pendingPush = true;
+          }
         } catch (e) {
           setSyncPill('local', '💾 حفظ محلي');
+          pendingPush = true;
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) {
-            setTimeout(pushCloudNow, 150);
+          if (pendingPush) {
+            setTimeout(pushCloudNow, 120);
           }
         }
       }
 
       async function pullCloudNow() {
-        if (cloudSyncBusy) return;
+        if (cloudSyncBusy || hasPendingLocalEdits || pendingPush) return;
         cloudSyncBusy = true;
         try {
           const res = await fetch(
@@ -2163,10 +2182,12 @@
               (Array.isArray(db.purchases) && db.purchases.length > 0) ||
               (Array.isArray(db.workers) && db.workers.some(w => Array.isArray(w.logs) && w.logs.length > 0))
             );
-            if (hasCloud || !hasLocal) {
+            if (!hasPendingLocalEdits && !pendingPush && (hasCloud || !hasLocal)) {
               applyCloudPayload(rows[0].payload);
             }
-            setSyncPill('ok', '☁️ متزامن');
+            if (!hasPendingLocalEdits && !pendingPush) {
+              setSyncPill('ok', '☁️ متزامن');
+            }
           } else {
             cloudSyncBusy = false;
             await pushCloudNow();
@@ -2176,8 +2197,8 @@
           setSyncPill('local', '💾 حفظ محلي');
         } finally {
           cloudSyncBusy = false;
-          if (cloudPushQueued) {
-            setTimeout(pushCloudNow, 150);
+          if (pendingPush) {
+            setTimeout(pushCloudNow, 120);
           }
         }
       }
