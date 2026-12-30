@@ -640,6 +640,7 @@
   setInterval(mountHeaderButton, 1500);
   setTimeout(mountHeaderButton, 600);
 })();
+
 /* === زرا تعديل وحذف فواتير الشراء من قسم المشتريات (بدون تعديل index.html) === */
 (function () {
   'use strict';
