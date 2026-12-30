@@ -1,4 +1,4 @@
-/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة مخصومة لحالها + بنود القماش والألوان المتعددة === */
+/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة + بنود القماش المتعددة + مزامنة كل الطلبيات (L1/L2) === */
 (function () {
   'use strict';
 
@@ -537,11 +537,13 @@
   setInterval(injectFabricBuilderIntoOrderModal, 700);
   setTimeout(injectFabricBuilderIntoOrderModal, 300);
 })();
-/* === مزامنة كل الطلبيات (غرف + طقومة + صالونات + تنجيد) مع جدول المواعيد والطلبات === */
+
+/* === مزامنة كل الطلبيات مع تحويل ORD- إلى L1/L2/L3 ومنع التكرار === */
 (function () {
   'use strict';
 
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
+  const ORDER_MAP_KEY = 'laith_order_seq_map';
   const STAGE_AR = {
     sofa_carpentry: 'نجارة الطقومة',
     room_carpentry: 'نجارة الغرف',
@@ -558,16 +560,34 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
 
+  function toSeqCode(rawId) {
+    const clean = String(rawId || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (/^L\d+$/.test(clean)) return clean;
+    const map = loadJson(ORDER_MAP_KEY, {});
+    if (map[clean]) return map[clean];
+
+    const usedNums = Object.values(map)
+      .map(v => parseInt(String(v).replace(/^L/i, ''), 10))
+      .filter(n => !isNaN(n));
+    const nextNum = usedNums.length ? Math.max(...usedNums) + 1 : 1;
+    const newCode = 'L' + nextNum;
+    map[clean] = newCode;
+    saveJson(ORDER_MAP_KEY, map);
+    return newCode;
+  }
+
   function syncAllOrdersToTracker() {
     const db = (window.LAITH_CORE && window.LAITH_CORE.getDb && window.LAITH_CORE.getDb()) || window.db;
     if (!db || !Array.isArray(db.orders)) return;
 
-    const list = loadJson(ORDERS_TRACK_KEY, []);
-    let changed = false;
+    let list = loadJson(ORDERS_TRACK_KEY, []);
+    const beforeLen = list.length;
+    list = list.filter(x => !/^ORD-\d+$/i.test(String(x.code || '').trim()));
+    let changed = list.length !== beforeLen;
 
     db.orders.forEach(o => {
       if (!o || !o.id) return;
-      const code = String(o.id).toUpperCase();
+      const code = toSeqCode(o.id);
       const stageLabel = STAGE_AR[o.stage] || o.stage || 'قيد العمل';
       const cust = o.customerName || 'زبون';
       const phone = o.phone || '';
