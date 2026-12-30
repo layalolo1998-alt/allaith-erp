@@ -1,4 +1,4 @@
-/* === نظام القطع الفرعية — عرض جدولي مرتّب مثل جدول الإدارة + نافذة تفاصيل عند الضغط على "فتح" === */
+/* === نظام القطع الفرعية المتكامل — مرتبط مباشرة بـ db.orders و saveDb() في index.html === */
 (function () {
   'use strict';
 
@@ -6,6 +6,14 @@
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
+
+  // مطابقة أسماء الأقسام مع أكواد المراحل (stage) في التطبيق الأصلي
+  const DEPT_STAGE_MAP = {
+    'قسم التنجيد': 'upholstery',
+    'نجارة الطقومة': 'sofa_carpentry',
+    'نجارة غرف ونجارة عامة': 'room_carpentry',
+    'دهان / بخ': 'painting'
+  };
 
   function loadJson(k, fb) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
@@ -39,27 +47,73 @@
     return 'زبون';
   }
 
-  function calcItemTotal(item) {
-    const labor = Number(item.labor || 0);
-    const mats = (item.materials || []).reduce((sum, m) => sum + Number(m.cost || 0), 0);
-    return labor + mats;
+  /* === حقن القطعة الفرعية مباشرة داخل قاعدة بيانات التطبيق الأصلية (db.orders) === */
+  function pushToNativeDbOrder(subItem) {
+    try {
+      if (typeof window.db === 'undefined' || !window.db || !Array.isArray(window.db.orders)) {
+        return false;
+      }
+
+      const stage = DEPT_STAGE_MAP[subItem.dept] || 'upholstery';
+      const custName = subItem.customerName && subItem.customerName !== 'زبون'
+        ? subItem.customerName
+        : getCustomerNameForParent(subItem.parentCode);
+
+      const existingIdx = window.db.orders.findIndex(o => o.id === subItem.subCode);
+
+      const orderObj = {
+        id: subItem.subCode,
+        destinationType: 'customer',
+        customerName: `${custName} — ${subItem.partName}`,
+        phone: '',
+        area: subItem.parentCode,
+        category: subItem.partName,
+        model: subItem.partName,
+        stage: subItem.status === 'done' ? 'ready' : stage,
+        progress: subItem.status === 'done' ? 100 : 0,
+        notes: subItem.notes || `قطعة محوّلة من الطلبية الأم ${subItem.parentCode}`,
+        dueDate: subItem.dueDate || '',
+        laborCost: Number(subItem.labor || 0),
+        woodCost: 0,
+        boardCost: 0,
+        spongeCost: 0,
+        otherCost: 0,
+        materials: [],
+        media: [],
+        isSubItem: true,
+        parentCode: subItem.parentCode,
+        createdAt: new Date().toISOString()
+      };
+
+      if (existingIdx >= 0) {
+        // تحديث الحالة والملاحظات فقط دون مسح المواد المخصومة
+        window.db.orders[existingIdx].stage = orderObj.stage;
+        window.db.orders[existingIdx].customerName = orderObj.customerName;
+        window.db.orders[existingIdx].notes = orderObj.notes;
+        window.db.orders[existingIdx].dueDate = orderObj.dueDate;
+        window.db.orders[existingIdx].laborCost = orderObj.laborCost;
+      } else {
+        window.db.orders.unshift(orderObj);
+      }
+
+      if (typeof window.saveDb === 'function') window.saveDb();
+      if (typeof window.render === 'function') window.render();
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
-  function daysBadgeHtml(dueDate, isDone) {
-    if (isDone) {
-      return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ جاهزة</span>`;
-    }
-    if (!dueDate) {
-      return `<span style="padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;font-size:11px;white-space:nowrap;">غير محدد</span>`;
-    }
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const target = new Date(dueDate + 'T00:00:00');
-    const diff = Math.round((target - now) / (1000 * 60 * 60 * 24));
-    if (diff < 0) return `<span style="padding:3px 9px;border-radius:999px;background:#450a0a;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:bold;white-space:nowrap;">متأخر ${Math.abs(diff)} يوم</span>`;
-    if (diff === 0) return `<span style="padding:3px 9px;border-radius:999px;background:#450a0a;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:bold;white-space:nowrap;">التسليم اليوم</span>`;
-    if (diff <= 4) return `<span style="padding:3px 9px;border-radius:999px;background:#422006;border:1px solid #f59e0b;color:#fde68a;font-size:11px;font-weight:bold;white-space:nowrap;">⚠️ باقي ${diff} يوم</span>`;
-    return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ باقي ${diff} يوم</span>`;
+  function removeFromNativeDbOrder(subCode) {
+    try {
+      if (typeof window.db === 'undefined' || !window.db || !Array.isArray(window.db.orders)) return;
+      const before = window.db.orders.length;
+      window.db.orders = window.db.orders.filter(o => o.id !== subCode);
+      if (window.db.orders.length !== before) {
+        if (typeof window.saveDb === 'function') window.saveDb();
+        if (typeof window.render === 'function') window.render();
+      }
+    } catch (_) {}
   }
 
   function syncSubItemsToAdminTable() {
@@ -97,6 +151,9 @@
         });
         changed = true;
       }
+
+      // ضمان وجود القطعة في db.orders الأصلية
+      pushToNativeDbOrder(sub);
     });
 
     const validSubCodes = new Set(subs.map(s => s.subCode));
@@ -105,6 +162,29 @@
     if (orders.length !== beforeLen) changed = true;
 
     if (changed) saveJson(ORDERS_TRACK_KEY, orders);
+  }
+
+  function calcItemTotal(item) {
+    const labor = Number(item.labor || 0);
+    const mats = (item.materials || []).reduce((sum, m) => sum + Number(m.cost || 0), 0);
+    return labor + mats;
+  }
+
+  function daysBadgeHtml(dueDate, isDone) {
+    if (isDone) {
+      return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ جاهزة</span>`;
+    }
+    if (!dueDate) {
+      return `<span style="padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;font-size:11px;white-space:nowrap;">غير محدد</span>`;
+    }
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const target = new Date(dueDate + 'T00:00:00');
+    const diff = Math.round((target - now) / (1000 * 60 * 60 * 24));
+    if (diff < 0) return `<span style="padding:3px 9px;border-radius:999px;background:#450a0a;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:bold;white-space:nowrap;">متأخر ${Math.abs(diff)} يوم</span>`;
+    if (diff === 0) return `<span style="padding:3px 9px;border-radius:999px;background:#450a0a;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:bold;white-space:nowrap;">التسليم اليوم</span>`;
+    if (diff <= 4) return `<span style="padding:3px 9px;border-radius:999px;background:#422006;border:1px solid #f59e0b;color:#fde68a;font-size:11px;font-weight:bold;white-space:nowrap;">⚠️ باقي ${diff} يوم</span>`;
+    return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ باقي ${diff} يوم</span>`;
   }
 
   /* === 1) نافذة إنشاء أو تعديل قطعة فرعية (للإدارة فقط) === */
@@ -164,6 +244,8 @@
       const name = (document.getElementById('lscName').value || '').trim();
       if (!name) return alert('لازم تكتب اسم القطعة أولاً.');
       const list = loadJson(SUB_ITEMS_KEY, []);
+      let savedObj = null;
+
       if (isEdit) {
         const idx = list.findIndex(x => x.id === existingItem.id);
         if (idx >= 0) {
@@ -174,10 +256,11 @@
           list[idx].dueDate = document.getElementById('lscDue').value || '';
           list[idx].notes = (document.getElementById('lscNotes').value || '').trim();
           list[idx].customerName = custName;
+          savedObj = list[idx];
         }
       } else {
         const subCode = `${parentCode}-${name.replace(/\s+/g, '')}`;
-        list.unshift({
+        savedObj = {
           id: 'SUB-' + Date.now(),
           parentCode,
           subCode,
@@ -190,18 +273,20 @@
           status: 'pending',
           materials: [],
           createdAt: new Date().toLocaleDateString('en-CA')
-        });
+        };
+        list.unshift(savedObj);
       }
+
       saveJson(SUB_ITEMS_KEY, list);
+      if (savedObj) pushToNativeDbOrder(savedObj);
       syncSubItemsToAdminTable();
       ov.remove();
       if (onDone) onDone();
-      injectIntoActiveDepartment();
       renderSubBarsOnCards();
     };
   }
 
-  /* === 2) نافذة التفاصيل الكاملة (تفتح عند الضغط على زر "فتح") === */
+  /* === 2) نافذة التفاصيل الكاملة (عند الضغط على "فتح") === */
   function openSubDetailModal(itemId, onRefresh) {
     const old = document.getElementById('laithSubDetailModal');
     if (old) old.remove();
@@ -256,17 +341,6 @@
           </div>
         ` : ''}
 
-        <div style="margin-bottom:12px;">
-          <div style="color:#94a3b8;font-size:12px;margin-bottom:4px;">المواد المسحوبة للقطعة:</div>
-          ${matsHtml || '<div style="color:#64748b;font-size:11px;">لم يُسجَّل سحب مواد بعد.</div>'}
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
-            <input type="text" class="lm-name" placeholder="اسم المادة (قماش / إسفنج)" style="flex:2;min-width:120px;padding:7px;border-radius:7px;border:1px solid #334155;background:#020617;color:#fff;font-size:12px;font-family:inherit;" />
-            <input type="text" class="lm-qty" placeholder="الكمية (5 م)" style="flex:1;min-width:75px;padding:7px;border-radius:7px;border:1px solid #334155;background:#020617;color:#fff;font-size:12px;font-family:inherit;" />
-            ${admin ? `<input type="number" class="lm-cost" min="0" placeholder="التكلفة" style="width:75px;padding:7px;border-radius:7px;border:1px solid #f59e0b;background:#020617;color:#fff;font-size:12px;" />` : ''}
-            <button type="button" class="lm-add" style="padding:7px 12px;border-radius:7px;border:none;background:#38bdf8;color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">+ إضافة</button>
-          </div>
-        </div>
-
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-top:1px solid #1e293b;padding-top:10px;">
           <div style="display:flex;gap:6px;">
             <button type="button" class="lm-toggle" style="padding:7px 12px;border-radius:8px;border:none;background:${done ? '#f59e0b' : '#22c55e'};color:#020617;font-weight:bold;font-size:12px;cursor:pointer;">
@@ -287,85 +361,16 @@
     document.getElementById('lsdClose').onclick = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
 
-    const refreshAll = () => {
-      openSubDetailModal(item.id, onRefresh);
-      if (onRefresh) onRefresh();
-    };
-
-    ov.querySelector('.lm-add').onclick = () => {
-      const mName = ov.querySelector('.lm-name').value.trim();
-      const mQty = ov.querySelector('.lm-qty').value.trim();
-      const mCost = admin ? Number((ov.querySelector('.lm-cost')?.value || 0)) : 0;
-      if (!mName || !mQty) return;
-      const fresh = loadJson(SUB_ITEMS_KEY, []);
-      const idx = fresh.findIndex(x => x.id === item.id);
-      if (idx >= 0) {
-        fresh[idx].materials = fresh[idx].materials || [];
-        fresh[idx].materials.push({ name: mName, qty: mQty, cost: mCost });
-        saveJson(SUB_ITEMS_KEY, fresh);
-        syncSubItemsToAdminTable();
-        refreshAll();
-      }
-    };
-
-    if (admin) {
-      ov.querySelectorAll('.lm-edit-mat').forEach(btn => {
-        btn.onclick = () => {
-          const mIdx = Number(btn.dataset.idx);
-          const fresh = loadJson(SUB_ITEMS_KEY, []);
-          const idx = fresh.findIndex(x => x.id === item.id);
-          if (idx < 0 || !fresh[idx].materials[mIdx]) return;
-          const cur = fresh[idx].materials[mIdx];
-          const newName = prompt('اسم المادة:', cur.name);
-          if (newName === null) return;
-          const newQty = prompt('الكمية:', cur.qty);
-          if (newQty === null) return;
-          const newCost = prompt('التكلفة:', String(cur.cost || 0));
-          if (newCost === null) return;
-          fresh[idx].materials[mIdx] = { name: newName.trim() || cur.name, qty: newQty.trim() || cur.qty, cost: Number(newCost || 0) };
-          saveJson(SUB_ITEMS_KEY, fresh);
-          refreshAll();
-        };
-      });
-
-      ov.querySelectorAll('.lm-del-mat').forEach(btn => {
-        btn.onclick = () => {
-          if (!confirm('حذف هذه المادة من القطعة؟')) return;
-          const mIdx = Number(btn.dataset.idx);
-          const fresh = loadJson(SUB_ITEMS_KEY, []);
-          const idx = fresh.findIndex(x => x.id === item.id);
-          if (idx < 0) return;
-          fresh[idx].materials.splice(mIdx, 1);
-          saveJson(SUB_ITEMS_KEY, fresh);
-          refreshAll();
-        };
-      });
-
-      ov.querySelector('.lm-edit-sub').onclick = () => {
-        ov.remove();
-        openCreateOrEditSubModal(item.parentCode, item, () => {
-          if (onRefresh) onRefresh();
-        });
-      };
-
-      ov.querySelector('.lm-del-sub').onclick = () => {
-        if (!confirm(`حذف القطعة الفرعية (${item.subCode}) بالكامل؟`)) return;
-        const fresh = loadJson(SUB_ITEMS_KEY, []).filter(x => x.id !== item.id);
-        saveJson(SUB_ITEMS_KEY, fresh);
-        syncSubItemsToAdminTable();
-        ov.remove();
-        if (onRefresh) onRefresh();
-      };
-    }
-
     ov.querySelector('.lm-toggle').onclick = () => {
       const fresh = loadJson(SUB_ITEMS_KEY, []);
       const idx = fresh.findIndex(x => x.id === item.id);
       if (idx >= 0) {
         fresh[idx].status = fresh[idx].status === 'done' ? 'pending' : 'done';
         saveJson(SUB_ITEMS_KEY, fresh);
+        pushToNativeDbOrder(fresh[idx]);
         syncSubItemsToAdminTable();
-        refreshAll();
+        openSubDetailModal(item.id, onRefresh);
+        if (onRefresh) onRefresh();
       }
     };
 
@@ -373,61 +378,25 @@
       const msg = `🔔 تحديث قطعة فرعية: *${item.subCode}*\n• الزبون: ${custName}\n• القسم: ${item.dept}\n• الحالة: ${item.status === 'done' ? 'جاهزة ✅' : 'قيد التنفيذ ⏳'}`;
       window.open(`https://wa.me/${ADMIN_WA_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
     };
-  }
 
-  /* === 3) بناء جدول القطع المرتّب (مثل جدول المواعيد والطلبيات تماماً) === */
-  function buildSubTableElement(items, onRefresh) {
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'overflow-x:auto;border:1px solid #f59e0b;border-radius:12px;background:#020617;direction:rtl;font-family:inherit;';
-
-    if (!items.length) {
-      wrap.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:13px;">لا توجد قطع محوّلة حالياً.</div>`;
-      return wrap;
+    if (admin) {
+      ov.querySelector('.lm-edit-sub').onclick = () => {
+        ov.remove();
+        openCreateOrEditSubModal(item.parentCode, item, onRefresh);
+      };
+      ov.querySelector('.lm-del-sub').onclick = () => {
+        if (!confirm(`حذف القطعة الفرعية (${item.subCode}) بالكامل من الورشة؟`)) return;
+        const fresh = loadJson(SUB_ITEMS_KEY, []).filter(x => x.id !== item.id);
+        saveJson(SUB_ITEMS_KEY, fresh);
+        removeFromNativeDbOrder(item.subCode);
+        syncSubItemsToAdminTable();
+        ov.remove();
+        if (onRefresh) onRefresh();
+      };
     }
-
-    const rowsHtml = items.map(item => {
-      const custName = item.customerName && item.customerName !== 'زبون'
-        ? item.customerName
-        : getCustomerNameForParent(item.parentCode);
-      const done = item.status === 'done';
-      return `
-        <tr style="border-top:1px solid #1e293b;">
-          <td style="padding:10px 8px;color:#fbbf24;font-weight:bold;white-space:nowrap;">${item.subCode}</td>
-          <td style="padding:10px 8px;color:#f8fafc;white-space:nowrap;">${custName} — ${item.partName}</td>
-          <td style="padding:10px 8px;color:#cbd5e1;white-space:nowrap;">${done ? '🟢' : '🟡'} ${item.dept}</td>
-          <td style="padding:10px 8px;color:#e2e8f0;white-space:nowrap;">${item.dueDate || '—'}</td>
-          <td style="padding:10px 8px;text-align:center;">${daysBadgeHtml(item.dueDate, done)}</td>
-          <td style="padding:10px 8px;text-align:center;">
-            <button type="button" class="lst-open-btn" data-id="${item.id}" style="padding:4px 12px;border-radius:999px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-weight:bold;font-size:11px;cursor:pointer;white-space:nowrap;">👁️ فتح</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
-    wrap.innerHTML = `
-      <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;">
-        <thead>
-          <tr style="background:#0b1220;color:#fde68a;">
-            <th style="padding:9px 8px;white-space:nowrap;">الطلبية</th>
-            <th style="padding:9px 8px;white-space:nowrap;">الزبون</th>
-            <th style="padding:9px 8px;white-space:nowrap;">المرحلة</th>
-            <th style="padding:9px 8px;white-space:nowrap;">موعد التسليم</th>
-            <th style="padding:9px 8px;text-align:center;white-space:nowrap;">الحالة</th>
-            <th style="padding:9px 8px;text-align:center;white-space:nowrap;">تفصيل</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    `;
-
-    wrap.querySelectorAll('.lst-open-btn').forEach(btn => {
-      btn.onclick = () => openSubDetailModal(btn.dataset.id, onRefresh);
-    });
-
-    return wrap;
   }
 
-  /* === 4) نافذة لوحة القطع المحوّلة === */
+  /* === 3) بناء جدول القطع المرتّب داخل نافذة "القطع المحوّلة" === */
   function openSubBoardModal(filterParent = '') {
     const old = document.getElementById('laithSubBoardModal');
     if (old) old.remove();
@@ -450,58 +419,52 @@
     document.getElementById('lsbClose').onclick = () => ov.remove();
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
 
-    ov.querySelector('#lsbTableHost').appendChild(
-      buildSubTableElement(items, () => {
-        openSubBoardModal(filterParent);
-        injectIntoActiveDepartment();
-        renderSubBarsOnCards();
-      })
-    );
-  }
-
-  /* === 5) حقن جدول القطع المحوّلة داخل صفحة القسم المفتوح فقط (تحت الهيدر) === */
-  function injectIntoActiveDepartment() {
-    const bodyTxt = document.body.innerText || '';
-    const oldBox = document.getElementById('laithDeptSubContainer');
-
-    const visibleDepts = DEPARTMENTS.filter(d => bodyTxt.includes(d));
-    const isHomePage = visibleDepts.length >= 2;
-    if (isHomePage || visibleDepts.length !== 1) {
-      if (oldBox) oldBox.remove();
+    const host = ov.querySelector('#lsbTableHost');
+    if (!items.length) {
+      host.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:13px;">لا توجد قطع محوّلة حالياً.</div>`;
       return;
     }
 
-    const activeDept = visibleDepts[0];
-    const items = loadJson(SUB_ITEMS_KEY, []).filter(s => s.dept === activeDept);
-    if (items.length === 0) {
-      if (oldBox) oldBox.remove();
-      return;
-    }
+    const rowsHtml = items.map(item => {
+      const custName = item.customerName && item.customerName !== 'زبون' ? item.customerName : getCustomerNameForParent(item.parentCode);
+      const done = item.status === 'done';
+      return `
+        <tr style="border-top:1px solid #1e293b;">
+          <td style="padding:10px 8px;color:#fbbf24;font-weight:bold;white-space:nowrap;">${item.subCode}</td>
+          <td style="padding:10px 8px;color:#f8fafc;white-space:nowrap;">${custName} — ${item.partName}</td>
+          <td style="padding:10px 8px;color:#cbd5e1;white-space:nowrap;">${done ? '🟢' : '🟡'} ${item.dept}</td>
+          <td style="padding:10px 8px;color:#e2e8f0;white-space:nowrap;">${item.dueDate || '—'}</td>
+          <td style="padding:10px 8px;text-align:center;">${daysBadgeHtml(item.dueDate, done)}</td>
+          <td style="padding:10px 8px;text-align:center;">
+            <button type="button" class="lst-open-btn" data-id="${item.id}" style="padding:4px 12px;border-radius:999px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-weight:bold;font-size:11px;cursor:pointer;white-space:nowrap;">👁️ فتح</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
 
-    let container = oldBox;
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'laithDeptSubContainer';
-      container.style.cssText = 'max-width:1100px;margin:14px auto;padding:12px;border-radius:14px;background:#0b1220;border:1.5px solid #f59e0b;direction:rtl;font-family:inherit;';
-      const header = document.querySelector('header');
-      if (header && header.parentElement) {
-        header.insertAdjacentElement('afterend', container);
-      } else {
-        document.body.appendChild(container);
-      }
-    }
-
-    container.innerHTML = `<div style="color:#fbbf24;font-weight:bold;font-size:14px;margin-bottom:8px;">📦 قطع محوّلة إلى ${activeDept} (${items.length})</div>`;
-    container.appendChild(buildSubTableElement(items, () => {
-      injectIntoActiveDepartment();
-      renderSubBarsOnCards();
-    }));
+    host.innerHTML = `
+      <div style="overflow-x:auto;border:1px solid #f59e0b;border-radius:12px;background:#020617;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;">
+          <thead>
+            <tr style="background:#0b1220;color:#fde68a;">
+              <th style="padding:9px 8px;">الطلبية</th>
+              <th style="padding:9px 8px;">الزبون</th>
+              <th style="padding:9px 8px;">المرحلة</th>
+              <th style="padding:9px 8px;">موعد التسليم</th>
+              <th style="padding:9px 8px;text-align:center;">الحالة</th>
+              <th style="padding:9px 8px;text-align:center;">تفصيل</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    host.querySelectorAll('.lst-open-btn').forEach(btn => {
+      btn.onclick = () => openSubDetailModal(btn.dataset.id, () => openSubBoardModal(filterParent));
+    });
   }
 
   function ensureToolbarButton() {
-    const oldFloat = document.getElementById('laithSubFloatBtn');
-    if (oldFloat) oldFloat.remove();
-
     const subsCount = loadJson(SUB_ITEMS_KEY, []).length;
     let btn = document.getElementById('laithSubTopBtn');
     if (btn) {
@@ -590,13 +553,11 @@
   setInterval(() => {
     syncSubItemsToAdminTable();
     ensureToolbarButton();
-    injectIntoActiveDepartment();
     renderSubBarsOnCards();
   }, 1500);
   setTimeout(() => {
     syncSubItemsToAdminTable();
     ensureToolbarButton();
-    injectIntoActiveDepartment();
     renderSubBarsOnCards();
   }, 600);
 })();
