@@ -1,4 +1,4 @@
-/* === أدوات الإدارة العامة المستقلة + تعديل وحذف فواتير الشراء مع ضبط المستودع والمزامنة === */
+/* === أدوات الإدارة العامة المستقلة (جدول مواعيد تلقائي + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
 (function () {
   'use strict';
 
@@ -906,68 +906,122 @@
   setInterval(attachDirectHandlers, 800);
   setTimeout(attachDirectHandlers, 300);
 })();
-/* === إصلاح تلقائي لحساب الإجمالي (العدد × السعر) لأي مادة جديدة أو قديمة بالمستودع === */
+
+/* === حساب دقيق للإجمالي (العدد × السعر) من بيانات المادة بدون تخبيص الأرقام === */
 (function () {
   'use strict';
 
-  function parseFirstNumber(str) {
-    if (!str) return null;
-    const clean = String(str).replace(/,/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-    const m = clean.match(/-?\d+(\.\d+)?/);
+  function getInventoryList() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.inventory)) return d.inventory;
+    }
+    if (window.db && Array.isArray(window.db.inventory)) {
+      return window.db.inventory;
+    }
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.includes('"inventory"')) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.inventory)) return parsed.inventory;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function toNum(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (!v) return null;
+    const s = String(v).replace(/,/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const m = s.match(/-?\d+(?:\.\d+)?/);
     return m ? Number(m[0]) : null;
   }
 
-  function fixInventoryTotals() {
+  function findCardTitle(card) {
+    const inv = getInventoryList();
+    const cardText = (card.innerText || card.textContent || '');
+    for (const item of inv) {
+      if (item && item.name && cardText.includes(String(item.name).trim())) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  function readQtyFromCard(card) {
+    const nodes = Array.from(card.querySelectorAll('div, span, strong, b, p')).filter(el => {
+      if (el.children.length > 0) return false;
+      const t = (el.textContent || '').trim();
+      if (!t || t.includes('الإجمالي') || t.includes('/') || t.includes('$') || t.includes('ل.س') || t.includes('تعديل') || t.includes('منخفض')) return false;
+      if (/^[+-]?\d+(\s*[+-])?$/.test(t)) return false;
+      return /\d/.test(t);
+    });
+    for (const n of nodes) {
+      const val = toNum(n.textContent);
+      if (val !== null && val >= 0) return val;
+    }
+    return null;
+  }
+
+  function readUnitPriceFromCard(card) {
+    const nodes = Array.from(card.querySelectorAll('div, span, strong, b, p')).filter(el => {
+      if (el.children.length > 0) return false;
+      const t = (el.textContent || '').trim();
+      return t.includes('/') && (t.includes('$') || t.includes('ل.س'));
+    });
+    for (const n of nodes) {
+      const val = toNum(n.textContent);
+      if (val !== null && val >= 0) return val;
+    }
+    return null;
+  }
+
+  function fixInventoryTotalsClean() {
     const cards = Array.from(document.querySelectorAll('div')).filter(el => {
       const t = el.textContent || '';
-      return t.includes('الإجمالي:') && (t.includes('$') || t.includes('ل.س')) && t.includes('تعديل') && t.length < 400;
+      return t.includes('الإجمالي:') && (t.includes('$') || t.includes('ل.س')) && t.includes('تعديل') && el.children.length > 1 && t.length < 600;
     });
 
     cards.forEach(card => {
-      const text = card.innerText || card.textContent || '';
-      if (!text.includes('الإجمالي:')) return;
-
-      const isSyp = text.includes('ل.س');
-      const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
-
-      const priceLine = lines.find(l => l.includes('/') && (l.includes('$') || l.includes('ل.س')));
-      const priceMatch = text.match(/\$?\s*(\d+(?:\.\d+)?)\s*\/|\$\s*(\d+(?:\.\d+)?)/);
-      let unitPrice = null;
-      if (priceLine) {
-        unitPrice = parseFirstNumber(priceLine);
-      } else if (priceMatch) {
-        unitPrice = Number(priceMatch[1] || priceMatch[2]);
-      }
-
-      const qtyLine = lines.find(l =>
-        !l.includes('الإجمالي') &&
-        !l.includes('تعديل') &&
-        !l.includes('منخفض') &&
-        !l.includes('/') &&
-        !l.includes('$') &&
-        !l.includes('ل.س') &&
-        /\d/.test(l)
-      );
-      const qty = parseFirstNumber(qtyLine);
-
-      if (unitPrice === null || qty === null || isNaN(unitPrice) || isNaN(qty)) return;
-
-      const calcTotal = Math.round(unitPrice * qty * 100) / 100;
-      const totalEls = Array.from(card.querySelectorAll('div, span, strong')).filter(el =>
+      const totalEls = Array.from(card.querySelectorAll('div, span, strong, b, p')).filter(el =>
         el.children.length === 0 && (el.textContent || '').includes('الإجمالي:')
       );
+      if (!totalEls.length) return;
+
+      const matched = findCardTitle(card);
+      const isSyp = matched
+        ? (String(matched.currency || '').toUpperCase() === 'SYP' || (card.textContent || '').includes('ل.س'))
+        : (card.textContent || '').includes('ل.س');
+
+      let qty = null;
+      let price = null;
+
+      if (matched) {
+        qty = toNum(matched.qty);
+        price = toNum(matched.unitPrice ?? matched.price);
+      }
+
+      if (qty === null) qty = readQtyFromCard(card);
+      if (price === null) price = readUnitPriceFromCard(card);
+
+      if (qty === null || price === null) return;
+
+      const calc = Math.round(qty * price * 100) / 100;
+      const formatted = isSyp
+        ? `الإجمالي: ${calc.toLocaleString('en-US')} ل.س`
+        : `الإجمالي: ${calc}$`;
 
       totalEls.forEach(el => {
-        const expectedText = isSyp
-          ? `الإجمالي: ${calcTotal.toLocaleString('en-US')} ل.س`
-          : `الإجمالي: ${calcTotal}$`;
-        if (el.textContent.trim() !== expectedText) {
-          el.textContent = expectedText;
+        if ((el.textContent || '').trim() !== formatted) {
+          el.textContent = formatted;
         }
       });
     });
   }
 
-  setInterval(fixInventoryTotals, 700);
-  setTimeout(fixInventoryTotals, 300);
+  setInterval(fixInventoryTotalsClean, 800);
+  setTimeout(fixInventoryTotalsClean, 300);
 })();
