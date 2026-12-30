@@ -4245,11 +4245,19 @@
     s.src = './addons.js?t=' + Date.now();
     document.body.appendChild(s);
   </script>
-  <script src="storage-sync.js"></script>
-  <script src="warehouse-bar.js?v=1"></script>
-  <script src="admin-tools.js?v=1"></script>
-  <script src="order-privacy.js?v=7"></script>
-  <script src="rooms-addon.js?v=5"></script>
-  <script src="sub-items.js?v=6"></script>
+  <script>
+    [
+      'storage-sync.js',
+      'warehouse-bar.js',
+      'admin-tools.js',
+      'order-privacy.js',
+      'rooms-addon.js',
+      'sub-items.js'
+    ].forEach(function (file) {
+      const sc = document.createElement('script');
+      sc.src = './' + file + '?t=' + Date.now();
+      document.body.appendChild(sc);
+    });
+  </script>
 </body>
 </html>
