@@ -1695,7 +1695,7 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (إلغاء الازدواجية تماماً) === */
+/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (تحديث مباشر لقاعدة البيانات) === */
 (function () {
   'use strict';
 
@@ -1724,8 +1724,8 @@
 
     let cur = titleEl.parentElement;
     for (let i = 0; i < 8 && cur; i++) {
-      const sel = cur.querySelector('select');
-      const textInp = cur.querySelector('input[type="text"]');
+      const sel = cur.querySelector('#emMatCatInput') || cur.querySelector('select');
+      const textInp = cur.querySelector('#emMatNameInput') || cur.querySelector('input[type="text"]');
       if (sel && textInp) {
         return { modal: cur, sel, nameInp: textInp };
       }
@@ -1744,9 +1744,10 @@
     if (existing && existing.dataset.forItem === itemTitle) return;
     if (existing) existing.remove();
 
-    const options = Array.from(sel.options)
-      .map(o => (o.textContent || o.value || '').trim())
-      .filter(Boolean);
+    const options = Array.from(sel.options).map(o => ({
+      val: o.value,
+      label: (o.textContent || o.value || '').trim()
+    })).filter(o => o.label);
     if (!options.length) return;
 
     const deptMap = loadDeptMap();
@@ -1754,7 +1755,6 @@
     const currentSelText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
     const initialChecked = savedDepts.length ? savedDepts : (currentSelText ? [currentSelText] : []);
 
-    // إخفاء القائمة المنسدلة المكررة لتكون مربعات الصح هي الخيار الوحيد
     sel.style.display = 'none';
     const selLabel = sel.previousElementSibling;
     if (selLabel && selLabel.tagName === 'LABEL') {
@@ -1773,12 +1773,12 @@
         <span id="laithEditMultiBadge" style="font-size:11px;color:#38bdf8;"></span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        ${options.map((dept, idx) => {
-          const isChecked = initialChecked.includes(dept) ? 'checked' : '';
+        ${options.map((opt) => {
+          const isChecked = initialChecked.includes(opt.label) ? 'checked' : '';
           return `
             <label style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:#111827;border:1px solid #334155;font-size:12px;cursor:pointer;color:#f8fafc;">
-              <input type="checkbox" data-dept-opt="${idx}" value="${dept.replace(/"/g, '&quot;')}" ${isChecked} style="accent-color:#f59e0b;cursor:pointer;" />
-              <span>${dept}</span>
+              <input type="checkbox" data-dept-val="${opt.val}" value="${opt.label.replace(/"/g, '&quot;')}" ${isChecked} style="accent-color:#f59e0b;cursor:pointer;" />
+              <span>${opt.label}</span>
             </label>
           `;
         }).join('')}
@@ -1790,41 +1790,46 @@
     const badge = document.getElementById('laithEditMultiBadge');
     const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
 
-    function syncAll(chosen) {
+    function applyChosenToDbAndSelect() {
+      const chosenLabels = cbs.filter(c => c.checked).map(c => c.value);
+      const firstChecked = cbs.find(c => c.checked);
+
       if (badge) {
-        badge.textContent = chosen.length ? `المحدد: ${chosen.join(' + ')}` : 'لم يُحدد قسم';
+        badge.textContent = chosenLabels.length ? `المحدد: ${chosenLabels.join(' + ')}` : 'لم يُحدد قسم';
       }
+
       const curName = (nameInp.value || '').trim();
       if (curName) {
         const m = loadDeptMap();
-        if (chosen.length > 0) m[curName] = chosen;
-        else delete m[curName];
+        m[curName] = chosenLabels;
         saveDeptMap(m);
       }
-      if (chosen.length > 0) {
-        const optMatch = Array.from(sel.options).find(o => (o.textContent || o.value || '').trim() === chosen[0]);
-        if (optMatch) {
-          sel.value = optMatch.value;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
+
+      if (firstChecked) {
+        const realVal = firstChecked.getAttribute('data-dept-val');
+        if (realVal) sel.value = realVal;
+        const matId = document.getElementById('emMatIdHidden')?.value;
+        if (matId && window.db && Array.isArray(window.db.inventory)) {
+          const invItem = window.db.inventory.find(x => x.id === matId);
+          if (invItem) invItem.category = realVal;
         }
       }
     }
 
-    cbs.forEach(cb => cb.addEventListener('change', () => {
-      syncAll(cbs.filter(c => c.checked).map(c => c.value));
-    }));
+    cbs.forEach(cb => cb.addEventListener('change', applyChosenToDbAndSelect));
 
     const saveBtn = Array.from(modal.querySelectorAll('button')).find(b =>
       (b.textContent || '').includes('حفظ التعديل')
     );
     if (saveBtn && !saveBtn.dataset.laithDeptSaveHooked) {
       saveBtn.dataset.laithDeptSaveHooked = '1';
-      saveBtn.addEventListener('click', () => {
-        syncAll(cbs.filter(c => c.checked).map(c => c.value));
-      }, true);
+      saveBtn.addEventListener('click', applyChosenToDbAndSelect, true);
     }
 
-    syncAll(cbs.filter(c => c.checked).map(c => c.value));
+    const firstCheckedNow = cbs.filter(c => c.checked).map(c => c.value);
+    if (badge) {
+      badge.textContent = firstCheckedNow.length ? `المحدد: ${firstCheckedNow.join(' + ')}` : 'لم يُحدد قسم';
+    }
   }
 
   window.__laithMountMultiDeptInEditModal = mountMultiDeptInEditModal;
@@ -2138,7 +2143,6 @@
       !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/.test(l)
     ) || 'مادة';
 
-    // قراءة السعر من db.inventory كاحتياط إذا لم يُقرأ من نص البطاقة
     if (price <= 0 && window.db && Array.isArray(window.db.inventory)) {
       const invItem = window.db.inventory.find(m => m && m.name && m.name.trim() === name.trim());
       if (invItem && Number(invItem.unitPrice) > 0) {
