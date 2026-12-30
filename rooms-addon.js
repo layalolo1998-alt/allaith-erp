@@ -1,4 +1,4 @@
-/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة مخصومة لحالها (نجارة + تنجيد + إدارة) === */
+/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة مخصومة لحالها + بنود القماش والألوان المتعددة === */
 (function () {
   'use strict';
 
@@ -359,4 +359,144 @@
 
   setInterval(enhanceCostBreakdowns, 800);
   setTimeout(enhanceCostBreakdowns, 400);
+})();
+
+/* === نظام بنود القماش والألوان المتعددة في فورم الطلبية (بدون عدد أمتار) === */
+(function () {
+  'use strict';
+
+  const FABRIC_META_KEY = 'laith_order_fabric_rows_v2';
+  const PART_SUGGESTIONS = [
+    'اللون الأساسي للطقم',
+    'أمام الطقم',
+    'باقي الطقم',
+    'المخدات',
+    'برجير / مفرد',
+    'التابورية / الشيزلونغ'
+  ];
+
+  function loadJson(k, fb) {
+    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
+  }
+  function saveJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  function createFabricRowHtml(data = {}) {
+    const part = data.part || '';
+    const code = data.code || '';
+    const color = data.color || '';
+    const qty = data.qty || '';
+    return `
+      <div class="laith-fab-row" style="display:grid;grid-template-columns:1.3fr 0.9fr 0.8fr 0.9fr auto;gap:6px;align-items:center;margin-top:6px;">
+        <input list="laithFabPartsList" type="text" class="inp lf-part" value="${part}" placeholder="المكان (أساسي، مخدات...)" style="padding:6px 8px;font-size:11px;" />
+        <input type="text" class="inp ltr lf-code" value="${code}" placeholder="الكود (1992)" style="padding:6px 6px;font-size:11px;text-align:center;" />
+        <input type="text" class="inp ltr lf-color" value="${color}" placeholder="اللون (16)" style="padding:6px 6px;font-size:11px;text-align:center;" />
+        <input type="text" class="inp lf-qty" value="${qty}" placeholder="العدد (مثال: 4)" style="padding:6px 6px;font-size:11px;text-align:center;" />
+        <button type="button" class="lf-del-row" title="حذف السطر" style="padding:6px 8px;border-radius:8px;border:1px solid #ef4444;background:#450a0a;color:#fca5a5;font-size:11px;font-weight:bold;cursor:pointer;">✕</button>
+      </div>
+    `;
+  }
+
+  function injectFabricBuilderIntoOrderModal() {
+    const uphInput = document.getElementById('ordNoteUphInput');
+    if (!uphInput || document.getElementById('laithFabricBuilderBox')) return;
+
+    const container = uphInput.closest('.stack-sm');
+    if (!container) return;
+
+    const box = document.createElement('div');
+    box.id = 'laithFabricBuilderBox';
+    box.style.cssText = 'margin-top:10px;padding-top:10px;border-top:1px dashed rgba(251,191,36,0.4);';
+    box.innerHTML = `
+      <datalist id="laithFabPartsList">
+        ${PART_SUGGESTIONS.map(p => `<option value="${p}"></option>`).join('')}
+      </datalist>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <span class="xs bold" style="color:#6ee7b7;">🧵 توزيع أقمشة وألوان التنجيد (كود + لون + عدد):</span>
+        <button type="button" id="laithAddFabRowBtn" class="btn btn-xs btn-emerald">+ إضافة لون / جزء آخر</button>
+      </div>
+      <div id="laithFabRowsHost"></div>
+    `;
+    container.appendChild(box);
+
+    const rowsHost = box.querySelector('#laithFabRowsHost');
+
+    function addRow(data = {}) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = createFabricRowHtml(data).trim();
+      const rowEl = wrap.firstElementChild;
+      rowEl.querySelector('.lf-del-row').onclick = () => rowEl.remove();
+      rowsHost.appendChild(rowEl);
+    }
+
+    box.querySelector('#laithAddFabRowBtn').onclick = () => addRow();
+
+    const editIdEl = document.getElementById('editOrderIdInput');
+    const syncLoad = () => {
+      rowsHost.innerHTML = '';
+      const id = (editIdEl && editIdEl.value.trim()) || '';
+      const all = loadJson(FABRIC_META_KEY, {});
+      const savedRows = id && Array.isArray(all[id]) ? all[id] : [];
+      if (savedRows.length > 0) {
+        savedRows.forEach(r => addRow(r));
+      } else {
+        addRow({ part: 'اللون الأساسي للطقم' });
+      }
+    };
+
+    const modal = document.getElementById('orderModalBackdrop');
+    if (modal) {
+      const obs = new MutationObserver(() => {
+        if (!modal.classList.contains('hidden')) setTimeout(syncLoad, 60);
+      });
+      obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    const form = document.getElementById('orderEditorForm');
+    if (form && !form.dataset.laithFabricV2Hooked) {
+      form.dataset.laithFabricV2Hooked = '1';
+      form.addEventListener('submit', () => {
+        const rowsData = [];
+        const textParts = [];
+
+        rowsHost.querySelectorAll('.laith-fab-row').forEach(r => {
+          const part = (r.querySelector('.lf-part')?.value || '').trim();
+          const code = (r.querySelector('.lf-code')?.value || '').trim();
+          const color = (r.querySelector('.lf-color')?.value || '').trim();
+          const qty = (r.querySelector('.lf-qty')?.value || '').trim();
+          if (!code && !color && !qty) return;
+
+          rowsData.push({ part, code, color, qty });
+          const pieces = [
+            part ? `${part}:` : '',
+            code ? `كود ${code}` : '',
+            color ? `لون ${color}` : '',
+            qty ? `(${qty})` : ''
+          ].filter(Boolean).join(' ');
+          if (pieces) textParts.push(pieces);
+        });
+
+        if (rowsData.length === 0) return;
+
+        const summary = textParts.join(' | ');
+        const curNote = (uphInput.value || '').trim();
+        if (!curNote.includes(summary)) {
+          uphInput.value = curNote ? `${summary} — ${curNote}` : summary;
+        }
+
+        const editId = (editIdEl && editIdEl.value.trim()) || '';
+        const db = (window.LAITH_CORE && window.LAITH_CORE.getDb && window.LAITH_CORE.getDb()) || window.db;
+        const targetId = editId || (db && Array.isArray(db.orders) ? ('ORD-' + (705 + db.orders.length)) : '');
+        if (targetId) {
+          const all = loadJson(FABRIC_META_KEY, {});
+          all[targetId] = rowsData;
+          saveJson(FABRIC_META_KEY, all);
+        }
+      }, true);
+    }
+  }
+
+  setInterval(injectFabricBuilderIntoOrderModal, 700);
+  setTimeout(injectFabricBuilderIntoOrderModal, 300);
 })();
