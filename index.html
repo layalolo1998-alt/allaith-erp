@@ -4205,9 +4205,31 @@
         });
       }
 
-      function boot() {
-        try {
-          loadDb();
+                Object.defineProperty(window, 'db', {
+            get: () => db,
+            set: (val) => { db = val; },
+            configurable: true
+          });
+          window.saveDb = saveDb;
+          window.render = () => {
+            if (!session) return;
+            if (activeView === 'launcher') renderLauncherGrid();
+            else if (activeView === 'admin_hub') renderAdminHub();
+            else if (activeView === 'payroll_holidays') renderPayrollView();
+            else renderWorkspaceView(activeWorkspaceKey);
+          };
+          window.LAITH_CORE = {
+            getDb: () => db,
+            setDb: (val) => { db = val; },
+            getSession: () => session,
+            getActiveView: () => activeView,
+            getActiveWorkspace: () => activeWorkspaceKey,
+            saveDb,
+            render: window.render,
+            navigateTo,
+            showToast,
+            stageLabels: STAGE_LABELS
+          };
           renderEmblemAcrossApp();
           bindAllEvents();
           navigateTo('login');
@@ -4229,7 +4251,7 @@
   <script src="warehouse-bar.js?v=1"></script>
   <script src="admin-tools.js?v=1"></script>
   <script src="order-privacy.js?v=7"></script>
-<script src="rooms-addon.js?v=5"></script>
+  <script src="rooms-addon.js?v=5"></script>
   <script src="sub-items.js?v=6"></script>
 </body>
 </html>
