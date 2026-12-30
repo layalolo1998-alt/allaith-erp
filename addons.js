@@ -1695,26 +1695,17 @@
   attachApprovalDeleteButtons();
 })();
 
-/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (تحديث مباشر لقاعدة البيانات) === */
+/* === اختيار قسمين أو أكثر داخل "تعديل بيانات المادة مباشرة" (اعتماد كلي على قاعدة البيانات السحابية بدون localStorage) === */
 (function () {
   'use strict';
 
-  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
-
-  function loadDeptMap() {
-    try {
-      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
-      return m && typeof m === 'object' ? m : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function saveDeptMap(map) {
-    try {
-      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
-    } catch (_) {}
-  }
+  const CAT_CODE_TO_LABEL = {
+    wood: 'نجارة الطقومة',
+    board: 'نجارة الغرف',
+    upholstery: 'قسم التنجيد',
+    hardware: 'إكسسوارات',
+    general: 'عام'
+  };
 
   function findEditItemModal() {
     const titleEl = Array.from(document.querySelectorAll('h1,h2,h3,h4,div,span,p,label')).find(el =>
@@ -1739,9 +1730,10 @@
     if (!found) return;
     const { modal, sel, nameInp } = found;
 
+    const matId = document.getElementById('emMatIdHidden')?.value || '';
     const itemTitle = (nameInp.value || '').trim();
     const existing = document.getElementById('laithMultiDeptInEditModal');
-    if (existing && existing.dataset.forItem === itemTitle) return;
+    if (existing && existing.dataset.forId === matId && existing.dataset.forItem === itemTitle) return;
     if (existing) existing.remove();
 
     const options = Array.from(sel.options).map(o => ({
@@ -1750,10 +1742,20 @@
     })).filter(o => o.label);
     if (!options.length) return;
 
-    const deptMap = loadDeptMap();
-    const savedDepts = Array.isArray(deptMap[itemTitle]) ? deptMap[itemTitle] : [];
-    const currentSelText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
-    const initialChecked = savedDepts.length ? savedDepts : (currentSelText ? [currentSelText] : []);
+    // القراءة مباشرة من قاعدة البيانات السحابية window.db.inventory فقط
+    const invItem = (window.db && Array.isArray(window.db.inventory))
+      ? window.db.inventory.find(x => x.id === matId || (x.name && x.name.trim() === itemTitle))
+      : null;
+
+    let initialChecked = [];
+    if (invItem && Array.isArray(invItem.departments) && invItem.departments.length > 0) {
+      initialChecked = invItem.departments;
+    } else if (invItem && invItem.category && CAT_CODE_TO_LABEL[invItem.category]) {
+      initialChecked = [CAT_CODE_TO_LABEL[invItem.category]];
+    } else {
+      const currentSelText = (sel.options[sel.selectedIndex]?.textContent || sel.value || '').trim();
+      if (currentSelText) initialChecked = [currentSelText];
+    }
 
     sel.style.display = 'none';
     const selLabel = sel.previousElementSibling;
@@ -1763,6 +1765,7 @@
 
     const box = document.createElement('div');
     box.id = 'laithMultiDeptInEditModal';
+    box.dataset.forId = matId;
     box.dataset.forItem = itemTitle;
     box.style.cssText =
       'width:100%;margin-top:6px;padding:10px;border-radius:10px;background:#090e1a;border:1.5px solid #f59e0b;color:#f8fafc;direction:rtl;box-sizing:border-box;';
@@ -1798,20 +1801,15 @@
         badge.textContent = chosenLabels.length ? `المحدد: ${chosenLabels.join(' + ')}` : 'لم يُحدد قسم';
       }
 
-      const curName = (nameInp.value || '').trim();
-      if (curName) {
-        const m = loadDeptMap();
-        m[curName] = chosenLabels;
-        saveDeptMap(m);
-      }
+      const realVal = firstChecked ? firstChecked.getAttribute('data-dept-val') : 'general';
+      sel.value = realVal;
 
-      if (firstChecked) {
-        const realVal = firstChecked.getAttribute('data-dept-val');
-        if (realVal) sel.value = realVal;
-        const matId = document.getElementById('emMatIdHidden')?.value;
-        if (matId && window.db && Array.isArray(window.db.inventory)) {
-          const invItem = window.db.inventory.find(x => x.id === matId);
-          if (invItem) invItem.category = realVal;
+      const curId = document.getElementById('emMatIdHidden')?.value || matId;
+      if (curId && window.db && Array.isArray(window.db.inventory)) {
+        const target = window.db.inventory.find(x => x.id === curId);
+        if (target) {
+          target.category = realVal;
+          target.departments = chosenLabels.length ? chosenLabels : [CAT_CODE_TO_LABEL[realVal] || 'عام'];
         }
       }
     }
@@ -1840,23 +1838,7 @@
 (function () {
   'use strict';
 
-  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
   const DEPTS = ['نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
-
-  function loadDeptMap() {
-    try {
-      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
-      return m && typeof m === 'object' ? m : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function saveDeptMap(map) {
-    try {
-      localStorage.setItem(ITEM_DEPTS_KEY, JSON.stringify(map));
-    } catch (_) {}
-  }
 
   function findOriginalAddRowControls() {
     const saveBtn = Array.from(document.querySelectorAll('button')).find(b =>
@@ -2002,12 +1984,6 @@
         return;
       }
 
-      const map = loadDeptMap();
-      if (chosenDepts.length > 0) {
-        map[nameVal] = chosenDepts;
-        saveDeptMap(map);
-      }
-
       const orig = findOriginalAddRowControls();
       if (orig) {
         if (orig.nameInp) {
@@ -2041,6 +2017,16 @@
           }
         }
         orig.saveBtn.click();
+
+        setTimeout(() => {
+          if (window.db && Array.isArray(window.db.inventory)) {
+            const added = window.db.inventory.find(x => x && x.name && x.name.trim() === nameVal);
+            if (added && chosenDepts.length > 0) {
+              added.departments = chosenDepts;
+              if (typeof window.saveDb === 'function') window.saveDb();
+            }
+          }
+        }, 120);
       }
 
       closeModal();
@@ -2059,22 +2045,19 @@
   }, true);
 })();
 
-/* === شريط بحث + أزرار تصفية حسب القسم + إجمالي كل مادة (شامل وحدة "دف") + كشف كامل ومفصّل + زر "رصيد الكل" === */
+/* === شريط بحث + أزرار تصفية حسب القسم (من السحابة مباشرة) + إجمالي كل مادة + كشف كامل ومفصّل + زر "رصيد الكل" === */
 (function () {
   'use strict';
 
-  const ITEM_DEPTS_KEY = 'laith_item_departments_map';
   const FILTER_DEPTS = ['الكل', 'نجارة الطقومة', 'نجارة الغرف', 'قسم التنجيد', 'إكسسوارات', 'عام'];
+  const CAT_CODE_TO_LABEL = {
+    wood: 'نجارة الطقومة',
+    board: 'نجارة الغرف',
+    upholstery: 'قسم التنجيد',
+    hardware: 'إكسسوارات',
+    general: 'عام'
+  };
   let activeDeptFilter = 'الكل';
-
-  function loadDeptMap() {
-    try {
-      const m = JSON.parse(localStorage.getItem(ITEM_DEPTS_KEY) || '{}');
-      return m && typeof m === 'object' ? m : {};
-    } catch (_) {
-      return {};
-    }
-  }
 
   function toEnNum(str) {
     const cleaned = String(str || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/,/g, '');
@@ -2113,7 +2096,7 @@
     return cards;
   }
 
-  function parseCardData(card, deptMap) {
+  function parseCardData(card) {
     const text = (card.innerText || card.textContent || '').replace(/\s+/g, ' ').trim();
 
     const isSyp = text.includes('ل.س');
@@ -2143,16 +2126,25 @@
       !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/.test(l)
     ) || 'مادة';
 
-    if (price <= 0 && window.db && Array.isArray(window.db.inventory)) {
+    let depts = [];
+    if (window.db && Array.isArray(window.db.inventory)) {
       const invItem = window.db.inventory.find(m => m && m.name && m.name.trim() === name.trim());
-      if (invItem && Number(invItem.unitPrice) > 0) {
-        price = Number(invItem.unitPrice);
+      if (invItem) {
+        if (price <= 0 && Number(invItem.unitPrice) > 0) {
+          price = Number(invItem.unitPrice);
+        }
+        if (Array.isArray(invItem.departments) && invItem.departments.length > 0) {
+          depts = invItem.departments;
+        } else if (invItem.category && CAT_CODE_TO_LABEL[invItem.category]) {
+          depts = [CAT_CODE_TO_LABEL[invItem.category]];
+        }
       }
     }
 
-    const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
-    const textMatchedDepts = FILTER_DEPTS.slice(1).filter(d => text.includes(d));
-    const depts = savedDepts.length ? savedDepts : (textMatchedDepts.length ? textMatchedDepts : ['عام']);
+    if (!depts.length) {
+      const textMatchedDepts = FILTER_DEPTS.slice(1).filter(d => text.includes(d));
+      depts = textMatchedDepts.length ? textMatchedDepts : ['عام'];
+    }
     const isLow = text.includes('منخفض') || qty <= 2;
 
     return { card, name, qty, unit, price, currency, total: qty * price, depts, isLow };
@@ -2386,8 +2378,7 @@
     const gridParent = firstCard.parentElement;
     if (!gridParent) return;
 
-    const deptMap = loadDeptMap();
-    const allParsed = cards.map(c => parseCardData(c, deptMap));
+    const allParsed = cards.map(c => parseCardData(c));
 
     allParsed.forEach(item => {
       let badge = item.card.querySelector('.laith-item-total-badge');
