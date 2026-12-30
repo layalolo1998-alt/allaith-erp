@@ -641,7 +641,7 @@
   setTimeout(mountHeaderButton, 600);
 })();
 
-/* === زرا تعديل وحذف فواتير الشراء من قسم المشتريات (بدون تعديل index.html) === */
+/* === زرا تعديل وحذف فواتير الشراء من قسم المشتريات مع ضبط رصيد المستودع والمزامنة === */
 (function () {
   'use strict';
 
@@ -655,10 +655,28 @@
     }
   }
 
+  function adjustInventoryStock(db, pur, deltaQty) {
+    if (!db || !Array.isArray(db.inventory) || !deltaQty) return;
+    const mat = db.inventory.find(m =>
+      (pur.matId && m.id === pur.matId) ||
+      (pur.matName && m.name && m.name.trim() === String(pur.matName).trim())
+    );
+    if (!mat) return;
+    const currentQty = Number(mat.qty || 0);
+    mat.qty = Math.max(0, Number((currentQty + deltaQty).toFixed(4)));
+  }
+
+  function persistChanges() {
+    if (typeof window.saveDb === 'function') window.saveDb();
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
+    if (typeof window.render === 'function') window.render();
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+  }
+
   function openEditPurchaseModal(pId) {
     const db = getDb();
     if (!db || !Array.isArray(db.purchases)) return;
-    const pur = db.purchases.find(x => x.id === pId);
+    const pur = db.purchases.find(x => String(x.id) === String(pId));
     if (!pur) return;
 
     const oldModal = document.getElementById('laithEditPurModal');
@@ -667,24 +685,24 @@
     const cur = pur.currency === 'SYP' ? 'SYP' : 'USD';
     const overlay = document.createElement('div');
     overlay.id = 'laithEditPurModal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(3,5,10,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(3,5,10,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;';
 
     overlay.innerHTML = `
       <div class="panel panel-gold stack-sm" style="width:100%;max-width:420px;padding:18px;border-radius:20px;background:#0f131c;border:1.5px solid #f59e0b;">
         <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.2);">
-          <strong style="color:#fcd34d;font-size:15px;">✏️ تعديل فاتورة #${pur.id} — ${pur.matName}</strong>
+          <strong style="color:#fcd34d;font-size:15px;">✏️ تعديل فاتورة #${pur.id} — ${pur.matName || ''}</strong>
           <button type="button" id="lepCloseBtn" class="btn btn-xs btn-ghost">✕</button>
         </div>
 
         <div class="stack-sm">
           <div>
             <label class="lbl">الكمية (${pur.unit || ''}) *</label>
-            <input id="lepQty" type="number" min="0.1" step="any" value="${pur.qty}" class="inp ltr" />
+            <input id="lepQty" type="number" min="0.01" step="any" value="${pur.qty}" class="inp ltr" />
           </div>
           <div style="display:flex;gap:8px;">
             <div style="flex:1;">
               <label class="lbl">سعر الوحدة *</label>
-              <input id="lepPrice" type="number" min="0" step="any" value="${pur.unitPrice}" class="inp ltr" />
+              <input id="lepPrice" type="number" min="0" step="any" value="${pur.unitPrice || 0}" class="inp ltr" />
             </div>
             <div style="width:100px;">
               <label class="lbl">العملة</label>
@@ -720,6 +738,7 @@
     overlay.querySelector('#lepCancelBtn').onclick = close;
 
     overlay.querySelector('#lepSaveBtn').onclick = () => {
+      const oldQty = Number(pur.qty || 0);
       const newQty = Number(overlay.querySelector('#lepQty').value || 0);
       const newPrice = Number(overlay.querySelector('#lepPrice').value || 0);
       const newCur = overlay.querySelector('#lepCur').value === 'SYP' ? 'SYP' : 'USD';
@@ -731,6 +750,9 @@
         return;
       }
 
+      const diffQty = newQty - oldQty;
+      adjustInventoryStock(db, pur, diffQty);
+
       pur.qty = newQty;
       pur.unitPrice = newPrice;
       pur.currency = newCur;
@@ -738,11 +760,16 @@
       pur.supplier = newSup;
       pur.date = newDate;
 
-      if (typeof window.saveDb === 'function') window.saveDb();
-      if (typeof window.render === 'function') window.render();
-      showMsg(`تم تعديل الفاتورة #${pId} وحفظها`);
+      persistChanges();
+      showMsg(`تم تعديل الفاتورة #${pId} وتحديث المستودع`);
       close();
     };
+  }
+
+  function extractPurchaseIdFromCard(card) {
+    const txt = card.textContent || '';
+    const m = txt.match(/#(P-[A-Za-z0-9_-]+)/i) || txt.match(/\b(P-\d+)\b/i);
+    return m ? m[1] : '';
   }
 
   function injectPurchaseActions() {
@@ -755,10 +782,8 @@
     grid.querySelectorAll('.panel').forEach(card => {
       if (card.querySelector('.laith-pur-actions')) return;
 
-      const txt = card.textContent || '';
-      const m = txt.match(/#(P-\d+)/i);
-      if (!m) return;
-      const pId = m[1];
+      const pId = extractPurchaseIdFromCard(card);
+      if (!pId) return;
 
       const bar = document.createElement('div');
       bar.className = 'laith-pur-actions';
@@ -768,24 +793,34 @@
       editBtn.type = 'button';
       editBtn.className = 'btn btn-xs btn-sky';
       editBtn.textContent = '✏️ تعديل';
-      editBtn.onclick = () => openEditPurchaseModal(pId);
+      editBtn.onclick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openEditPurchaseModal(pId);
+      };
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn btn-xs btn-crimson';
       delBtn.textContent = '🗑️ حذف';
-      delBtn.onclick = () => {
+      delBtn.onclick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+
         const db = getDb();
         if (!db || !Array.isArray(db.purchases)) return;
-        const idx = db.purchases.findIndex(x => x.id === pId);
+        const idx = db.purchases.findIndex(x => String(x.id) === String(pId));
         if (idx < 0) return;
 
-        if (!confirm(`هل أنت متأكد من حذف الفاتورة #${pId}؟`)) return;
+        const pur = db.purchases[idx];
+        const label = pur.matName ? ` (${pur.matName} — ${pur.qty} ${pur.unit || ''})` : '';
+        if (!window.confirm(`هل أنت متأكد من حذف الفاتورة #${pId}${label} وتعديل رصيد المستودع؟`)) return;
+
+        adjustInventoryStock(db, pur, -Number(pur.qty || 0));
         db.purchases.splice(idx, 1);
 
-        if (typeof window.saveDb === 'function') window.saveDb();
-        if (typeof window.render === 'function') window.render();
-        showMsg(`تم حذف الفاتورة #${pId}`);
+        persistChanges();
+        showMsg(`تم حذف الفاتورة #${pId} وتحديث رصيد المستودع`);
       };
 
       bar.appendChild(editBtn);
