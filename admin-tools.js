@@ -1272,7 +1272,7 @@
   setTimeout(mountStatementButton, 300);
 })();
 
-/* === فتح نافذة التثبيت المنظمة عند ضغط زر "إضافة للمستودع وتثبيت الفاتورة" === */
+/* === فتح نافذة التثبيت المنظمة عند ضغط زر "إضافة للمستودع وتثبيت الفاتورة" (مع قائمة مواد المستودع) === */
 (function () {
   'use strict';
 
@@ -1393,6 +1393,20 @@
       ? (Array.isArray(matchedMat.depts) ? matchedMat.depts : (matchedMat.dept ? [matchedMat.dept] : []))
       : [];
 
+    const invOptionsHtml = db.inventory
+      .filter(m => m && m.name)
+      .map(m => {
+        const name = String(m.name).trim();
+        const q = Number(m.qty || 0);
+        const u = m.unit || '';
+        const label = `${name} (${q}${u ? ' ' + u : ''})`;
+        const selected = name === prefill.matName ? 'selected' : '';
+        return `<option value="${name.replace(/"/g, '&quot;')}" ${selected}>${label}</option>`;
+      })
+      .join('');
+
+    const hasMatchedInList = Boolean(matchedMat);
+
     const ov = document.createElement('div');
     ov.id = 'laithStructuredPurchaseModal';
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.9);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;font-family:inherit;box-sizing:border-box;';
@@ -1407,7 +1421,11 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
           <div>
             <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">اسم المادة *</label>
-            <input id="lspName" type="text" value="${(prefill.matName || '').replace(/"/g, '&quot;')}" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
+            <select id="lspSelectMat" style="width:100%;padding:9px;border-radius:10px;border:1px solid #f59e0b;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;">
+              ${invOptionsHtml}
+              <option value="__NEW__" ${!hasMatchedInList ? 'selected' : ''}>+ مادة جديدة (إدخال يدوي)</option>
+            </select>
+            <input id="lspCustomName" type="text" value="${!hasMatchedInList ? (prefill.matName || '').replace(/"/g, '&quot;') : ''}" placeholder="اكتب اسم المادة الجديدة..." style="display:${!hasMatchedInList ? 'block' : 'none'};width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;font-family:inherit;" />
           </div>
           <div>
             <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;">وحدة القياس *</label>
@@ -1504,6 +1522,31 @@
       ov.querySelector('#lspCalcTotal').textContent = cur === 'SYP' ? `${tot.toLocaleString('en-US')} ل.س` : `$${tot}`;
     }
 
+    const selMat = ov.querySelector('#lspSelectMat');
+    const customInp = ov.querySelector('#lspCustomName');
+
+    selMat.addEventListener('change', () => {
+      const val = selMat.value;
+      if (val === '__NEW__') {
+        customInp.style.display = 'block';
+        customInp.focus();
+        return;
+      }
+      customInp.style.display = 'none';
+      const found = db.inventory.find(m => m && String(m.name || '').trim() === val);
+      if (found) {
+        if (found.unit) ov.querySelector('#lspUnit').value = found.unit;
+        if (found.unitPrice !== undefined) ov.querySelector('#lspPrice').value = found.unitPrice;
+        if (found.currency) ov.querySelector('#lspCur').value = found.currency;
+        const fDepts = Array.isArray(found.depts) ? found.depts : (found.dept ? [found.dept] : []);
+        ov.querySelectorAll('input[type="checkbox"][data-lsp-dept]').forEach(cb => {
+          cb.checked = fDepts.includes(cb.dataset.lspDept);
+        });
+        refreshDeptUi();
+        refreshTotalUi();
+      }
+    });
+
     ov.querySelectorAll('input[type="checkbox"][data-lsp-dept]').forEach(cb => cb.addEventListener('change', refreshDeptUi));
     ov.querySelector('#lspQty').addEventListener('input', refreshTotalUi);
     ov.querySelector('#lspPrice').addEventListener('input', refreshTotalUi);
@@ -1512,7 +1555,10 @@
     refreshTotalUi();
 
     ov.querySelector('#lspSave').onclick = () => {
-      const matName = (ov.querySelector('#lspName').value || '').trim();
+      const selectedVal = selMat.value;
+      const matName = selectedVal === '__NEW__'
+        ? (customInp.value || '').trim()
+        : String(selectedVal || '').trim();
       const unit = (ov.querySelector('#lspUnit').value || '').trim() || 'قطعة';
       const qty = Number(ov.querySelector('#lspQty').value || 0);
       const unitPrice = Number(ov.querySelector('#lspPrice').value || 0);
@@ -1522,7 +1568,7 @@
       const depts = getChosenDepts();
 
       if (!matName || qty <= 0) {
-        window.alert('يرجى إدخال اسم المادة وكمية صحيحة أكبر من 0.');
+        window.alert('يرجى اختيار أو إدخال اسم المادة وكمية صحيحة أكبر من 0.');
         return;
       }
 
