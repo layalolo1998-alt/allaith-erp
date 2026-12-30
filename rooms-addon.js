@@ -537,3 +537,70 @@
   setInterval(injectFabricBuilderIntoOrderModal, 700);
   setTimeout(injectFabricBuilderIntoOrderModal, 300);
 })();
+/* === مزامنة كل الطلبيات (غرف + طقومة + صالونات + تنجيد) مع جدول المواعيد والطلبات === */
+(function () {
+  'use strict';
+
+  const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
+  const STAGE_AR = {
+    sofa_carpentry: 'نجارة الطقومة',
+    room_carpentry: 'نجارة الغرف',
+    upholstery: 'قسم التنجيد',
+    inv_ready: 'مستودع التجهيز والتسليم',
+    showroom: 'صالة المبيع',
+    delivered: 'تم التسليم للعميل'
+  };
+
+  function loadJson(k, fb) {
+    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
+  }
+  function saveJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  function syncAllOrdersToTracker() {
+    const db = (window.LAITH_CORE && window.LAITH_CORE.getDb && window.LAITH_CORE.getDb()) || window.db;
+    if (!db || !Array.isArray(db.orders)) return;
+
+    const list = loadJson(ORDERS_TRACK_KEY, []);
+    let changed = false;
+
+    db.orders.forEach(o => {
+      if (!o || !o.id) return;
+      const code = String(o.id).toUpperCase();
+      const stageLabel = STAGE_AR[o.stage] || o.stage || 'قيد العمل';
+      const cust = o.customerName || 'زبون';
+      const phone = o.phone || '';
+      const dueDate = o.deliveryDate || '';
+      const notes = (o.deptNotes && (o.deptNotes.upholstery || o.deptNotes.sofa || o.deptNotes.room)) || o.specs || '';
+
+      const idx = list.findIndex(x => String(x.code || '').toUpperCase() === code);
+      if (idx >= 0) {
+        if (list[idx].stage !== stageLabel || (dueDate && list[idx].dueDate !== dueDate) || (cust !== 'زبون' && list[idx].customer !== cust)) {
+          list[idx].stage = stageLabel;
+          if (dueDate) list[idx].dueDate = dueDate;
+          if (cust !== 'زبون') list[idx].customer = cust;
+          if (phone) list[idx].phone = phone;
+          changed = true;
+        }
+      } else {
+        list.unshift({
+          id: 'TRK-' + code,
+          code,
+          customer: cust,
+          phone,
+          dueDate,
+          stage: stageLabel,
+          notes,
+          updatedAt: new Date().toLocaleDateString('en-CA')
+        });
+        changed = true;
+      }
+    });
+
+    if (changed) saveJson(ORDERS_TRACK_KEY, list);
+  }
+
+  setInterval(syncAllOrdersToTracker, 1200);
+  setTimeout(syncAllOrdersToTracker, 500);
+})();
