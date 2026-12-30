@@ -361,6 +361,43 @@
   setTimeout(enhanceCostBreakdowns, 400);
 })();
 
+/* === ترتيب ملاحظات التنجيد والألوان تحت بعض بأسطر واضحة === */
+(function () {
+  'use strict';
+
+  function formatDeptNotesMultiline() {
+    document.querySelectorAll('.dept-notes-strip div').forEach(div => {
+      if (div.dataset.laithMultiline === '1') return;
+      const txt = div.textContent || '';
+      if (!txt.includes('ملاحظة التنجيد:')) return;
+
+      const span = div.querySelector('span');
+      if (!span) return;
+
+      const raw = (span.textContent || '').trim();
+      if (!raw.includes('|') && !raw.includes('—')) {
+        div.dataset.laithMultiline = '1';
+        return;
+      }
+
+      const lines = raw
+        .split(/\s*(?:\||—)\s*/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (lines.length > 1) {
+        span.innerHTML = lines
+          .map(line => `<div style="margin-top:3px;padding-right:8px;border-right:2px solid #10b981;">• ${line}</div>`)
+          .join('');
+      }
+      div.dataset.laithMultiline = '1';
+    });
+  }
+
+  setInterval(formatDeptNotesMultiline, 800);
+  setTimeout(formatDeptNotesMultiline, 400);
+})();
+
 /* === نظام بنود القماش والألوان المتعددة في فورم الطلبية (بدون عدد أمتار) === */
 (function () {
   'use strict';
