@@ -1,4 +1,4 @@
-/* === إضافات قسم نجارة الغرف — نسخة خفيفة ومضغوطة (الموعد + ملاحظة النجار فقط) === */
+/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة مخصومة لحالها (نجارة + تنجيد + إدارة) === */
 (function () {
   'use strict';
 
@@ -267,6 +267,7 @@
   setInterval(scanRoomCards, 1500);
   setTimeout(scanRoomCards, 700);
 })();
+
 /* === تفصيل تكلفة كل مادة مخصومة من المستودع لحالها (نجارة + تنجيد + إدارة) === */
 (function () {
   'use strict';
@@ -285,30 +286,46 @@
     return '$' + (Number.isInteger(num) ? num.toLocaleString('en-US') : num.toFixed(2));
   }
 
+  function findOrderForCard(card, db) {
+    const uploadEl = card.querySelector('[data-order-upload], [data-consume-btn], [data-open-lb], [data-edit-order]');
+    if (uploadEl) {
+      const realId = uploadEl.dataset.orderUpload || uploadEl.dataset.consumeBtn || uploadEl.dataset.openLb || uploadEl.dataset.editOrder;
+      if (realId) {
+        const found = db.orders.find(o => o.id === realId);
+        if (found) return found;
+      }
+    }
+    const txt = (card.textContent || '').replace(/\s+/g, ' ');
+    const m = txt.match(/(ORD-\d+|L\d+)/i);
+    if (m) {
+      const found = db.orders.find(o => o.id && o.id.toUpperCase() === m[1].toUpperCase());
+      if (found) return found;
+    }
+    return null;
+  }
+
   function enhanceCostBreakdowns() {
     const db = getDb();
     if (!db || !Array.isArray(db.orders)) return;
 
-    // تظهر التكلفة المفصلة للإدارة فقط
     const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
     if (session && session.type !== 'admin') return;
 
     document.querySelectorAll('.cost-breakdown-box').forEach(box => {
-      if (box.dataset.laithDetailedCost === '1') return;
-
       const card = box.closest('article, .panel');
       if (!card) return;
 
-      const txt = card.textContent || '';
-      const mId = txt.match(/#?(ORD-\d+|L\d+)/i);
-      if (!mId) return;
-
-      const order = db.orders.find(o => o.id && o.id.toUpperCase() === mId[1].toUpperCase());
+      const order = findOrderForCard(card, db);
       if (!order) return;
 
       const consumed = Array.isArray(order.consumed) ? order.consumed : [];
-      let matsTotal = 0;
+      const extra = Number((order.financials && order.financials.extraCostUsd) || 0);
+      const wage = Number((order.financials && order.financials.wageUsd) || 0);
 
+      const sig = JSON.stringify({ c: consumed, e: extra, w: wage, cur: db.admin?.currency, fx: db.admin?.fxRate });
+      if (box.dataset.laithCostSig === sig) return;
+
+      let matsTotal = 0;
       const rowsHtml = consumed.map(item => {
         const inv = (db.inventory || []).find(m => m.id === item.matId || m.name === item.name);
         const unitPrice = inv ? Number(inv.unitPrice || 0) : Number(item.unitPrice || 0);
@@ -324,13 +341,11 @@
         `;
       }).join('');
 
-      const extra = Number((order.financials && order.financials.extraCostUsd) || 0);
-      const wage = Number((order.financials && order.financials.wageUsd) || 0);
       const grandTotal = Number((matsTotal + extra + wage).toFixed(2));
 
       box.innerHTML = `
-        <div class="bold" style="color:var(--gold-300);margin-bottom:4px;">💰 تفصيل التكلفة (كل مادة لحالها):</div>
-        ${rowsHtml || '<div style="color:#94a3b8;">لا توجد مواد مخصومة بعد</div>'}
+        <div class="bold" style="color:var(--gold-300);margin-bottom:4px;">💰 تفصيل التكلفة:</div>
+        ${rowsHtml || '<div style="color:#94a3b8;">لم تُخصم مواد بعد</div>'}
         ${extra > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed rgba(148,163,184,0.18);"><span>• إضافي / مصاريف أخرى</span><strong style="color:#fbbf24;">${formatMoney(extra)}</strong></div>` : ''}
         <div class="flex-between" style="padding-top:6px;margin-top:4px;border-top:1px solid var(--border-subtle);">
           <span>أجرة الفني: <strong>${formatMoney(wage)}</strong></span>
@@ -338,10 +353,10 @@
         </div>
       `;
 
-      box.dataset.laithDetailedCost = '1';
+      box.dataset.laithCostSig = sig;
     });
   }
 
-  setInterval(enhanceCostBreakdowns, 1000);
-  setTimeout(enhanceCostBreakdowns, 500);
+  setInterval(enhanceCostBreakdowns, 800);
+  setTimeout(enhanceCostBreakdowns, 400);
 })();
