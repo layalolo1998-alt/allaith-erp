@@ -1,4 +1,4 @@
-/* === أدوات الإدارة العامة المستقلة (جدول مواعيد تلقائي + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
+/* === أدوات الإدارة العامة المستقلة + تعديل وحذف فواتير الشراء مع ضبط المستودع والمزامنة === */
 (function () {
   'use strict';
 
@@ -641,72 +641,120 @@
   setTimeout(mountHeaderButton, 600);
 })();
 
-/* === زرا تعديل وحذف فواتير الشراء من قسم المشتريات مع ضبط رصيد المستودع والمزامنة === */
+/* === إصلاح أزرار تعديل وحذف فواتير الشراء وربطها بالمستودع والمزامنة === */
 (function () {
   'use strict';
 
-  function getDb() {
-    return (window.LAITH_CORE && window.LAITH_CORE.getDb && window.LAITH_CORE.getDb()) || window.db || null;
+  function findDbObject() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.purchases)) return d;
+    }
+    if (window.db && Array.isArray(window.db.purchases)) {
+      return window.db;
+    }
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.includes('"purchases"')) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.purchases)) {
+          parsed._storageKey = k;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveDbSafe(db) {
+    if (!db) return;
+    try {
+      if (typeof window.saveDb === 'function') window.saveDb();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
+      if (db._storageKey) {
+        const clone = Object.assign({}, db);
+        delete clone._storageKey;
+        localStorage.setItem(db._storageKey, JSON.stringify(clone));
+      }
+      if (typeof window.render === 'function') window.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+    } catch (_) {}
   }
 
   function showMsg(txt) {
     if (window.LAITH_CORE && typeof window.LAITH_CORE.showToast === 'function') {
       window.LAITH_CORE.showToast(txt);
+    } else {
+      try { console.log('[LAITH]', txt); } catch (_) {}
     }
   }
 
-  function adjustInventoryStock(db, pur, deltaQty) {
-    if (!db || !Array.isArray(db.inventory) || !deltaQty) return;
-    const mat = db.inventory.find(m =>
-      (pur.matId && m.id === pur.matId) ||
-      (pur.matName && m.name && m.name.trim() === String(pur.matName).trim())
+  function adjustStock(db, pur, delta) {
+    if (!db || !Array.isArray(db.inventory) || !pur || !delta) return;
+    const targetName = String(pur.matName || pur.name || '').trim();
+    const mat = db.inventory.find(item =>
+      (pur.matId && item && item.id === pur.matId) ||
+      (targetName && item && String(item.name || '').trim() === targetName)
     );
     if (!mat) return;
-    const currentQty = Number(mat.qty || 0);
-    mat.qty = Math.max(0, Number((currentQty + deltaQty).toFixed(4)));
+    const curQty = Number(mat.qty || 0);
+    mat.qty = Math.max(0, Number((curQty + delta).toFixed(4)));
   }
 
-  function persistChanges() {
-    if (typeof window.saveDb === 'function') window.saveDb();
-    if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
-    if (typeof window.render === 'function') window.render();
-    if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+  function resolvePurchase(db, pId, fallbackIndex) {
+    if (!db || !Array.isArray(db.purchases)) return { pur: null, idx: -1 };
+    if (pId) {
+      const cleanId = String(pId).replace(/^#+/, '').trim();
+      const idx = db.purchases.findIndex(x =>
+        x && (String(x.id).toLowerCase() === cleanId.toLowerCase() ||
+              String(x.id).toLowerCase() === ('p-' + cleanId).toLowerCase())
+      );
+      if (idx >= 0) return { pur: db.purchases[idx], idx };
+    }
+    if (typeof fallbackIndex === 'number' && fallbackIndex >= 0 && fallbackIndex < db.purchases.length) {
+      return { pur: db.purchases[fallbackIndex], idx: fallbackIndex };
+    }
+    return { pur: null, idx: -1 };
   }
 
-  function openEditPurchaseModal(pId) {
-    const db = getDb();
-    if (!db || !Array.isArray(db.purchases)) return;
-    const pur = db.purchases.find(x => String(x.id) === String(pId));
-    if (!pur) return;
+  function openEditModal(pId, fallbackIndex) {
+    const db = findDbObject();
+    const { pur } = resolvePurchase(db, pId, fallbackIndex);
+    if (!pur) {
+      showMsg('تعذر العثور على بيانات الفاتورة');
+      return;
+    }
 
-    const oldModal = document.getElementById('laithEditPurModal');
-    if (oldModal) oldModal.remove();
+    const old = document.getElementById('laithEditPurModal');
+    if (old) old.remove();
 
     const cur = pur.currency === 'SYP' ? 'SYP' : 'USD';
-    const overlay = document.createElement('div');
-    overlay.id = 'laithEditPurModal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(3,5,10,0.85);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;';
+    const ov = document.createElement('div');
+    ov.id = 'laithEditPurModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;';
 
-    overlay.innerHTML = `
-      <div class="panel panel-gold stack-sm" style="width:100%;max-width:420px;padding:18px;border-radius:20px;background:#0f131c;border:1.5px solid #f59e0b;">
-        <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.2);">
+    ov.innerHTML = `
+      <div style="width:100%;max-width:420px;padding:18px;border-radius:18px;background:#0f131c;border:1.5px solid #f59e0b;color:#f8fafc;box-sizing:border-box;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid rgba(148,163,184,0.2);">
           <strong style="color:#fcd34d;font-size:15px;">✏️ تعديل فاتورة #${pur.id} — ${pur.matName || ''}</strong>
-          <button type="button" id="lepCloseBtn" class="btn btn-xs btn-ghost">✕</button>
+          <button type="button" id="lepClose" style="background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:4px 10px;cursor:pointer;">✕</button>
         </div>
-
-        <div class="stack-sm">
+        <div style="display:flex;flex-direction:column;gap:10px;">
           <div>
-            <label class="lbl">الكمية (${pur.unit || ''}) *</label>
-            <input id="lepQty" type="number" min="0.01" step="any" value="${pur.qty}" class="inp ltr" />
+            <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">الكمية (${pur.unit || ''}) *</label>
+            <input id="lepQty" type="number" step="any" value="${pur.qty}" style="width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
           </div>
           <div style="display:flex;gap:8px;">
             <div style="flex:1;">
-              <label class="lbl">سعر الوحدة *</label>
-              <input id="lepPrice" type="number" min="0" step="any" value="${pur.unitPrice || 0}" class="inp ltr" />
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">سعر الوحدة *</label>
+              <input id="lepPrice" type="number" step="any" value="${pur.unitPrice || 0}" style="width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
             </div>
-            <div style="width:100px;">
-              <label class="lbl">العملة</label>
-              <select id="lepCur" class="sel">
+            <div style="width:105px;">
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">العملة</label>
+              <select id="lepCur" style="width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
                 <option value="USD" ${cur === 'USD' ? 'selected' : ''}>$ USD</option>
                 <option value="SYP" ${cur === 'SYP' ? 'selected' : ''}>ل.س</option>
               </select>
@@ -714,45 +762,42 @@
           </div>
           <div style="display:flex;gap:8px;">
             <div style="flex:1;">
-              <label class="lbl">المورد</label>
-              <input id="lepSupplier" type="text" value="${pur.supplier || ''}" class="inp" />
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">المورد</label>
+              <input id="lepSup" type="text" value="${pur.supplier || ''}" style="width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
             </div>
-            <div style="width:145px;">
-              <label class="lbl">التاريخ</label>
-              <input id="lepDate" type="date" value="${pur.date || ''}" class="inp ltr" />
+            <div style="width:140px;">
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">التاريخ</label>
+              <input id="lepDate" type="date" value="${pur.date || ''}" style="width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;box-sizing:border-box;" />
             </div>
           </div>
         </div>
-
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-          <button type="button" id="lepCancelBtn" class="btn btn-xs btn-ghost">إلغاء</button>
-          <button type="button" id="lepSaveBtn" class="btn btn-sm btn-gold">💾 حفظ التعديل</button>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" id="lepCancel" style="padding:8px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">إلغاء</button>
+          <button type="button" id="lepSave" style="padding:8px 14px;border-radius:8px;border:none;background:#f59e0b;color:#020617;font-weight:bold;cursor:pointer;">💾 حفظ التعديل</button>
         </div>
       </div>
     `;
 
-    document.body.appendChild(overlay);
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.querySelector('#lepClose').onclick = close;
+    ov.querySelector('#lepCancel').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
 
-    const close = () => overlay.remove();
-    overlay.querySelector('#lepCloseBtn').onclick = close;
-    overlay.querySelector('#lepCancelBtn').onclick = close;
-
-    overlay.querySelector('#lepSaveBtn').onclick = () => {
+    ov.querySelector('#lepSave').onclick = () => {
       const oldQty = Number(pur.qty || 0);
-      const newQty = Number(overlay.querySelector('#lepQty').value || 0);
-      const newPrice = Number(overlay.querySelector('#lepPrice').value || 0);
-      const newCur = overlay.querySelector('#lepCur').value === 'SYP' ? 'SYP' : 'USD';
-      const newSup = overlay.querySelector('#lepSupplier').value.trim();
-      const newDate = overlay.querySelector('#lepDate').value || pur.date;
+      const newQty = Number(ov.querySelector('#lepQty').value || 0);
+      const newPrice = Number(ov.querySelector('#lepPrice').value || 0);
+      const newCur = ov.querySelector('#lepCur').value === 'SYP' ? 'SYP' : 'USD';
+      const newSup = ov.querySelector('#lepSup').value.trim();
+      const newDate = ov.querySelector('#lepDate').value || pur.date;
 
       if (newQty <= 0) {
         showMsg('أدخل كمية صحيحة أكبر من 0');
         return;
       }
 
-      const diffQty = newQty - oldQty;
-      adjustInventoryStock(db, pur, diffQty);
-
+      adjustStock(db, pur, newQty - oldQty);
       pur.qty = newQty;
       pur.unitPrice = newPrice;
       pur.currency = newCur;
@@ -760,75 +805,104 @@
       pur.supplier = newSup;
       pur.date = newDate;
 
-      persistChanges();
-      showMsg(`تم تعديل الفاتورة #${pId} وتحديث المستودع`);
+      saveDbSafe(db);
+      showMsg(`تم تعديل الفاتورة #${pur.id}`);
       close();
     };
   }
 
-  function extractPurchaseIdFromCard(card) {
-    const txt = card.textContent || '';
-    const m = txt.match(/#(P-[A-Za-z0-9_-]+)/i) || txt.match(/\b(P-\d+)\b/i);
-    return m ? m[1] : '';
+  function deletePurchaseById(pId, fallbackIndex) {
+    const db = findDbObject();
+    const { pur, idx } = resolvePurchase(db, pId, fallbackIndex);
+    if (!pur || idx < 0) {
+      showMsg('تعذر العثور على الفاتورة لحذفها');
+      return;
+    }
+
+    const info = pur.matName ? ` (${pur.matName} — ${pur.qty} ${pur.unit || ''})` : '';
+    if (!window.confirm(`هل أنت متأكد من حذف الفاتورة #${pur.id}${info} وتعديل رصيد المستودع؟`)) return;
+
+    adjustStock(db, pur, -Number(pur.qty || 0));
+    db.purchases.splice(idx, 1);
+    saveDbSafe(db);
+    showMsg(`تم حذف الفاتورة #${pur.id}`);
   }
 
-  function injectPurchaseActions() {
+  function extractId(txt) {
+    const m = String(txt || '').match(/P-[A-Za-z0-9_-]+/i);
+    return m ? m[0] : '';
+  }
+
+  function attachDirectHandlers() {
     const grid = document.getElementById('purchasesHistoryGrid');
     if (!grid) return;
 
-    const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
-    if (session && session.type !== 'admin') return;
+    const cards = Array.from(grid.children).filter(el => el && el.nodeType === 1);
+    cards.forEach((card, index) => {
+      const pId = extractId(card.textContent || '');
+      card.dataset.laithPurId = pId;
+      card.dataset.laithPurIdx = String(index);
 
-    grid.querySelectorAll('.panel').forEach(card => {
-      if (card.querySelector('.laith-pur-actions')) return;
+      let bar = card.querySelector('.laith-pur-actions');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'laith-pur-actions';
+        bar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;position:relative;z-index:5;';
 
-      const pId = extractPurchaseIdFromCard(card);
-      if (!pId) return;
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-xs btn-sky laith-edit-pur-btn';
+        editBtn.textContent = '✏️ تعديل';
+        editBtn.style.cssText = 'pointer-events:auto;cursor:pointer;';
 
-      const bar = document.createElement('div');
-      bar.className = 'laith-pur-actions';
-      bar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-xs btn-crimson laith-del-pur-btn';
+        delBtn.textContent = '🗑️ حذف';
+        delBtn.style.cssText = 'pointer-events:auto;cursor:pointer;';
 
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'btn btn-xs btn-sky';
-      editBtn.textContent = '✏️ تعديل';
-      editBtn.onclick = (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openEditPurchaseModal(pId);
-      };
+        editBtn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          openEditModal(card.dataset.laithPurId, Number(card.dataset.laithPurIdx));
+        }, true);
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-xs btn-crimson';
-      delBtn.textContent = '🗑️ حذف';
-      delBtn.onclick = (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
+        delBtn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          deletePurchaseById(card.dataset.laithPurId, Number(card.dataset.laithPurIdx));
+        }, true);
 
-        const db = getDb();
-        if (!db || !Array.isArray(db.purchases)) return;
-        const idx = db.purchases.findIndex(x => String(x.id) === String(pId));
-        if (idx < 0) return;
-
-        const pur = db.purchases[idx];
-        const label = pur.matName ? ` (${pur.matName} — ${pur.qty} ${pur.unit || ''})` : '';
-        if (!window.confirm(`هل أنت متأكد من حذف الفاتورة #${pId}${label} وتعديل رصيد المستودع؟`)) return;
-
-        adjustInventoryStock(db, pur, -Number(pur.qty || 0));
-        db.purchases.splice(idx, 1);
-
-        persistChanges();
-        showMsg(`تم حذف الفاتورة #${pId} وتحديث رصيد المستودع`);
-      };
-
-      bar.appendChild(editBtn);
-      bar.appendChild(delBtn);
-      card.appendChild(bar);
+        bar.appendChild(editBtn);
+        bar.appendChild(delBtn);
+        card.appendChild(bar);
+      }
     });
   }
 
-  setInterval(injectPurchaseActions, 800);
-  setTimeout(injectPurchaseActions, 400);
+  document.addEventListener('click', e => {
+    const target = e.target && e.target.closest ? e.target : null;
+    if (!target) return;
+    const card = target.closest('#purchasesHistoryGrid > div');
+    if (!card) return;
+
+    const btn = target.closest('button');
+    if (!btn) return;
+    const label = (btn.textContent || '').trim();
+    const pId = card.dataset.laithPurId || extractId(card.textContent || '');
+    const idx = Number(card.dataset.laithPurIdx || -1);
+
+    if (label.includes('حذف')) {
+      e.preventDefault();
+      e.stopPropagation();
+      deletePurchaseById(pId, idx);
+    } else if (label.includes('تعديل')) {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditModal(pId, idx);
+    }
+  }, true);
+
+  setInterval(attachDirectHandlers, 800);
+  setTimeout(attachDirectHandlers, 300);
 })();
