@@ -1637,7 +1637,6 @@
       <button id="downloadHtmlCopyBtn" type="button" class="btn btn-gold" style="width:100%;">⬇️ تحميل نسخة التطبيق (HTML)</button>
     </div>
   </div>
-
   <script>
     (function () {
       'use strict';
@@ -3421,7 +3420,6 @@
           : draftOrderMedia.map((m, i) => `<div style="position:relative;height:68px;border-radius:10px;overflow:hidden;border:1px solid #fbbf24;background:#080b11;">${m.type === 'video' ? `<video src="${m.url}" style="width:100%;height:100%;object-fit:cover;" muted></video>` : `<img src="${m.url}" style="width:100%;height:100%;object-fit:cover;" />`}<button type="button" data-rm-draft="${i}" style="position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:999px;background:#e11d48;color:#fff;border:none;font-size:11px;font-weight:900;cursor:pointer;">✕</button></div>`).join('');
       }
 
-      // ✅ رفع دقة ضغط صور الطلبيات والمرفقات (1400px / 0.85)
       function readUploadedFiles(fileList, done) {
         const files = Array.from(fileList || []);
         if (files.length === 0) return;
@@ -3448,7 +3446,6 @@
         document.getElementById('lightboxBackdrop').classList.remove('hidden');
       }
 
-      // ✅ حصر زر حذف الملف بالإدارة فقط
       function renderLightboxContent() {
         const o = db.orders.find(x => x.id === lightboxContext.orderId);
         if (!o) return;
@@ -3538,7 +3535,6 @@
           a.download = 'index.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
         });
 
-        // ✅ رفع صورة القسم بدقة عالية (1000px / 0.85) عبر Storage
         document.getElementById('posterPhotoPickerInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
           if (file && pendingPosterPhotoKey) {
@@ -3634,7 +3630,6 @@
           if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
         });
 
-        // ✅ حصر حذف المادة بالإدارة مع تأكيد
         document.getElementById('deleteMatInModalBtn').addEventListener('click', () => {
           if (!isAdminUser()) { showToast('الحذف متاح للإدارة فقط'); return; }
           if (!confirm('هل أنت متأكد من حذف هذه المادة نهائياً؟')) return;
@@ -3643,7 +3638,6 @@
           if (activeView === 'workspace') renderWorkspaceView(activeWorkspaceKey);
         });
 
-        // Quick Worker Edit Modal
         document.getElementById('closeQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('quickWorkerEditForm').addEventListener('submit', (e) => {
@@ -3662,7 +3656,6 @@
           showToast(`تم تعديل بيانات العامل ${w.name} بنجاح`);
         });
 
-        // Quick Advance Modal
         document.getElementById('closeQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('cancelQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('quickAdvanceForm').addEventListener('submit', (e) => {
@@ -3768,7 +3761,6 @@
             return;
           }
 
-          // ✅ حصر التراجع عن خصم مادة بالإدارة مع تأكيد
           const undoCBtn = e.target.closest('[data-undo-consumed]');
           if (undoCBtn) {
             if (!isAdminUser()) { showToast('التراجع عن خصم المواد متاح للإدارة فقط'); return; }
@@ -4196,7 +4188,6 @@
           e.target.value = '';
         });
 
-        // ✅ حصر حذف الملف في العارض بالإدارة مع رسالة تأكيد
         document.getElementById('lbDeleteItemBtn').addEventListener('click', () => {
           if (!isAdminUser()) { showToast('حذف الملفات متاح للإدارة فقط'); return; }
           if (!confirm('هل أنت متأكد من حذف هذا الملف نهائياً؟')) return;
@@ -4205,7 +4196,12 @@
         });
       }
 
-                Object.defineProperty(window, 'db', {
+      function boot() {
+        try {
+          loadDb();
+
+          // === جسر دائم للملفات الخارجية (لا حاجة لتعديل index.html مستقبلاً) ===
+          Object.defineProperty(window, 'db', {
             get: () => db,
             set: (val) => { db = val; },
             configurable: true
@@ -4230,6 +4226,8 @@
             showToast,
             stageLabels: STAGE_LABELS
           };
+          // === نهاية الجسر ===
+
           renderEmblemAcrossApp();
           bindAllEvents();
           navigateTo('login');
