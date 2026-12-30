@@ -1,4 +1,4 @@
-/* === إضافات قسم نجارة الغرف + تفصيل تكلفة كل مادة + بنود القماش المتعددة + مزامنة كل الطلبيات (L1/L2) === */
+/* === إضافات كل الأقسام (موعد التسليم + إشعارات) + تفصيل تكلفة كل مادة + بنود القماش المتعددة + مزامنة كل الطلبيات (L1/L2) === */
 (function () {
   'use strict';
 
@@ -16,9 +16,8 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
 
-  function isRoomsSection() {
-    const t = (document.body.innerText || '');
-    return t.includes('نجارة غرف ونجارة عامة') || t.includes('غرفة نوم');
+  function isOrdersPage() {
+    return document.querySelectorAll('article, .panel').length > 0;
   }
 
   function mapToSeqId(rawCode) {
@@ -34,7 +33,18 @@
     if (mSeq) return mSeq[1].toUpperCase();
     const mOrd = txt.match(/ORD-\d+#?/i);
     if (mOrd) return mapToSeqId(mOrd[0]);
-    return 'ROOM-' + Math.abs((txt.slice(0, 40).split('').reduce((a, b) => ((a << 5) - a) + b.charCodeAt(0), 0)));
+    return 'ITEM-' + Math.abs((txt.slice(0, 40).split('').reduce((a, b) => ((a << 5) - a) + b.charCodeAt(0), 0)));
+  }
+
+  function detectStageFromCard(card) {
+    const t = (card.textContent || '');
+    if (t.includes('نجارة غرف') || t.includes('غرفة نوم')) return 'نجارة الغرف';
+    if (t.includes('نجارة الطقومة')) return 'نجارة الطقومة';
+    if (t.includes('قسم التنجيد') || t.includes('التنجيد')) return 'قسم التنجيد';
+    if (t.includes('مستودع التجهيز')) return 'مستودع التجهيز والتسليم';
+    if (t.includes('صالة المبيع') || t.includes('صالة المعمل')) return 'صالة المبيع';
+    if (t.includes('تم التسليم')) return 'تم التسليم للعميل';
+    return 'قيد العمل';
   }
 
   function extractCustomerName(card) {
@@ -53,7 +63,7 @@
     }
 
     const skip = [
-      'غرفة نوم', 'تفصيل على الطلب', 'الإجمالي', 'ملاحظة', 'قيد العمل',
+      'غرفة نوم', 'طقم سبور', 'طقم زاوية', 'صالون ملكي', 'تفصيل على الطلب', 'الإجمالي', 'ملاحظة', 'قيد العمل',
       'الإنجاز', 'خصم مواد', 'خاص بالإدارة', 'متابعة قطع', 'موعد التسليم',
       'لا يوجد رقم', 'تعديل', 'واتساب', 'أجرة الفني', 'الخشب', 'الإسفنج',
       'تفصيل التكلفة', 'لامايكا', 'تم التسليم', 'حذف من الورشة', 'إرجاع للقسم',
@@ -82,7 +92,7 @@
     return m ? m[0] : '';
   }
 
-  function syncOrderToAdmin(code, customer, phone, dueDate, noteText) {
+  function syncOrderToAdmin(code, customer, phone, dueDate, noteText, stageLabel) {
     const cleanCode = mapToSeqId(code);
     let list = loadJson(ORDERS_TRACK_KEY, []);
 
@@ -105,7 +115,7 @@
       if (phone && !list[idx].phone) list[idx].phone = phone;
       if (dueDate !== undefined && dueDate !== '') list[idx].dueDate = dueDate;
       if (noteText) list[idx].notes = noteText;
-      list[idx].stage = list[idx].stage || 'نجارة الغرف';
+      if (stageLabel) list[idx].stage = stageLabel;
       list[idx].updatedAt = new Date().toLocaleDateString('en-CA');
     } else {
       list.unshift({
@@ -114,7 +124,7 @@
         customer: isGoodName ? customer : 'زبون',
         phone: phone || '',
         dueDate: dueDate || '',
-        stage: 'نجارة الغرف',
+        stage: stageLabel || 'قيد العمل',
         notes: noteText || '',
         updatedAt: new Date().toLocaleDateString('en-CA')
       });
@@ -131,12 +141,13 @@
     return Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   }
 
-  function enhanceRoomCard(card) {
+  function enhanceOrderCard(card) {
     if (card.querySelector('.laith-room-addon-box')) return;
 
     const code = getOrderCodeFromCard(card);
     const customer = extractCustomerName(card);
     const phone = extractPhone(card);
+    const stageLabel = detectStageFromCard(card);
 
     const allData = loadJson(ROOM_DATA_KEY, {});
     if (!allData[code]) {
@@ -149,7 +160,7 @@
       state.dueDate = tracked.dueDate;
     }
 
-    syncOrderToAdmin(code, customer, phone, state.dueDate || '');
+    syncOrderToAdmin(code, customer, phone, state.dueDate || '', '', stageLabel);
 
     const box = document.createElement('div');
     box.className = 'laith-room-addon-box';
@@ -165,17 +176,21 @@
       </div>
 
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-        <input type="text" class="lr-note-inp" placeholder="ملاحظة النجار / طلب نقص للإدارة..." style="flex:1;min-width:150px;padding:6px 8px;border-radius:7px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;font-size:11px;" />
+        <input type="text" class="lr-note-inp" placeholder="ملاحظة الفني / طلب نقص للإدارة..." style="flex:1;min-width:150px;padding:6px 8px;border-radius:7px;border:1px solid #334155;background:#0b1220;color:#fff;font-family:inherit;font-size:11px;" />
         <button type="button" class="lr-send-btn" style="padding:6px 10px;border-radius:7px;border:none;background:#22c55e;color:#020617;font-weight:bold;font-size:11px;cursor:pointer;white-space:nowrap;">📩 إشعار + واتساب</button>
       </div>
       <div class="lr-msg" style="margin-top:4px;font-size:10px;color:#34d399;"></div>
     `;
 
     const deliverBtn = Array.from(card.querySelectorAll('button')).find(b =>
-      (b.textContent || '').includes('تم التسليم للعميل') || (b.textContent || '').includes('حذف من الورشة')
+      (b.textContent || '').includes('تم التسليم للعميل') ||
+      (b.textContent || '').includes('حذف من الورشة') ||
+      (b.textContent || '').includes('التفاصيل ونقل القسم')
     );
-    if (deliverBtn && deliverBtn.parentElement && deliverBtn.parentElement.parentElement) {
+    if (deliverBtn && deliverBtn.parentElement && deliverBtn.parentElement !== card) {
       deliverBtn.parentElement.parentElement.insertBefore(box, deliverBtn.parentElement);
+    } else if (deliverBtn && deliverBtn.parentElement === card) {
+      card.insertBefore(box, deliverBtn);
     } else {
       card.appendChild(box);
     }
@@ -207,7 +222,7 @@
       state.dueDate = e.target.value;
       allData[code] = state;
       saveJson(ROOM_DATA_KEY, allData);
-      syncOrderToAdmin(code, customer, phone, state.dueDate);
+      syncOrderToAdmin(code, customer, phone, state.dueDate, '', stageLabel);
       updateDueBadge();
     });
 
@@ -219,10 +234,10 @@
       logs.unshift({ order: code, note, time: new Date().toLocaleString('ar-SY') });
       saveJson(TECH_NOTES_KEY, logs.slice(0, 100));
 
-      syncOrderToAdmin(code, customer, phone, state.dueDate, note);
+      syncOrderToAdmin(code, customer, phone, state.dueDate, note, stageLabel);
 
       const waText = [
-        `🔔 *إشعار من قسم نجارة الغرف — طلبية ${code}*`,
+        `🔔 *إشعار من ${stageLabel} — طلبية ${code}*`,
         state.dueDate ? `• موعد التسليم: ${state.dueDate}` : '',
         `• الملاحظة / الطلب: *${note}*`
       ].filter(Boolean).join('\n');
@@ -239,7 +254,7 @@
       if (txt.includes('تم التسليم للعميل') && !btn.dataset.laithConfirmed) {
         btn.dataset.laithConfirmed = '1';
         btn.addEventListener('click', function (e) {
-          if (!window.confirm('هل أنت متأكد من تسليم هذه الغرفة للعميل وإغلاقها؟')) {
+          if (!window.confirm('هل أنت متأكد من تسليم هذه الطلبية للعميل وإغلاقها؟')) {
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
@@ -249,23 +264,26 @@
     });
   }
 
-  function scanRoomCards() {
-    if (!isRoomsSection()) return;
+  function scanAllOrderCards() {
+    if (!isOrdersPage()) return;
     protectDeliverButtons();
 
-    const candidates = Array.from(document.querySelectorAll('div')).filter(el => {
+    // يدعم كل بطاقات الطلبيات في كل الأقسام (غرف نوم، طقومة سبور، صالونات، تنجيد، إدارة)
+    const candidates = Array.from(document.querySelectorAll('article.panel, div.panel')).filter(el => {
       const t = (el.textContent || '');
-      return (t.includes('ORD-') || /\bL\d+\b/.test(t)) && t.includes('غرفة نوم') && el.children.length >= 2 && t.length > 80 && t.length < 1800;
+      const hasOrderCode = t.includes('ORD-') || /\bL\d+\b/i.test(t);
+      const isOrderCard = t.includes('تفصيل التكلفة') || t.includes('صور ورسومات') || t.includes('التفاصيل ونقل القسم') || t.includes('خصم مواد من المستودع');
+      return hasOrderCode && isOrderCard && t.length > 80 && t.length < 2400;
     });
 
     candidates.forEach(card => {
       if (card.parentElement && candidates.includes(card.parentElement)) return;
-      enhanceRoomCard(card);
+      enhanceOrderCard(card);
     });
   }
 
-  setInterval(scanRoomCards, 1500);
-  setTimeout(scanRoomCards, 700);
+  setInterval(scanAllOrderCards, 1500);
+  setTimeout(scanAllOrderCards, 700);
 })();
 
 /* === تفصيل تكلفة كل مادة مخصومة من المستودع لحالها (نجارة + تنجيد + إدارة) === */
