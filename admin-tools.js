@@ -1576,6 +1576,9 @@
       }
 
       let mat = db.inventory.find(m => m && String(m.name || '').trim() === matName);
+      const primaryDept = depts[0] || 'عام';
+      const finalDepts = depts.length ? depts : ['عام'];
+
       if (!mat) {
         mat = {
           id: 'MAT-' + Date.now().toString(36),
@@ -1584,8 +1587,14 @@
           qty: 0,
           unitPrice,
           currency,
-          depts,
-          dept: depts[0] || ''
+          depts: finalDepts,
+          dept: primaryDept,
+          departments: finalDepts,
+          department: primaryDept,
+          section: primaryDept,
+          sections: finalDepts,
+          category: primaryDept,
+          categories: finalDepts
         };
         db.inventory.push(mat);
       } else {
@@ -1593,8 +1602,14 @@
         mat.unitPrice = unitPrice;
         mat.currency = currency;
         if (depts.length) {
-          mat.depts = depts;
-          mat.dept = depts[0];
+          mat.depts = finalDepts;
+          mat.dept = primaryDept;
+          mat.departments = finalDepts;
+          mat.department = primaryDept;
+          mat.section = primaryDept;
+          mat.sections = finalDepts;
+          mat.category = primaryDept;
+          mat.categories = finalDepts;
         }
       }
 
@@ -1613,8 +1628,14 @@
         total,
         supplier,
         date,
-        depts,
-        dept: depts[0] || ''
+        depts: finalDepts,
+        dept: primaryDept,
+        departments: finalDepts,
+        department: primaryDept,
+        section: primaryDept,
+        sections: finalDepts,
+        category: primaryDept,
+        categories: finalDepts
       });
 
       saveDb(db);
