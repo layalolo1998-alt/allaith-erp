@@ -113,10 +113,13 @@
       }
 
       if (p.db && typeof p.db === 'object' && Array.isArray(p.db.orders)) {
-        const nextDb = JSON.stringify(p.db);
-        if (origGetItem.call(localStorage, DB_KEY) !== nextDb) {
-          origSetItem.call(localStorage, DB_KEY, nextDb);
-          changed = true;
+        const hasCloudData = p.db.orders.length > 0 || (Array.isArray(p.db.purchases) && p.db.purchases.length > 0);
+        if (hasCloudData) {
+          const nextDb = JSON.stringify(p.db);
+          if (origGetItem.call(localStorage, DB_KEY) !== nextDb) {
+            origSetItem.call(localStorage, DB_KEY, nextDb);
+            changed = true;
+          }
         }
       }
 
