@@ -1,4 +1,4 @@
-/* === نظام القطع الفرعية المتكامل — مرتبط مباشرة بـ db.orders و saveDb() في index.html === */
+/* === نظام القطع الفرعية المتكامل (مرتبط بجدول المتابعة والمواعيد بدون تكرار عشوائي في db.orders) === */
 (function () {
   'use strict';
 
@@ -6,13 +6,6 @@
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
-
-  const DEPT_STAGE_MAP = {
-    'قسم التنجيد': 'upholstery',
-    'نجارة الطقومة': 'sofa_carpentry',
-    'نجارة غرف ونجارة عامة': 'room_carpentry',
-    'دهان / بخ': 'painting'
-  };
 
   function loadJson(k, fb) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
@@ -22,7 +15,6 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
 
-  /* === التحقق الدقيق من حساب المدير العام (من الجلسة الحقيقية فقط) === */
   function isAdmin() {
     const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
     if (session) return session.type === 'admin';
@@ -30,7 +22,6 @@
     return !!(badge && (badge.textContent || '').includes('👑'));
   }
 
-  /* === إخفاء أزرار الإدارة والقطع المحوّلة فوراً عن العمال === */
   function hideAdminButtonsForWorkers() {
     const admin = isAdmin();
     document.querySelectorAll('button').forEach(b => {
@@ -58,73 +49,6 @@
       return found.customer;
     }
     return 'زبون';
-  }
-
-  function pushToNativeDbOrder(subItem) {
-    try {
-      if (typeof window.db === 'undefined' || !window.db || !Array.isArray(window.db.orders)) {
-        return false;
-      }
-
-      const stage = DEPT_STAGE_MAP[subItem.dept] || 'upholstery';
-      const custName = subItem.customerName && subItem.customerName !== 'زبون'
-        ? subItem.customerName
-        : getCustomerNameForParent(subItem.parentCode);
-
-      const existingIdx = window.db.orders.findIndex(o => o.id === subItem.subCode);
-
-      const orderObj = {
-        id: subItem.subCode,
-        destinationType: 'customer',
-        customerName: `${custName} — ${subItem.partName}`,
-        phone: '',
-        area: subItem.parentCode,
-        category: subItem.partName,
-        model: subItem.partName,
-        stage: subItem.status === 'done' ? 'ready' : stage,
-        progress: subItem.status === 'done' ? 100 : 0,
-        notes: subItem.notes || `قطعة محوّلة من الطلبية الأم ${subItem.parentCode}`,
-        dueDate: subItem.dueDate || '',
-        laborCost: Number(subItem.labor || 0),
-        woodCost: 0,
-        boardCost: 0,
-        spongeCost: 0,
-        otherCost: 0,
-        materials: [],
-        media: [],
-        isSubItem: true,
-        parentCode: subItem.parentCode,
-        createdAt: new Date().toISOString()
-      };
-
-      if (existingIdx >= 0) {
-        window.db.orders[existingIdx].stage = orderObj.stage;
-        window.db.orders[existingIdx].customerName = orderObj.customerName;
-        window.db.orders[existingIdx].notes = orderObj.notes;
-        window.db.orders[existingIdx].dueDate = orderObj.dueDate;
-        window.db.orders[existingIdx].laborCost = orderObj.laborCost;
-      } else {
-        window.db.orders.unshift(orderObj);
-      }
-
-      if (typeof window.saveDb === 'function') window.saveDb();
-      if (typeof window.render === 'function') window.render();
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function removeFromNativeDbOrder(subCode) {
-    try {
-      if (typeof window.db === 'undefined' || !window.db || !Array.isArray(window.db.orders)) return;
-      const before = window.db.orders.length;
-      window.db.orders = window.db.orders.filter(o => o.id !== subCode);
-      if (window.db.orders.length !== before) {
-        if (typeof window.saveDb === 'function') window.saveDb();
-        if (typeof window.render === 'function') window.render();
-      }
-    } catch (_) {}
   }
 
   function syncSubItemsToAdminTable() {
@@ -162,8 +86,6 @@
         });
         changed = true;
       }
-
-      pushToNativeDbOrder(sub);
     });
 
     const validSubCodes = new Set(subs.map(s => s.subCode));
@@ -253,7 +175,6 @@
       const name = (document.getElementById('lscName').value || '').trim();
       if (!name) return alert('لازم تكتب اسم القطعة أولاً.');
       const list = loadJson(SUB_ITEMS_KEY, []);
-      let savedObj = null;
 
       if (isEdit) {
         const idx = list.findIndex(x => x.id === existingItem.id);
@@ -265,11 +186,10 @@
           list[idx].dueDate = document.getElementById('lscDue').value || '';
           list[idx].notes = (document.getElementById('lscNotes').value || '').trim();
           list[idx].customerName = custName;
-          savedObj = list[idx];
         }
       } else {
         const subCode = `${parentCode}-${name.replace(/\s+/g, '')}`;
-        savedObj = {
+        list.unshift({
           id: 'SUB-' + Date.now(),
           parentCode,
           subCode,
@@ -282,12 +202,10 @@
           status: 'pending',
           materials: [],
           createdAt: new Date().toLocaleDateString('en-CA')
-        };
-        list.unshift(savedObj);
+        });
       }
 
       saveJson(SUB_ITEMS_KEY, list);
-      if (savedObj) pushToNativeDbOrder(savedObj);
       syncSubItemsToAdminTable();
       ov.remove();
       if (onDone) onDone();
@@ -363,7 +281,6 @@
       if (idx >= 0) {
         fresh[idx].status = fresh[idx].status === 'done' ? 'pending' : 'done';
         saveJson(SUB_ITEMS_KEY, fresh);
-        pushToNativeDbOrder(fresh[idx]);
         syncSubItemsToAdminTable();
         openSubDetailModal(item.id, onRefresh);
         if (onRefresh) onRefresh();
@@ -384,7 +301,6 @@
         if (!confirm(`حذف القطعة الفرعية (${item.subCode}) بالكامل من الورشة؟`)) return;
         const fresh = loadJson(SUB_ITEMS_KEY, []).filter(x => x.id !== item.id);
         saveJson(SUB_ITEMS_KEY, fresh);
-        removeFromNativeDbOrder(item.subCode);
         syncSubItemsToAdminTable();
         ov.remove();
         if (onRefresh) onRefresh();
@@ -531,22 +447,6 @@
 
       const addBtn = subBar.querySelector('.ls-add-btn');
       if (addBtn) addBtn.onclick = () => openCreateOrEditSubModal(parentCode, null, renderSubBarsOnCards);
-
-      const deliverBtn = Array.from(card.querySelectorAll('button')).find(b => (b.textContent || '').includes('تم التسليم للعميل'));
-      if (deliverBtn && !deliverBtn.dataset.laithSubGuard) {
-        deliverBtn.dataset.laithSubGuard = '1';
-        deliverBtn.addEventListener('click', function (e) {
-          const pending = loadJson(SUB_ITEMS_KEY, []).filter(s => s.parentCode === parentCode && s.status !== 'done');
-          if (pending.length > 0) {
-            const names = pending.map(p => `${p.partName} (${p.dept})`).join('، ');
-            if (!window.confirm(`⚠️ انتبه! في قطع من الطلبية (${parentCode}) لسا ما جهزت:\n${names}\n\nهل متأكد إنك بدك تسلّم الطلبية؟`)) {
-              e.preventDefault();
-              e.stopPropagation();
-              e.stopImmediatePropagation();
-            }
-          }
-        }, true);
-      }
     });
   }
 
@@ -555,45 +455,11 @@
     syncSubItemsToAdminTable();
     ensureToolbarButton();
     renderSubBarsOnCards();
-  }, 500);
+  }, 1500);
   setTimeout(() => {
     hideAdminButtonsForWorkers();
     syncSubItemsToAdminTable();
     ensureToolbarButton();
     renderSubBarsOnCards();
-  }, 300);
-})();
-/* === إخفاء رقم هاتف الزبون عن العمال فقط (إبقاء الاسم ظاهراً) === */
-(function () {
-  'use strict';
-
-  function isAdminNow() {
-    const session = window.LAITH_CORE && window.LAITH_CORE.getSession ? window.LAITH_CORE.getSession() : null;
-    if (session) return session.type === 'admin';
-    const badge = document.getElementById('sessionUserBadge');
-    return !!(badge && (badge.textContent || '').includes('👑'));
-  }
-
-  function maskCustomerPhonesForWorkers() {
-    if (isAdminNow()) return; // الإدارة تشوف الرقم عادي
-
-    document.querySelectorAll('article, .panel').forEach(card => {
-      card.querySelectorAll('span.ltr, div.xs.muted').forEach(el => {
-        const txt = (el.textContent || '').trim();
-        if (/09\d{8}/.test(txt)) {
-          if (el.tagName === 'SPAN' && el.classList.contains('ltr')) {
-            el.style.display = 'none';
-            // إزالة النقطة (•) التي قبل الرقم إن وجدت
-            const prev = el.previousSibling;
-            if (prev && prev.nodeType === 3 && prev.textContent.includes('•')) {
-              prev.textContent = prev.textContent.replace('•', '').trim();
-            }
-          }
-        }
-      });
-    });
-  }
-
-  setInterval(maskCustomerPhonesForWorkers, 400);
-  setTimeout(maskCustomerPhonesForWorkers, 200);
+  }, 400);
 })();
