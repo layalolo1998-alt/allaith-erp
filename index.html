@@ -4289,5 +4289,54 @@
       document.body.appendChild(sc);
     });
   </script>
+  <script>
+(function () {
+  'use strict';
+
+  function injectManualSyncControls() {
+    const pill = document.getElementById('firebaseSyncPill');
+    if (!pill || !pill.parentElement || document.getElementById('laithForceSyncBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'laithForceSyncBtn';
+    btn.type = 'button';
+    btn.className = 'btn btn-xs btn-sky';
+    btn.textContent = '🔄 مزامنة الآن';
+    btn.title = 'سحب ورفع البيانات فوراً مع السحابة';
+
+    btn.addEventListener('click', async function () {
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ جاري...';
+      try {
+        if (typeof window.pullCloudNow === 'function') {
+          await window.pullCloudNow();
+        }
+        if (typeof window.pushCloudNow === 'function') {
+          await window.pushCloudNow();
+        }
+        if (typeof window.render === 'function') {
+          window.render();
+        }
+        if (typeof window.showToast === 'function') {
+          window.showToast('تمت المزامنة مع السحابة');
+        }
+      } catch (e) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('تعذرت المزامنة حالياً، تحقق من الاتصال');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origTxt;
+      }
+    });
+
+    pill.insertAdjacentElement('afterend', btn);
+  }
+
+  setInterval(injectManualSyncControls, 1500);
+  setTimeout(injectManualSyncControls, 500);
+})();
+</script>
 </body>
 </html>
