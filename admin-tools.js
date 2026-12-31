@@ -1309,7 +1309,7 @@
   setTimeout(mountStatementButton, 300);
 })();
 
-/* === فتح نافذة التثبيت المنظمة عند ضغط زر "إضافة للمستودع وتثبيت الفاتورة" (مع قائمة مواد المستودع) === */
+/* === فتح نافذة التثبيت المنظمة عند ضغط زر "إضافة للمستودع وتثبيت الفاتورة" (مع قائمة مواد المستودع + منع التكرار) === */
 (function () {
   'use strict';
 
@@ -1594,7 +1594,7 @@
 
     ov.querySelector('#lspSave').onclick = () => {
       const selectedVal = selMat.value;
-      const matName = selectedVal === '__NEW__'
+      let matName = selectedVal === '__NEW__'
         ? (customInp.value || '').trim()
         : String(selectedVal || '').trim();
       const unit = (ov.querySelector('#lspUnit').value || '').trim() || 'قطعة';
@@ -1610,7 +1610,38 @@
         return;
       }
 
+      const normalizeMatName = (s) => String(s || '')
+        .toLowerCase()
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
+        .replace(/\s+/g, '')
+        .trim();
+
       let mat = db.inventory.find(m => m && String(m.name || '').trim() === matName);
+
+      if (!mat && selectedVal === '__NEW__') {
+        const targetNorm = normalizeMatName(matName);
+        const similar = db.inventory.find(m => {
+          if (!m || !m.name) return false;
+          const mNorm = normalizeMatName(m.name);
+          return mNorm === targetNorm ||
+                 (targetNorm.length >= 4 && (mNorm.includes(targetNorm) || targetNorm.includes(mNorm)));
+        });
+
+        if (similar) {
+          const useExisting = window.confirm(
+            `⚠️ تنبيه: المادة "${similar.name}" موجودة أصلاً بالمستودع (الرصيد الحالي: ${similar.qty || 0} ${similar.unit || ''}).\n\n` +
+            `• اضغط "موافق" لإضافة الكمية الجديدة على رصيدها بدون تكرار.\n` +
+            `• اضغط "إلغاء" إذا كنت متأكداً إنك بدك تنشئ مادة جديدة منفصلة.`
+          );
+          if (useExisting) {
+            mat = similar;
+            matName = similar.name;
+          }
+        }
+      }
+
       const primaryDept = depts[0] || 'عام';
       const finalDepts = depts.length ? depts : ['عام'];
 
