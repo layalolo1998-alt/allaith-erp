@@ -1631,3 +1631,40 @@
     }
   }, true);
 })();
+/* === حفظ احتياطي تلقائي مستمر للبيانات عند أي تغيير === */
+(function () {
+  'use strict';
+
+  const AUTO_SNAP_KEY = 'laith_auto_snapshot_v1';
+  let lastSerialized = '';
+
+  function grabCurrentDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && typeof d === 'object') return d;
+    }
+    if (window.db && typeof window.db === 'object') {
+      return window.db;
+    }
+    return null;
+  }
+
+  function takeSnapshot() {
+    const db = grabCurrentDb();
+    if (!db) return;
+    try {
+      const clone = Object.assign({}, db);
+      delete clone._storageKey;
+      const serialized = JSON.stringify(clone);
+      if (!serialized || serialized === '{}' || serialized === lastSerialized) return;
+      lastSerialized = serialized;
+      localStorage.setItem(AUTO_SNAP_KEY, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        data: clone
+      }));
+    } catch (_) {}
+  }
+
+  setInterval(takeSnapshot, 2000);
+  setTimeout(takeSnapshot, 800);
+})();
