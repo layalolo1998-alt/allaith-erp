@@ -2874,14 +2874,64 @@
         document.getElementById('editMaterialBackdrop').classList.remove('hidden');
       }
 
-      function isAllowedInWorkshop(mat, wsKey) {
-        const txt = `${mat.name || ''} ${mat.unit || ''} ${mat.category || ''}`;
-        if (wsKey === 'sofa_carpentry') return mat.category === 'wood' || mat.category === 'general' || txt.includes('سويد') || txt.includes('زان') || txt.includes('سنديان') || txt.includes('خشب');
-        if (wsKey === 'room_carpentry') return mat.category === 'board' || mat.category === 'wood' || mat.category === 'hardware' || mat.category === 'general' || txt.includes('لامايكا') || txt.includes('لاتيه') || txt.includes('mdf') || txt.includes('سويد');
-        if (wsKey === 'upholstery') return mat.category === 'upholstery' || mat.category === 'general' || txt.includes('إسفنج') || txt.includes('اسفنج') || txt.includes('قماش') || txt.includes('داكرون') || txt.includes('سوفت') || txt.includes('سوبر');
+            function isAllowedInWorkshop(mat, wsKey) {
+        if (!mat) return false;
+        const depts = Array.isArray(mat.depts)
+          ? mat.depts
+          : (mat.dept ? [mat.dept] : []);
+        const cat = String(mat.category || '').trim();
+        const txt = `${mat.name || ''} ${mat.unit || ''} ${cat} ${depts.join(' ')}`.toLowerCase();
+
+        if (wsKey === 'sofa_carpentry') {
+          return depts.includes('نجارة الطقومة') ||
+                 depts.includes('عام') ||
+                 cat === 'wood' ||
+                 cat === 'general' ||
+                 cat === 'نجارة الطقومة' ||
+                 cat === 'عام' ||
+                 txt.includes('سويد') ||
+                 txt.includes('شوح') ||
+                 txt.includes('زان') ||
+                 txt.includes('سنديان') ||
+                 txt.includes('خشب');
+        }
+
+        if (wsKey === 'room_carpentry') {
+          return depts.includes('نجارة الغرف') ||
+                 depts.includes('إكسسوارات') ||
+                 depts.includes('عام') ||
+                 cat === 'board' ||
+                 cat === 'wood' ||
+                 cat === 'hardware' ||
+                 cat === 'general' ||
+                 cat === 'نجارة الغرف' ||
+                 cat === 'إكسسوارات' ||
+                 cat === 'عام' ||
+                 txt.includes('لامايكا') ||
+                 txt.includes('لاتيه') ||
+                 txt.includes('mdf') ||
+                 txt.includes('اندي اف') ||
+                 txt.includes('سويد') ||
+                 txt.includes('شوح');
+        }
+
+        if (wsKey === 'upholstery') {
+          return depts.includes('قسم التنجيد') ||
+                 depts.includes('عام') ||
+                 cat === 'upholstery' ||
+                 cat === 'general' ||
+                 cat === 'قسم التنجيد' ||
+                 cat === 'عام' ||
+                 txt.includes('إسفنج') ||
+                 txt.includes('اسفنج') ||
+                 txt.includes('قماش') ||
+                 txt.includes('داكرون') ||
+                 txt.includes('سوفت') ||
+                 txt.includes('سوبر');
+        }
+
         return true;
       }
-
       function renderDepartmentNotesHtml(order) {
         const n = order.deptNotes || {};
         const rows = [];
