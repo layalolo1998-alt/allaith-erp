@@ -11,13 +11,12 @@
   window.SUPABASE_URL = SUPA_URL;
   window.SUPABASE_KEY = SUPA_KEY;
 
-  // نترك الصور المضغوطة تتزامن مباشرة مع جدول workshop_sync بدون روابط مكسورة
   window.stripBase64ImagesToStorage = async function (ordersList) {
     return ordersList;
   };
 
   let busy = false;
-  let lastCloudHash = '';
+  let lastUpdatedAt = '';
   let lastPushTime = 0;
 
   function makeHeaders(extra) {
@@ -36,9 +35,9 @@
     pill.textContent = text;
   }
 
-  // رفع هادئ للـ posterPhotos أو الشعار عند تغييرهما فقط (بدون أي حلقة تكرار أو تضارب)
+  // رفع هادئ للـ posterPhotos أو الشعار عند تغييرهما فقط
   async function pushPostersOnly() {
-    if (busy || Date.now() - lastPushTime < 1000) return;
+    if (busy || Date.now() - lastPushTime < 1500) return;
     busy = true;
     lastPushTime = Date.now();
     try {
@@ -58,29 +57,48 @@
         customLogo: (localLogo && localLogo.length < 300000) ? localLogo : (cloudPayload.customLogo || null)
       });
 
+      const newUpdatedAt = new Date().toISOString();
       const postRes = await fetch(`${SUPA_URL}/rest/v1/workshop_sync?on_conflict=id`, {
         method: 'POST',
         headers: makeHeaders({ 'Prefer': 'resolution=merge-duplicates' }),
         body: JSON.stringify([{
           id: ROW_ID,
           payload: mergedPayload,
-          updated_at: new Date().toISOString()
+          updated_at: newUpdatedAt
         }])
       });
 
-      if (postRes.ok) updatePill('ok', '☁️ متزامن');
+      if (postRes.ok) {
+        lastUpdatedAt = newUpdatedAt;
+        updatePill('ok', '☁️ متزامن');
+      }
     } catch (e) {
-      // تجاهل الأخطاء العابرة حتى لا تختفي شارة المزامنة
     } finally {
       busy = false;
     }
   }
 
-  // سحب خفيف بالخلفية كل 8 ثوانٍ لمزامنة صور الأيقونات والبيانات فقط إذا تغيرت فعلياً في السحابة
+  // سحب ذكي: يفحص updated_at فقط (أقل من 100 بايت) ولا يسحب payload إلا عند وجود تحديث حقيقي
   async function pullClean() {
     if (busy || document.hidden) return;
     busy = true;
     try {
+      // 1) فحص خفيف جداً للتاريخ فقط
+      const checkRes = await fetch(
+        `${SUPA_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(ROW_ID)}&select=updated_at`,
+        { method: 'GET', headers: makeHeaders() }
+      );
+      if (!checkRes.ok) return;
+      const checkRows = await checkRes.json();
+      if (!Array.isArray(checkRows) || !checkRows[0]) return;
+
+      const cloudUpdatedAt = String(checkRows[0].updated_at || '');
+      if (cloudUpdatedAt && cloudUpdatedAt === lastUpdatedAt) {
+        updatePill('ok', '☁️ متزامن');
+        return; // ما في أي تغيير بالسحابة — صفر استهلاك!
+      }
+
+      // 2) يوجد تحديث حقيقي -> نسحب الـ payload الآن فقط
       const res = await fetch(
         `${SUPA_URL}/rest/v1/workshop_sync?id=eq.${encodeURIComponent(ROW_ID)}&select=payload,updated_at`,
         { method: 'GET', headers: makeHeaders() }
@@ -90,9 +108,7 @@
       if (!Array.isArray(rows) || !rows[0] || !rows[0].payload) return;
 
       const row = rows[0];
-      const cloudHash = String(row.updated_at || '') + '_' + JSON.stringify(row.payload.posterPhotos || {}).length;
-      if (cloudHash === lastCloudHash) return;
-      lastCloudHash = cloudHash;
+      lastUpdatedAt = String(row.updated_at || cloudUpdatedAt);
 
       let changed = false;
       const p = row.payload;
@@ -134,18 +150,17 @@
     }
   }
 
-  // مراقبة تغيير posterPhotos أو الشعار فقط — لا يتدخل في حفظ db حتى لا يضارب مع index.html
   const origSetItem = Storage.prototype.setItem;
   const origGetItem = Storage.prototype.getItem;
   Storage.prototype.setItem = function (key, value) {
     origSetItem.apply(this, arguments);
     if (key === POSTER_KEY || key === LOGO_KEY) {
-      setTimeout(pushPostersOnly, 300);
+      setTimeout(pushPostersOnly, 400);
     }
   };
 
-  setTimeout(pullClean, 1200);
-  setInterval(pullClean, 8000);
+  setTimeout(pullClean, 1500);
+  setInterval(pullClean, 30000); // كل 30 ثانية فحص خفيف جداً (~100 بايت)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) pullClean();
   });
