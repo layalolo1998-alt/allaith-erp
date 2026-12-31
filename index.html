@@ -1281,7 +1281,6 @@
       </div>
     </div>
   </section>
-
   <!-- Order Modal -->
   <div id="orderModalBackdrop" class="modal-backdrop hidden">
     <div class="panel panel-gold modal-card">
@@ -1637,6 +1636,7 @@
       <button id="downloadHtmlCopyBtn" type="button" class="btn btn-gold" style="width:100%;">⬇️ تحميل نسخة التطبيق (HTML)</button>
     </div>
   </div>
+
   <script>
     (function () {
       'use strict';
@@ -2069,7 +2069,6 @@
 
       function applyCloudPayload(payload) {
         if (!payload || typeof payload !== 'object') return false;
-        // لا نسمح للسحابة بالكتابة فوق تعديل محلي قيد الرفع
         if (hasPendingLocalEdits || pendingPush) return false;
 
         let changed = false;
@@ -2103,6 +2102,11 @@
 
       async function pushCloudNow() {
         if (!db) return;
+        // حماية السحابة: منع رفع بيانات فارغة فوق بيانات باقي الأجهزة
+        if ((!db.orders || db.orders.length === 0) && (!db.purchases || db.purchases.length === 0)) {
+          setSyncPill('local', '🛡️ محمي (منع رفع فارغ)');
+          return;
+        }
         if (cloudSyncBusy) {
           pendingPush = true;
           return;
@@ -2149,7 +2153,7 @@
         } finally {
           cloudSyncBusy = false;
           if (pendingPush) {
-            setTimeout(pushCloudNow, 120);
+            setTimeout(pushCloudNow, 500);
           }
         }
       }
@@ -2196,14 +2200,15 @@
         } finally {
           cloudSyncBusy = false;
           if (pendingPush) {
-            setTimeout(pushCloudNow, 120);
+            setTimeout(pushCloudNow, 500);
           }
         }
       }
 
+      // تجميع التعديلات كل 4 ثواني لتخفيف الضغط والصرف على Supabase
       function scheduleCloudPush() {
         clearTimeout(cloudPushTimer);
-        cloudPushTimer = setTimeout(pushCloudNow, 150);
+        cloudPushTimer = setTimeout(pushCloudNow, 4000);
       }
 
       function isAdminUser() {
