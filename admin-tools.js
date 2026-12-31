@@ -637,7 +637,7 @@
     }
   }
 
-  setInterval(mountHeaderButton, 1500);
+  setInterval(mountHeaderButton, 2000);
   setTimeout(mountHeaderButton, 600);
 })();
 
@@ -672,15 +672,16 @@
   function saveDbSafe(db) {
     if (!db) return;
     try {
-      if (typeof window.saveDb === 'function') window.saveDb();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
-      if (db._storageKey) {
-        const clone = Object.assign({}, db);
-        delete clone._storageKey;
-        localStorage.setItem(db._storageKey, JSON.stringify(clone));
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') {
+        window.LAITH_CORE.saveDb();
+      } else if (typeof window.saveDb === 'function') {
+        window.saveDb();
       }
-      if (typeof window.render === 'function') window.render();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') {
+        window.LAITH_CORE.render();
+      } else if (typeof window.render === 'function') {
+        window.render();
+      }
     } catch (_) {}
   }
 
@@ -903,7 +904,7 @@
     }
   }, true);
 
-  setInterval(attachDirectHandlers, 800);
+  setInterval(attachDirectHandlers, 2000);
   setTimeout(attachDirectHandlers, 300);
 })();
 
@@ -1022,7 +1023,7 @@
     });
   }
 
-  setInterval(fixInventoryTotalsClean, 800);
+  setInterval(fixInventoryTotalsClean, 2500);
   setTimeout(fixInventoryTotalsClean, 300);
 })();
 
@@ -1057,15 +1058,16 @@
   function saveDb(db) {
     if (!db) return;
     try {
-      if (typeof window.saveDb === 'function') window.saveDb();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
-      if (db._storageKey) {
-        const clone = Object.assign({}, db);
-        delete clone._storageKey;
-        localStorage.setItem(db._storageKey, JSON.stringify(clone));
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') {
+        window.LAITH_CORE.saveDb();
+      } else if (typeof window.saveDb === 'function') {
+        window.saveDb();
       }
-      if (typeof window.render === 'function') window.render();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') {
+        window.LAITH_CORE.render();
+      } else if (typeof window.render === 'function') {
+        window.render();
+      }
     } catch (_) {}
   }
 
@@ -1268,7 +1270,7 @@
     grid.parentElement.insertBefore(btn, grid);
   }
 
-  setInterval(mountStatementButton, 800);
+  setInterval(mountStatementButton, 2500);
   setTimeout(mountStatementButton, 300);
 })();
 
@@ -1303,15 +1305,16 @@
   function saveDb(db) {
     if (!db) return;
     try {
-      if (typeof window.saveDb === 'function') window.saveDb();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') window.LAITH_CORE.saveDb();
-      if (db._storageKey) {
-        const copy = Object.assign({}, db);
-        delete copy._storageKey;
-        localStorage.setItem(db._storageKey, JSON.stringify(copy));
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') {
+        window.LAITH_CORE.saveDb();
+      } else if (typeof window.saveDb === 'function') {
+        window.saveDb();
       }
-      if (typeof window.render === 'function') window.render();
-      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') window.LAITH_CORE.render();
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') {
+        window.LAITH_CORE.render();
+      } else if (typeof window.render === 'function') {
+        window.render();
+      }
     } catch (_) {}
   }
 
@@ -1631,7 +1634,8 @@
     }
   }, true);
 })();
-/* === حفظ احتياطي تلقائي مستمر للبيانات عند أي تغيير === */
+
+/* === حفظ احتياطي تلقائي مستمر للبيانات عند أي تغيير (مع منع حفظ لقطة فارغة) === */
 (function () {
   'use strict';
 
@@ -1653,6 +1657,10 @@
     const db = grabCurrentDb();
     if (!db) return;
     try {
+      const hasData = (Array.isArray(db.orders) && db.orders.length > 0) ||
+                      (Array.isArray(db.purchases) && db.purchases.length > 0);
+      if (!hasData) return;
+
       const clone = Object.assign({}, db);
       delete clone._storageKey;
       const serialized = JSON.stringify(clone);
@@ -1665,6 +1673,6 @@
     } catch (_) {}
   }
 
-  setInterval(takeSnapshot, 2000);
-  setTimeout(takeSnapshot, 800);
+  setInterval(takeSnapshot, 3000);
+  setTimeout(takeSnapshot, 1000);
 })();
