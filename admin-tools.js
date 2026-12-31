@@ -42,8 +42,15 @@
     return Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   }
 
+  function isDeliveredOrder(order) {
+    if (!order) return false;
+    return order.stage === 'مسلّمة' || order.stage === 'تم التسليم للعميل' || order.stage === 'delivered';
+  }
+
   function getOrderAlertStatus(order) {
-    if (order.stage === 'مسلّمة') return { type: 'done', label: '✓ مسلّمة', color: '#34d399', border: '#10b981', urgent: false };
+    if (isDeliveredOrder(order)) {
+      return { type: 'done', label: '✓ مسلّمة', color: '#34d399', border: '#10b981', urgent: false };
+    }
     const diff = daysUntil(order.dueDate);
     if (diff === null) return { type: 'nodate', label: 'بدون موعد', color: '#94a3b8', border: '#334155', urgent: false };
     if (diff < 0) return { type: 'late', label: `🔴 متأخرة (${Math.abs(diff)} يوم)`, color: '#fca5a5', border: '#ef4444', urgent: true };
@@ -260,15 +267,33 @@
 
       if (activeTab === 'orders') {
         const list = loadJson(ORDERS_TRACK_KEY, []);
-        const sorted = [...list].sort((a, b) => {
+        const activeOrders = list.filter(o => !isDeliveredOrder(o)).sort((a, b) => {
           const sa = getOrderAlertStatus(a), sb = getOrderAlertStatus(b);
           if (sa.urgent !== sb.urgent) return sa.urgent ? -1 : 1;
           return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
         });
+        const deliveredOrders = list.filter(isDeliveredOrder).sort((a, b) =>
+          (b.dueDate || '').localeCompare(a.dueDate || '')
+        );
+
+        const renderRows = (arr) => arr.map(o => {
+          const st = getOrderAlertStatus(o);
+          return `
+            <tr style="border-bottom:1px solid #1e293b;">
+              <td style="padding:8px 10px;font-weight:bold;color:#fbbf24;">${o.code}</td>
+              <td style="padding:8px 10px;color:#f8fafc;font-weight:bold;">${o.customer}</td>
+              <td style="padding:8px 10px;color:#38bdf8;">${o.stage}</td>
+              <td style="padding:8px 10px;color:#cbd5e1;white-space:nowrap;">${o.dueDate || '—'}</td>
+              <td style="padding:8px 10px;white-space:nowrap;"><span style="font-size:10px;padding:2px 7px;border-radius:6px;background:#111827;border:1px solid ${st.border};color:${st.color};font-weight:bold;">${st.label}</span></td>
+              <td style="padding:8px 10px;text-align:center;">
+                <button type="button" data-open-ord="${o.id}" style="padding:4px 9px;border-radius:7px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-size:11px;font-weight:bold;cursor:pointer;white-space:nowrap;">👁️ فتح</button>
+              </td>
+            </tr>`;
+        }).join('');
 
         body.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            <div style="font-size:12px;color:#94a3b8;">جدول تلقائي للطلبيات المسحوبة من الأقسام (تنبيه قبل <strong style="color:#fde68a;">4 أيام</strong>):</div>
+            <div style="font-size:12px;color:#94a3b8;">الطلبيات قيد العمل (تنبيه قبل <strong style="color:#fde68a;">4 أيام</strong>):</div>
             <button id="loToggleForm" type="button" style="padding:6px 10px;border-radius:8px;border:1px solid #10b981;background:#052e16;color:#34d399;font-weight:bold;font-size:11px;cursor:pointer;">${showManualOrderForm ? '✕ إخفاء الإضافة اليدوية' : '+ إضافة يدوية'}</button>
           </div>
 
@@ -286,7 +311,7 @@
             </div>
           ` : ''}
 
-          <div style="overflow-x:auto;border:1px solid #1e293b;border-radius:10px;background:#020617;">
+          <div style="overflow-x:auto;border:1px solid #1e293b;border-radius:10px;background:#020617;margin-bottom:12px;">
             <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;min-width:520px;">
               <thead>
                 <tr style="background:#0f172a;color:#fbbf24;border-bottom:1px solid #334155;">
@@ -299,29 +324,39 @@
                 </tr>
               </thead>
               <tbody>
-                ${sorted.length ? sorted.map(o => {
-                  const st = getOrderAlertStatus(o);
-                  return `
-                    <tr style="border-bottom:1px solid #1e293b;">
-                      <td style="padding:8px 10px;font-weight:bold;color:#fbbf24;">${o.code}</td>
-                      <td style="padding:8px 10px;color:#f8fafc;font-weight:bold;">${o.customer}</td>
-                      <td style="padding:8px 10px;color:#38bdf8;">${o.stage}</td>
-                      <td style="padding:8px 10px;color:#cbd5e1;white-space:nowrap;">${o.dueDate || '—'}</td>
-                      <td style="padding:8px 10px;white-space:nowrap;"><span style="font-size:10px;padding:2px 7px;border-radius:6px;background:#111827;border:1px solid ${st.border};color:${st.color};font-weight:bold;">${st.label}</span></td>
-                      <td style="padding:8px 10px;text-align:center;">
-                        <button type="button" data-open-ord="${o.id}" style="padding:4px 9px;border-radius:7px;border:1px solid #f59e0b;background:#1e1b0b;color:#fbbf24;font-size:11px;font-weight:bold;cursor:pointer;white-space:nowrap;">👁️ فتح</button>
-                      </td>
-                    </tr>`;
-                }).join('') : `
+                ${activeOrders.length ? renderRows(activeOrders) : `
                   <tr>
                     <td colspan="6" style="padding:18px;text-align:center;color:#94a3b8;">
-                      لا توجد طلبيات محفوظة بعد — افتح قسم «نجارة الغرف» وحدّد موعد التسليم ليظهر الجدول تلقائياً
+                      لا توجد طلبيات قيد العمل حالياً
                     </td>
                   </tr>
                 `}
               </tbody>
             </table>
           </div>
+
+          ${deliveredOrders.length ? `
+            <details style="border:1px solid #10b981;border-radius:10px;background:#020617;overflow:hidden;">
+              <summary style="padding:9px 12px;background:#052e16;color:#34d399;font-weight:bold;font-size:12px;cursor:pointer;">
+                ✓ الطلبيات المسلّمة (${deliveredOrders.length})
+              </summary>
+              <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;min-width:520px;">
+                  <thead>
+                    <tr style="background:#0f172a;color:#94a3b8;border-bottom:1px solid #1e293b;">
+                      <th style="padding:7px 10px;">الطلبية</th>
+                      <th style="padding:7px 10px;">الزبون</th>
+                      <th style="padding:7px 10px;">المرحلة</th>
+                      <th style="padding:7px 10px;">موعد التسليم</th>
+                      <th style="padding:7px 10px;">الحالة</th>
+                      <th style="padding:7px 10px;text-align:center;">تفصيل</th>
+                    </tr>
+                  </thead>
+                  <tbody>${renderRows(deliveredOrders)}</tbody>
+                </table>
+              </div>
+            </details>
+          ` : ''}
         `;
 
         document.getElementById('loToggleForm').onclick = () => {
