@@ -1,4 +1,4 @@
-/* === شريط إدارة المستودع المستقل (تثبيت مباشر تحت العنوان - بحث + أقسام + كشف كامل + كشف أعداد + رصيد الكل) === */
+/* === شريط إدارة المستودع المستقل (مربوط مباشرة بـ db.inventory + دقة 100% + تحويل فوري حسب سعر الصرف) === */
 (function () {
   'use strict';
 
@@ -13,24 +13,65 @@
     } catch (_) { return {}; }
   }
 
-  function toEnNum(str) {
-    const cleaned = String(str || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/,/g, '');
-    const m = cleaned.match(/-?\d+(?:\.\d+)?/);
-    return m ? parseFloat(m[0]) : 0;
+  function getCoreDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.inventory)) return d;
+    }
+    if (window.db && Array.isArray(window.db.inventory)) return window.db;
+    return null;
   }
 
-  function formatMoney(num, cur) {
-    const rounded = Math.round((Number(num) || 0) * 100) / 100;
-    return cur === 'SYP' ? `${rounded.toLocaleString('en-US')} ل.س` : `$${rounded.toLocaleString('en-US')}`;
+  function getDisplayCurrencyInfo() {
+    const db = getCoreDb();
+    const cur = (db && db.admin && db.admin.currency === 'SYP') ? 'SYP' : 'USD';
+    const fxRate = Math.max(1, Number((db && db.admin && db.admin.fxRate) || 15000));
+    return { cur, fxRate };
+  }
+
+  function convertToDisplay(usdAmount) {
+    const { cur, fxRate } = getDisplayCurrencyInfo();
+    const val = Number(usdAmount || 0);
+    if (cur === 'SYP') return { value: Math.round(val * fxRate), cur: 'SYP' };
+    return { value: Math.round(val * 100) / 100, cur: 'USD' };
+  }
+
+  function formatMoney(usdAmount, forceCur) {
+    if (forceCur === 'SYP') {
+      const v = Math.round(Number(usdAmount) || 0);
+      return `${v.toLocaleString('en-US')} ل.س`;
+    }
+    if (forceCur === 'USD') {
+      const v = Math.round((Number(usdAmount) || 0) * 100) / 100;
+      return `$${v.toLocaleString('en-US')}`;
+    }
+    const conv = convertToDisplay(usdAmount);
+    return conv.cur === 'SYP'
+      ? `${conv.value.toLocaleString('en-US')} ل.س`
+      : `$${conv.value.toLocaleString('en-US')}`;
+  }
+
+  // إرجاع سعر الوحدة بالدولار بدقة من قاعدة البيانات
+  function getItemUnitPriceUsd(item) {
+    const rawPrice = Number(item.unitPrice ?? item.price ?? 0);
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) return 0;
+    const { fxRate } = getDisplayCurrencyInfo();
+    const itemCur = String(item.currency || 'USD').toUpperCase();
+    // إذا كانت المادة مسجلة أساساً بالسوري نحوّلها للدولار أولاً ليتم توحيد كل الحسابات على الدولار
+    if (itemCur === 'SYP') return rawPrice / fxRate;
+    return rawPrice;
   }
 
   function findMaterialCards() {
+    const grid = document.getElementById('mfgInventoryGrid');
+    if (grid) {
+      return Array.from(grid.children).filter(el => el && el.nodeType === 1);
+    }
     const editBtns = Array.from(document.querySelectorAll('button')).filter(b =>
       (b.textContent || '').trim().includes('تعديل')
     );
     const cards = [];
     const seen = new Set();
-
     editBtns.forEach(btn => {
       let cur = btn.parentElement;
       for (let i = 0; i < 6 && cur; i++) {
@@ -48,37 +89,49 @@
     return cards;
   }
 
-  function parseCardData(card, deptMap) {
-    const text = (card.innerText || card.textContent || '').replace(/\s+/g, ' ').trim();
-    const isSyp = text.includes('ل.س');
-    const currency = isSyp ? 'SYP' : 'USD';
+  function resolveItemFromCard(card, dbInv, deptMap) {
+    const editBtn = card.querySelector('[data-edit-mat]');
+    const matId = editBtn ? editBtn.getAttribute('data-edit-mat') : '';
+    let matched = matId ? dbInv.find(m => m && m.id === matId) : null;
 
-    let price = 0;
-    const priceMatch = text.match(/(\$|ل\.س)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(\$|ل\.س)/);
-    if (priceMatch) price = toEnNum(priceMatch[2] || priceMatch[3]);
-
-    let qty = 0;
-    let unit = 'قطعة';
-    const qtyMatch = text.match(/(\d+(?:\.\d+)?)\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/);
-    if (qtyMatch) {
-      qty = toEnNum(qtyMatch[1]);
-      unit = qtyMatch[2];
+    const cardText = (card.innerText || card.textContent || '').trim();
+    if (!matched) {
+      matched = dbInv.find(m => m && m.name && cardText.includes(String(m.name).trim()));
     }
 
-    const lines = (card.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
-    const name = lines.find(l =>
-      !l.includes('تعديل') && !l.includes('$') && !l.includes('ل.س') &&
-      !l.includes('منخفض') && !l.includes('الإجمالي:') &&
-      !/^[-+1\s]+$/.test(l) &&
-      !/^\d+(\.\d+)?\s*(طقم ألواح|قطعة|طقم|لوح|متر|علبة|كيلو|حبة|دف)/.test(l)
-    ) || 'مادة';
+    if (matched) {
+      const name = String(matched.name || 'مادة').trim();
+      const qty = Number(matched.qty || 0);
+      const unit = String(matched.unit || 'قطعة').trim();
+      const priceUsd = getItemUnitPriceUsd(matched);
+      const totalUsd = Number((qty * priceUsd).toFixed(4));
+      const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
+      const itemDepts = Array.isArray(matched.depts) ? matched.depts : (matched.dept ? [matched.dept] : []);
+      const depts = savedDepts.length ? savedDepts : (itemDepts.length ? itemDepts : ['عام']);
+      const isLow = qty <= 5;
+      return { card, id: matched.id, name, qty, unit, priceUsd, totalUsd, depts, isLow };
+    }
 
-    const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
-    const textMatchedDepts = FILTER_DEPTS.slice(1).filter(d => text.includes(d));
-    const depts = savedDepts.length ? savedDepts : (textMatchedDepts.length ? textMatchedDepts : ['عام']);
-    const isLow = text.includes('منخفض') || qty <= 2;
+    return null;
+  }
 
-    return { card, name, qty, unit, price, currency, total: qty * price, depts, isLow };
+  function buildAllItemsFromDb(deptMap) {
+    const db = getCoreDb();
+    if (!db || !Array.isArray(db.inventory)) return [];
+    return db.inventory
+      .filter(m => m && m.name)
+      .map(m => {
+        const name = String(m.name || 'مادة').trim();
+        const qty = Number(m.qty || 0);
+        const unit = String(m.unit || 'قطعة').trim();
+        const priceUsd = getItemUnitPriceUsd(m);
+        const totalUsd = Number((qty * priceUsd).toFixed(4));
+        const savedDepts = Array.isArray(deptMap[name]) ? deptMap[name] : [];
+        const itemDepts = Array.isArray(m.depts) ? m.depts : (m.dept ? [m.dept] : []);
+        const depts = savedDepts.length ? savedDepts : (itemDepts.length ? itemDepts : ['عام']);
+        const isLow = qty <= 5;
+        return { id: m.id, name, qty, unit, priceUsd, totalUsd, depts, isLow };
+      });
   }
 
   function findHeadingAnchor() {
@@ -91,8 +144,11 @@
   function openTotalModal(allItems) {
     const old = document.getElementById('wbTotalModal');
     if (old) old.remove();
-    let totalUsd = 0, totalSyp = 0;
-    allItems.forEach(i => { if (i.currency === 'SYP') totalSyp += i.total; else totalUsd += i.total; });
+
+    const { cur, fxRate } = getDisplayCurrencyInfo();
+    let totalUsd = 0;
+    allItems.forEach(i => { totalUsd += Number(i.totalUsd || 0); });
+    const totalSyp = Math.round(totalUsd * fxRate);
 
     const ov = document.createElement('div');
     ov.id = 'wbTotalModal';
@@ -107,8 +163,12 @@
           <div style="font-size:12px;color:#94a3b8;">الإجمالي بالدولار ($)</div>
           <div style="font-size:24px;font-weight:bold;color:#34d399;">${formatMoney(totalUsd, 'USD')}</div>
         </div>
-        ${totalSyp > 0 ? `<div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #38bdf8;margin-bottom:10px;"><div style="font-size:12px;color:#94a3b8;">الإجمالي بالليرة (ل.س)</div><div style="font-size:20px;font-weight:bold;color:#38bdf8;">${formatMoney(totalSyp, 'SYP')}</div></div>` : ''}
+        <div style="padding:12px;border-radius:12px;background:#020617;border:1px solid #38bdf8;margin-bottom:10px;">
+          <div style="font-size:12px;color:#94a3b8;">الإجمالي بالليرة السورية (1$ = ${fxRate.toLocaleString('en-US')} ل.س)</div>
+          <div style="font-size:20px;font-weight:bold;color:#38bdf8;">${formatMoney(totalSyp, 'SYP')}</div>
+        </div>
         <div style="font-size:13px;color:#fbbf24;font-weight:bold;">عدد الأصناف الكلي: ${allItems.length} صنف</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:6px;">العملة الحالية بالنظام: ${cur === 'SYP' ? 'ليرة سورية (ل.س)' : 'دولار ($ USD)'}</div>
       </div>`;
     document.body.appendChild(ov);
     document.getElementById('wbTmClose').onclick = () => ov.remove();
@@ -119,11 +179,11 @@
     const old = document.getElementById('wbReportModal');
     if (old) old.remove();
 
-    let totalUsd = 0, totalSyp = 0;
+    let totalUsd = 0;
     const byUnit = {};
     items.forEach(i => {
-      if (i.currency === 'SYP') totalSyp += i.total; else totalUsd += i.total;
-      byUnit[i.unit] = (byUnit[i.unit] || 0) + (Number(i.qty) || 0);
+      totalUsd += Number(i.totalUsd || 0);
+      byUnit[i.unit] = Number(((byUnit[i.unit] || 0) + (Number(i.qty) || 0)).toFixed(2));
     });
 
     const rows = items.map(i => countsOnly ? `
@@ -135,15 +195,15 @@
         <td style="padding:7px 6px;font-size:11px;font-weight:bold;color:${i.isLow ? '#f87171' : '#34d399'};">${i.isLow ? '⚠️ منخفض' : '✓ متوفر'}</td>
       </tr>` : `
       <tr style="border-bottom:1px solid #1e293b;">
-        <td style="padding:7px 6px;font-size:12px;color:#f8fafc;">${i.name}${i.price <= 0 ? ' <span style="color:#f87171;font-size:10px;">(بدون سعر)</span>' : ''}<div style="font-size:10px;color:#94a3b8;">${i.depts.join(' + ')}</div></td>
+        <td style="padding:7px 6px;font-size:12px;color:#f8fafc;">${i.name}${i.priceUsd <= 0 ? ' <span style="color:#f87171;font-size:10px;">(بدون سعر)</span>' : ''}<div style="font-size:10px;color:#94a3b8;">${i.depts.join(' + ')}</div></td>
         <td style="padding:7px 6px;font-size:12px;color:#cbd5e1;">${i.qty} ${i.unit}</td>
-        <td style="padding:7px 6px;font-size:12px;color:#fbbf24;">${formatMoney(i.price, i.currency)}</td>
-        <td style="padding:7px 6px;font-size:12px;font-weight:bold;color:#34d399;">${formatMoney(i.total, i.currency)}</td>
+        <td style="padding:7px 6px;font-size:12px;color:#fbbf24;">${formatMoney(i.priceUsd)}</td>
+        <td style="padding:7px 6px;font-size:12px;font-weight:bold;color:#34d399;">${formatMoney(i.totalUsd)}</td>
       </tr>`).join('');
 
     const waText = countsOnly
       ? [`🔢 *كشف مفصّل للأعداد (${label})*`, '────────────────────', ...Object.entries(byUnit).map(([u, t]) => `• إجمالي (${u}): *${t}*`), '────────────────────', ...items.map(i => `• ${i.name}: *${i.qty} ${i.unit}*`)].join('\n')
-      : [`📦 *كشف المستودع الكامل (${label})*`, '────────────────────', ...items.map(i => `• ${i.name}: ${i.qty} ${i.unit} × ${formatMoney(i.price, i.currency)} = *${formatMoney(i.total, i.currency)}*`), '────────────────────', `💰 *الإجمالي:* *${formatMoney(totalUsd, 'USD')}*`].join('\n');
+      : [`📦 *كشف المستودع الكامل (${label})*`, '────────────────────', ...items.map(i => `• ${i.name}: ${i.qty} ${i.unit} × ${formatMoney(i.priceUsd)} = *${formatMoney(i.totalUsd)}*`), '────────────────────', `💰 *الإجمالي:* *${formatMoney(totalUsd)}*`].join('\n');
 
     const ov = document.createElement('div');
     ov.id = 'wbReportModal';
@@ -155,9 +215,12 @@
           <button id="wbRpClose" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
         </div>
         <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;text-align:right;"><tbody>${rows}</tbody></table></div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-          <button id="wbRpCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;">📋 نسخ</button>
-          <button id="wbRpWa" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#22c55e;color:#020617;font-weight:bold;cursor:pointer;">📲 واتساب</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
+          <div style="font-size:13px;font-weight:bold;color:#34d399;">${countsOnly ? `الأصناف: ${items.length}` : `الإجمالي: ${formatMoney(totalUsd)}`}</div>
+          <div style="display:flex;gap:8px;">
+            <button id="wbRpCopy" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;">📋 نسخ</button>
+            <button id="wbRpWa" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#22c55e;color:#020617;font-weight:bold;cursor:pointer;">📲 واتساب</button>
+          </div>
         </div>
       </div>`;
     document.body.appendChild(ov);
@@ -168,13 +231,15 @@
   }
 
   function renderBar() {
+    const db = getCoreDb();
     const cards = findMaterialCards();
-    if (!cards.length) return;
+    if (!cards.length || !db) return;
 
     const deptMap = loadDeptMap();
-    const allParsed = cards.map(c => parseCardData(c, deptMap));
+    const allDbItems = buildAllItemsFromDb(deptMap);
+    const cardParsed = cards.map(c => resolveItemFromCard(c, db.inventory, deptMap)).filter(Boolean);
 
-    allParsed.forEach(item => {
+    cardParsed.forEach(item => {
       let badge = item.card.querySelector('.laith-item-total-badge');
       if (!badge) {
         badge = document.createElement('div');
@@ -182,9 +247,9 @@
         badge.style.cssText = 'margin-top:6px;padding:4px 8px;border-radius:8px;background:#020617;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;text-align:center;';
         item.card.appendChild(badge);
       }
-      badge.textContent = item.price > 0 ? `الإجمالي: ${formatMoney(item.total, item.currency)}` : 'الإجمالي: بدون سعر ⚠️';
-      badge.style.borderColor = item.price > 0 ? '#10b981' : '#ef4444';
-      badge.style.color = item.price > 0 ? '#34d399' : '#fca5a5';
+      badge.textContent = item.priceUsd > 0 ? `الإجمالي: ${formatMoney(item.totalUsd)}` : 'الإجمالي: بدون سعر ⚠️';
+      badge.style.borderColor = item.priceUsd > 0 ? '#10b981' : '#ef4444';
+      badge.style.color = item.priceUsd > 0 ? '#34d399' : '#fca5a5';
     });
 
     let bar = document.getElementById('wbToolbar');
@@ -224,15 +289,15 @@
 
     const q = (document.getElementById('wbSearch').value || '').trim().toLowerCase();
     const visible = [];
-    allParsed.forEach(item => {
-      const ok = (!q || (item.card.textContent || '').toLowerCase().includes(q)) && (activeDeptFilter === 'الكل' || item.depts.includes(activeDeptFilter));
+    cardParsed.forEach(item => {
+      const ok = (!q || item.name.toLowerCase().includes(q)) && (activeDeptFilter === 'الكل' || item.depts.includes(activeDeptFilter));
       item.card.style.display = ok ? '' : 'none';
       if (ok) visible.push(item);
     });
 
     document.getElementById('wbFullBtn').onclick = () => openReport(visible, activeDeptFilter, false);
     document.getElementById('wbCountsBtn').onclick = () => openReport(visible, activeDeptFilter, true);
-    document.getElementById('wbTotalBtn').onclick = () => openTotalModal(allParsed);
+    document.getElementById('wbTotalBtn').onclick = () => openTotalModal(allDbItems);
   }
 
   document.addEventListener('click', () => setTimeout(renderBar, 250), true);
