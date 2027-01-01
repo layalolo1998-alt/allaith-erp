@@ -601,8 +601,15 @@
           reader.onload = () => {
             try {
               const data = JSON.parse(String(reader.result || '{}'));
-              Object.keys(data).forEach(k => localStorage.setItem(k, data[k]));
-              document.getElementById('latBakMsg').textContent = '✓ تم الاسترجاع بنجاح! رح يتحدّث التطبيق الآن...';
+              // حماية النسخة المسترجعة من المسح بواسطة السحابة عند إعادة التحميل
+              localStorage.setItem('laith_block_cloud_overwrite', '1');
+              // دعم استرجاع ملفات النسخ الاحتياطية المباشرة (db) أو ملفات تفريغ localStorage
+              if (data && Array.isArray(data.orders)) {
+                localStorage.setItem('al_laith_royal_erp_v3_db', JSON.stringify(data));
+              } else {
+                Object.keys(data).forEach(k => localStorage.setItem(k, data[k]));
+              }
+              document.getElementById('latBakMsg').textContent = '✓ تم الاسترجاع والحماية بنجاح! رح يتحدّث التطبيق الآن...';
               setTimeout(() => window.location.reload(), 900);
             } catch (_) {
               document.getElementById('latBakMsg').style.color = '#f87171';
