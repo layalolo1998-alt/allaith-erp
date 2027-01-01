@@ -1,4 +1,4 @@
-/* === خصوصية الطلبيات + ترقيم L1 (بدون تكرار أبداً) + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط في نموذج الطلبية الجديدة فقط === */
+/* === خصوصية الطلبيات + ترقيم L1 (بدون تكرار أبداً + فك تعارض L6) + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط في نموذج الطلبية الجديدة فقط === */
 (function () {
   'use strict';
 
@@ -6,6 +6,7 @@
   const ORDER_SEQ_KEY = 'laith_order_seq_counter';
   const ORDER_META_KEY = 'laith_order_private_meta';
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
+  const FIX_L6_KEY = 'laith_fixed_l6_conflict_v1';
 
   function loadJson(k, fb) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
@@ -14,6 +15,26 @@
   function saveJson(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
   }
+
+  // إصلاح لمرة واحدة فقط: فك ارتباط أي طلبية جديدة عالقة بالرقم L6 وتحديث العداد إلى 6 على الأقل
+  (function fixL6Once() {
+    try {
+      if (localStorage.getItem(FIX_L6_KEY) === '1') return;
+      const map = loadJson(ORDER_MAP_KEY, {});
+      let changed = false;
+      Object.keys(map).forEach(k => {
+        if (map[k] === 'L6') {
+          delete map[k];
+          changed = true;
+        }
+      });
+      if (changed) saveJson(ORDER_MAP_KEY, map);
+      if (Number(localStorage.getItem(ORDER_SEQ_KEY) || '0') < 6) {
+        localStorage.setItem(ORDER_SEQ_KEY, '6');
+      }
+      localStorage.setItem(FIX_L6_KEY, '1');
+    } catch (_) {}
+  })();
 
   function isAdmin() {
     const allText = document.body.innerText || '';
