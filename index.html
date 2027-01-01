@@ -2143,6 +2143,7 @@
           }
           if (localEditVersion === versionAtStart) {
             hasPendingLocalEdits = false;
+            safeStorage.removeItem('laith_block_cloud_overwrite');
             setSyncPill('ok', '☁️ متزامن');
           } else {
             pendingPush = true;
@@ -2160,6 +2161,10 @@
 
       async function pullCloudNow() {
         if (cloudSyncBusy || hasPendingLocalEdits || pendingPush) return;
+        if (safeStorage.getItem('laith_block_cloud_overwrite') === '1') {
+          setSyncPill('ok', '🛡️ محمي (نسخة محلية)');
+          return;
+        }
         cloudSyncBusy = true;
         try {
           const res = await fetch(
@@ -4257,7 +4262,25 @@
         document.getElementById('importJsonBackupInput').addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0]; if (!file) return;
           const reader = new FileReader();
-          reader.onload = ev => { try { const parsed = JSON.parse(ev.target.result); if (parsed && Array.isArray(parsed.orders)) { db = parsed; normalizeDbShape(); saveDb(); renderEmblemAcrossApp(); navigateTo('launcher'); showToast('تم الاستيراد'); } } catch (err) {} };
+          reader.onload = ev => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (parsed && Array.isArray(parsed.orders)) {
+                db = parsed;
+                normalizeDbShape();
+                // حماية النسخة المسترجعة ورفعها للسحابة فوراً لمنع أي مسح
+                safeStorage.setItem('laith_block_cloud_overwrite', '1');
+                hasPendingLocalEdits = true;
+                saveDb();
+                setTimeout(pushCloudNow, 200);
+                renderEmblemAcrossApp();
+                navigateTo('launcher');
+                showToast('تم استرجاع النسخة الاحتياطية وحمايتها ورفعها للسحابة ☁️');
+              }
+            } catch (err) {
+              showToast('ملف النسخة الاحتياطية غير صالح');
+            }
+          };
           reader.readAsText(file); e.target.value = '';
         });
 
@@ -4287,6 +4310,8 @@
             configurable: true
           });
           window.saveDb = saveDb;
+          window.pullCloudNow = pullCloudNow;
+          window.pushCloudNow = pushCloudNow;
           window.render = () => {
             if (!session) return;
             if (activeView === 'launcher') renderLauncherGrid();
@@ -4301,6 +4326,8 @@
             getActiveView: () => activeView,
             getActiveWorkspace: () => activeWorkspaceKey,
             saveDb,
+            pullCloudNow,
+            pushCloudNow,
             render: window.render,
             navigateTo,
             showToast,
