@@ -1,10 +1,11 @@
-/* === خصوصية الطلبيات + ترقيم L1 + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط في نموذج الطلبية الجديدة فقط === */
+/* === خصوصية الطلبيات + ترقيم L1 (بدون تكرار أبداً) + حصر الحذف وإضافة المواد بالإدارة + القائمة أقسام فقط في نموذج الطلبية الجديدة فقط === */
 (function () {
   'use strict';
 
   const ORDER_MAP_KEY = 'laith_order_seq_map';
   const ORDER_SEQ_KEY = 'laith_order_seq_counter';
   const ORDER_META_KEY = 'laith_order_private_meta';
+  const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
 
   function loadJson(k, fb) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
@@ -26,8 +27,29 @@
     const map = loadJson(ORDER_MAP_KEY, {});
     if (map[clean]) return map[clean];
 
-    let counter = Number(localStorage.getItem(ORDER_SEQ_KEY) || '0');
-    counter += 1;
+    // فحص أعلى رقم L موجود فعلياً في كل الأماكن حتى لا يتكرر أي رقم أبداً
+    let maxNum = Number(localStorage.getItem(ORDER_SEQ_KEY) || '0');
+
+    Object.values(map).forEach(val => {
+      const m = String(val || '').match(/^L(\d+)$/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
+    });
+
+    const trackerList = loadJson(ORDERS_TRACK_KEY, []);
+    if (Array.isArray(trackerList)) {
+      trackerList.forEach(o => {
+        const m = String((o && o.code) || '').match(/^L(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+      });
+    }
+
+    const counter = maxNum + 1;
     const newId = 'L' + counter;
     map[clean] = newId;
 
@@ -78,7 +100,6 @@
 
   /* === تحويل القائمة إلى أقسام فقط + حقل "شو هي الشغلة؟ (إجباري)" في نموذج الإضافة فقط === */
   function enhanceNewOrderItemInput() {
-    // تنظيف أي مربع ظهر بالغلط جنب زر "إرجاع للقسم"
     document.querySelectorAll('.laith-required-item-wrap').forEach(w => {
       const parentTxt = (w.parentElement ? w.parentElement.textContent : '') || '';
       if (parentTxt.includes('إرجاع للقسم') || parentTxt.includes('تحويل للتنجيد')) {
@@ -90,11 +111,9 @@
       const hasSection = Array.from(sel.options).some(o => (o.textContent || '').includes('نجارة الطقومة') || (o.textContent || '').includes('نجارة غرف'));
       if (!hasSection) return false;
 
-      // تجاهل قائمة "إرجاع للقسم" داخل بطاقات الإنتاج
       const parentTxt = (sel.parentElement ? sel.parentElement.textContent : '') || '';
       if (parentTxt.includes('إرجاع للقسم')) return false;
 
-      // التأكد إن القائمة فيها خيارات الأصناف الأساسية مثل طقم سبور أو غرفة نوم
       const optTexts = Array.from(sel.options).map(o => o.textContent || '').join(' ');
       return optTexts.includes('طقم سبور') || optTexts.includes('غرفة نوم') || optTexts.includes('صالون ملكي');
     });
