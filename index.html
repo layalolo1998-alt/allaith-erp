@@ -2372,7 +2372,7 @@
           const wage = Number((o.financials && o.financials.wageUsd) || 0);
           if (!artClean || !wNameClean || wage <= 0) return;
           if (artClean === wNameClean || artClean.includes(wNameClean) || wNameClean.includes(artClean)) {
-            if (o.approvalStatus === 'approved') {
+            if (o.approvalStatus === 'approved' && !o.wageSettled) {
               pieceApprovedUsd += wage;
               approvedOrders.push(o);
             } else if (o.approvalStatus === 'pending_admin') {
@@ -4005,7 +4005,15 @@
             if (w) {
               if (!confirm(`هل أنت متأكد من تصفير حساب العامل (${w.name}) وبدء أسبوع جديد له وحده؟`)) return;
               w.logs = [];
-              saveDb(); renderPayrollView(); showToast(`تم تصفير حساب ${w.name} وبدء أسبوع جديد`);
+              const wNameClean = String(w.name || '').trim();
+              (db.orders || []).forEach(o => {
+                const artClean = String(o.artisan || '').trim();
+                if (!artClean || !wNameClean) return;
+                if (artClean === wNameClean || artClean.includes(wNameClean) || wNameClean.includes(artClean)) {
+                  if (o.approvalStatus === 'approved') o.wageSettled = true;
+                }
+              });
+              saveDb(); renderPayrollView(); showToast(`تم تصفير حساب ${w.name} (شاملاً القطع المعتمدة) وبدء أسبوع جديد`);
             }
             return;
           }
@@ -4176,8 +4184,12 @@
         });
 
         document.getElementById('newWeekResetBtn').addEventListener('click', () => {
-          if (!confirm('هل أنت متأكد من تصفير سجلات جميع العمال وبدء أسبوع جديد؟')) return;
-          db.workers.forEach(w => { w.logs = []; }); saveDb(); renderPayrollView(); showToast('تم بدء أسبوع جديد للجميع');
+          if (!confirm('هل أنت متأكد من تصفير سجلات جميع العمال (شاملاً القطع المعتمدة) وبدء أسبوع جديد؟')) return;
+          db.workers.forEach(w => { w.logs = []; });
+          (db.orders || []).forEach(o => {
+            if (o.approvalStatus === 'approved') o.wageSettled = true;
+          });
+          saveDb(); renderPayrollView(); showToast('تم بدء أسبوع جديد وتصفير حسابات الجميع');
         });
 
         document.getElementById('openCreateOrderBtn').addEventListener('click', () => openOrderEditor(null));
