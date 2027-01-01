@@ -1,10 +1,11 @@
-/* === أدوات الإدارة العامة المستقلة (جدول مواعيد تلقائي + تنبيه 4 أيام + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
+/* === أدوات الإدارة العامة المستقلة (جدول مواعيد تلقائي + تنبيه 4 أيام + ربط مباشر مع db.orders + نواقص + مصاريف مصنّفة + تقرير + نسخة احتياطية) === */
 (function () {
   'use strict';
 
   const EXPENSES_KEY = 'laith_daily_expenses_list';
   const LOW_STOCK_CACHE_KEY = 'laith_cached_low_stock_items';
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
+  const ORDER_MAP_KEY = 'laith_order_seq_map';
   const EXP_CATS = ['عام للمعمل', 'نجارة الغرف', 'نجارة الطقومة', 'قسم التنجيد', 'إكسسوارات', 'طلبية محددة'];
   const STAGES = ['بانتظار البدء', 'نجارة الغرف', 'نجارة الطقومة', 'قسم التنجيد', 'مستودع التجهيز', 'جاهزة للتسليم', 'مسلّمة'];
 
@@ -19,6 +20,84 @@
 
   function saveJson(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+  }
+
+  function getCoreDb() {
+    if (window.LAITH_CORE && typeof window.LAITH_CORE.getDb === 'function') {
+      const d = window.LAITH_CORE.getDb();
+      if (d && Array.isArray(d.orders)) return d;
+    }
+    if (window.db && Array.isArray(window.db.orders)) return window.db;
+    return null;
+  }
+
+  function saveCoreDb() {
+    try {
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.saveDb === 'function') {
+        window.LAITH_CORE.saveDb();
+      } else if (typeof window.saveDb === 'function') {
+        window.saveDb();
+      }
+      if (window.LAITH_CORE && typeof window.LAITH_CORE.render === 'function') {
+        window.LAITH_CORE.render();
+      } else if (typeof window.render === 'function') {
+        window.render();
+      }
+    } catch (_) {}
+  }
+
+  // ربط تعديل موعد التسليم في جدول المواعيد مع الطلبية الأساسية في db.orders حتى لا يرجع للتاريخ القديم
+  function syncDueDateToCoreDb(order) {
+    const db = getCoreDb();
+    if (!db || !Array.isArray(db.orders) || !order) return false;
+
+    const map = loadJson(ORDER_MAP_KEY, {});
+    const codeUpper = String(order.code || '').trim().toUpperCase();
+    const custClean = String(order.customer || '').trim();
+
+    let matched = db.orders.find(o => {
+      if (!o) return false;
+      const oId = String(o.id || '').trim().toUpperCase();
+      if (oId === codeUpper) return true;
+      if (map[oId] && String(map[oId]).trim().toUpperCase() === codeUpper) return true;
+      return false;
+    });
+
+    if (!matched && custClean) {
+      matched = db.orders.find(o => o && String(o.customerName || '').trim() === custClean);
+    }
+
+    if (matched) {
+      matched.deliveryDate = order.dueDate;
+      saveCoreDb();
+      return true;
+    }
+    return false;
+  }
+
+  // مزامنة أي تاريخ مُعدّل في db.orders إلى جدول المواعيد تلقائياً (فقط عند عدم وجود تعديل أحدث في الجدول)
+  function syncCoreDbToTracker() {
+    const db = getCoreDb();
+    if (!db || !Array.isArray(db.orders)) return;
+    const map = loadJson(ORDER_MAP_KEY, {});
+    const list = loadJson(ORDERS_TRACK_KEY, []);
+    if (!Array.isArray(list) || !list.length) return;
+
+    let changed = false;
+    list.forEach(item => {
+      if (!item) return;
+      const codeUpper = String(item.code || '').trim().toUpperCase();
+      const matched = db.orders.find(o => {
+        if (!o) return false;
+        const oId = String(o.id || '').trim().toUpperCase();
+        return oId === codeUpper || (map[oId] && String(map[oId]).trim().toUpperCase() === codeUpper);
+      });
+      if (matched && matched.deliveryDate && item.dueDate !== matched.deliveryDate && !item._manualDateLock) {
+        item.dueDate = matched.deliveryDate;
+        changed = true;
+      }
+    });
+    if (changed) saveJson(ORDERS_TRACK_KEY, list);
   }
 
   function formatNow() {
@@ -169,13 +248,13 @@
               ${STAGES.map(s => `<option value="${s}" ${order.stage === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </label>
-          <label style="font-size:12px;color:#cbd5e1;">تعديل موعد التسليم:
+          <label style="font-size:12px;color:#cbd5e1;">تعديل موعد التسليم (يتحدث تلقائياً بالبرنامج):
             <input id="lodDate" type="date" value="${order.dueDate || ''}" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;box-sizing:border-box;" />
           </label>
           <label style="font-size:12px;color:#cbd5e1;">تفاصيل وملاحظات (شو صار فيها):
             <textarea id="lodNotes" rows="3" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;box-sizing:border-box;font-family:inherit;">${order.notes || ''}</textarea>
           </label>
-          <button id="lodSave" type="button" style="padding:9px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;">💾 حفظ التحديث</button>
+          <button id="lodSave" type="button" style="padding:9px;border-radius:8px;border:none;background:#10b981;color:#020617;font-weight:bold;cursor:pointer;">💾 حفظ التحديث ومزامنة الموعد</button>
         </div>
 
         <div style="margin-bottom:12px;">
@@ -212,6 +291,9 @@
       order.dueDate = document.getElementById('lodDate').value;
       order.notes = document.getElementById('lodNotes').value.trim();
       order.updatedAt = formatNow().date + ' ' + formatNow().time;
+      order._manualDateLock = true;
+      // مزامنة التاريخ مباشرة إلى الطلبية الأساسية في db.orders حتى لا يعود أبداً للتاريخ القديم
+      syncDueDateToCoreDb(order);
       onUpdate(order);
       ov.remove();
     };
@@ -220,6 +302,8 @@
   function openAdminModal(initialTab) {
     const old = document.getElementById('laithAdminToolsModal');
     if (old) old.remove();
+
+    syncCoreDbToTracker();
 
     let activeTab = initialTab || (countUrgentOrders() > 0 ? 'orders' : 'lowstock');
     let showManualOrderForm = false;
@@ -374,7 +458,7 @@
             const stage = document.getElementById('loStage').value;
             const notes = (document.getElementById('loNotes').value || '').trim();
             const existingIdx = list.findIndex(x => x.code.toUpperCase() === code);
-            const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), code, customer, phone, dueDate, stage, notes, updatedAt: formatNow().date };
+            const rec = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), code, customer, phone, dueDate, stage, notes, _manualDateLock: true, updatedAt: formatNow().date };
             if (existingIdx >= 0) {
               rec.id = list[existingIdx].id;
               list[existingIdx] = rec;
@@ -382,6 +466,7 @@
               list.unshift(rec);
             }
             saveJson(ORDERS_TRACK_KEY, list);
+            syncDueDateToCoreDb(rec);
             showManualOrderForm = false;
             renderTab();
             mountHeaderButton();
@@ -601,9 +686,7 @@
           reader.onload = () => {
             try {
               const data = JSON.parse(String(reader.result || '{}'));
-              // حماية النسخة المسترجعة من المسح بواسطة السحابة عند إعادة التحميل
               localStorage.setItem('laith_block_cloud_overwrite', '1');
-              // دعم استرجاع ملفات النسخ الاحتياطية المباشرة (db) أو ملفات تفريغ localStorage
               if (data && Array.isArray(data.orders)) {
                 localStorage.setItem('al_laith_royal_erp_v3_db', JSON.stringify(data));
               } else {
