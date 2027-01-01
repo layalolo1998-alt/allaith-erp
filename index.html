@@ -4219,7 +4219,15 @@
 
           const isSofa = ['طقم سبور', 'طقم زاوية', 'صالون ملكي'].includes(category);
           const initStage = destinationType === 'showroom_stock' ? 'showroom' : (isSofa ? 'sofa_carpentry' : 'room_carpentry');
-          db.orders.unshift({ id: 'ORD-' + (705 + db.orders.length), destinationType, customerName, phone, area, category, model, specs, artisan, deptNotes, pickupDate, deliveryDate, duration, stage: initStage, previousStage: initStage, started: false, paused: false, progressPct: 0, consumed: [], approvalStatus: 'in_progress', media: [...draftOrderMedia], financials: { wageUsd, extraCostUsd }, history: [{ text: `إضافة طلبية وتوجيهها إلى ${STAGE_LABELS[initStage]}`, time: nowStamp() }] });
+          let nextOrdNum = 705;
+          (db.orders || []).forEach(x => {
+            const m = String(x.id || '').match(/(\d+)/);
+            if (m) {
+              const n = parseInt(m[1], 10);
+              if (!isNaN(n) && n >= nextOrdNum) nextOrdNum = n + 1;
+            }
+          });
+          db.orders.unshift({ id: 'ORD-' + nextOrdNum, destinationType, customerName, phone, area, category, model, specs, artisan, deptNotes, pickupDate, deliveryDate, duration, stage: initStage, previousStage: initStage, started: false, paused: false, progressPct: 0, consumed: [], approvalStatus: 'in_progress', media: [...draftOrderMedia], financials: { wageUsd, extraCostUsd }, history: [{ text: `إضافة طلبية وتوجيهها إلى ${STAGE_LABELS[initStage]}`, time: nowStamp() }] });
           draftOrderMedia = []; orderSketchHasStroke = false; saveDb(); document.getElementById('orderModalBackdrop').classList.add('hidden'); renderAdminOrdersPanel(); showToast('تمت إضافة الطلبية');
         });
 
@@ -4268,7 +4276,6 @@
               if (parsed && Array.isArray(parsed.orders)) {
                 db = parsed;
                 normalizeDbShape();
-                // حماية النسخة المسترجعة ورفعها للسحابة فوراً لمنع أي مسح
                 safeStorage.setItem('laith_block_cloud_overwrite', '1');
                 hasPendingLocalEdits = true;
                 saveDb();
