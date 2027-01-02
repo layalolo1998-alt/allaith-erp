@@ -1,6 +1,7 @@
-/* === نظام الحضور والانصراف الذكي (GPS) لمعمل الليث لتصنيع المفروشات ===
- * إحداثيات المعمل: دمشق - جرمانا (F8WR+FWJ)
- * بدون كاميرا — خفيف وسريع — يحسب الساعات والأجر تلقائياً ويربطه مباشرة بـ db.workers
+/* === نظام الحضور والانصراف الذكي (GPS) + الإضافي + حماية نسيان الانصراف ===
+ * معمل الليث لتصنيع المفروشات - دمشق، جرمانا (F8WR+FWJ)
+ * النطاق المسموح: 60 متر
+ * ساعة الإضافي: بنفس سعر الساعة العادية (×1)
  */
 (function () {
   'use strict';
@@ -9,6 +10,7 @@
   const WORKSHOP_LAT = 33.49621;
   const WORKSHOP_LNG = 36.34229;
   const ALLOWED_RADIUS_METERS = 60; // النطاق المسموح حول المعمل بالمتر
+  const OVERTIME_MULTIPLIER = 1.0; // سعر ساعة الإضافي = نفس سعر الساعة العادية (×1)
 
   const ACTIVE_SHIFTS_KEY = 'laith_active_attendance_shifts';
 
@@ -85,6 +87,52 @@
     return `${h}:${m}`;
   }
 
+  function computeRates(w) {
+    const weekly = Number(w.weeklyWageUsd || 0);
+    const days = Math.max(1, Number(w.daysPerWeek || 6));
+    const hours = Math.max(1, Number(w.hoursPerDay || 9));
+    const dayRate = weekly / days;
+    const hourRate = dayRate / hours;
+    return { weekly, days, hours, dayRate, hourRate };
+  }
+
+  // حماية نسيان الانصراف: إغلاق أي شفت قديم من يوم سابق بدون حساب 24 ساعة وهمية
+  function cleanupStaleShifts() {
+    const today = getTodayIso();
+    const shifts = loadShifts();
+    const db = getDb();
+    let changed = false;
+
+    Object.keys(shifts).forEach(workerId => {
+      const s = shifts[workerId];
+      if (s && s.date && s.date < today) {
+        if (db && Array.isArray(db.workers)) {
+          const worker = db.workers.find(x => x.id === workerId);
+          if (worker) {
+            if (!Array.isArray(worker.logs)) worker.logs = [];
+            worker.logs.unshift({
+              id: 'WL-MISS-' + Date.now() + '-' + workerId,
+              date: s.date,
+              type: 'hours',
+              hours: 0,
+              startTime: s.checkInTime || '',
+              endTime: '—',
+              amountUsd: 0,
+              note: `⚠️ نسي تسجيل انصراف (دخول ${s.checkInTime || ''}) — يرجى المراجعة من الإدارة`
+            });
+            changed = true;
+          }
+        }
+        delete shifts[workerId];
+        saveShifts(shifts);
+      }
+    });
+
+    if (changed) {
+      saveDbAndRender();
+    }
+  }
+
   function verifyLocation(onOk, onFail) {
     if (!navigator.geolocation) {
       onFail('جهازك لا يدعم تحديد الموقع (GPS).');
@@ -108,15 +156,6 @@
     );
   }
 
-  function computeRates(w) {
-    const weekly = Number(w.weeklyWageUsd || 0);
-    const days = Math.max(1, Number(w.daysPerWeek || 6));
-    const hours = Math.max(1, Number(w.hoursPerDay || 9));
-    const dayRate = weekly / days;
-    const hourRate = dayRate / hours;
-    return { weekly, days, hours, dayRate, hourRate };
-  }
-
   function mountAttendanceBox() {
     const payrollView = document.getElementById('payrollView');
     if (!payrollView || payrollView.classList.contains('hidden')) return;
@@ -124,6 +163,9 @@
     const session = getSession();
     const db = getDb();
     if (!session || !db || !Array.isArray(db.workers)) return;
+
+    // فحص الشفتات القديمة أولاً
+    cleanupStaleShifts();
 
     const existing = document.getElementById('laithAttendanceBox');
     if (existing) {
@@ -141,7 +183,7 @@
         <div class="flex-between">
           <div>
             <h3 style="margin:0;font-size:15px;font-weight:900;color:#34d399;">📍 تسجيل الحضور والانصراف (بالـ GPS)</h3>
-            <p class="xs muted" style="margin:3px 0 0;">يتم التحقق من وجودك داخل معمل الليث (جرمانا) قبل التسجيل</p>
+            <p class="xs muted" style="margin:3px 0 0;">يتم التحقق من وجودك داخل معمل الليث (جرمانا) • النطاق: ${ALLOWED_RADIUS_METERS} متر</p>
           </div>
           <span id="attStatusBadge" class="badge badge-gold">غير مسجّل دخول</span>
         </div>
@@ -156,12 +198,21 @@
       box.innerHTML = `
         <div class="flex-between">
           <div>
-            <h3 style="margin:0;font-size:15px;font-weight:900;color:#34d399;">📍 متابعة الحضور والانصراف النشط (GPS)</h3>
-            <p class="xs muted" style="margin:3px 0 0;">إحداثيات المعمل: جرمانا (F8WR+FWJ) • النطاق المسموح: ${ALLOWED_RADIUS_METERS} متر</p>
+            <h3 style="margin:0;font-size:15px;font-weight:900;color:#34d399;">📍 متابعة الحضور والانصراف + الإضافي (GPS)</h3>
+            <p class="xs muted" style="margin:3px 0 0;">جرمانا (F8WR+FWJ) • النطاق: ${ALLOWED_RADIUS_METERS} متر • الإضافي: بنفس سعر الساعة العادية</p>
           </div>
           <span id="attAdminCountBadge" class="badge badge-emerald">0 متواجدون حالياً</span>
         </div>
         <div id="attAdminActiveList" class="xs stack-sm" style="margin-top:8px;"></div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #1e293b;">
+          <div class="xs bold" style="color:#fbbf24;margin-bottom:6px;">⏰ تسجيل ساعات إضافية يدوياً (نفس سعر الساعة العادية):</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="attOtWorkerSel" class="sel" style="flex:1.5;min-width:130px;padding:7px;"></select>
+            <input id="attOtHoursInp" type="number" step="0.5" min="0.5" placeholder="الساعات" class="inp ltr" style="width:90px;padding:7px;" />
+            <input id="attOtNoteInp" type="text" placeholder="ملاحظة (اختياري)" class="inp" style="flex:1.2;min-width:120px;padding:7px;" />
+            <button id="attOtAddBtn" type="button" class="btn btn-sm btn-gold">+ إضافة إضافي</button>
+          </div>
+        </div>
       `;
     }
 
@@ -175,6 +226,9 @@
     if (session.type === 'worker') {
       document.getElementById('attCheckInBtn').onclick = () => handleCheckIn(session.workerId);
       document.getElementById('attCheckOutBtn').onclick = () => handleCheckOut(session.workerId);
+    } else {
+      const otBtn = document.getElementById('attOtAddBtn');
+      if (otBtn) otBtn.onclick = handleAdminAddOvertime;
     }
 
     updateAttendanceUi();
@@ -215,6 +269,16 @@
     } else {
       const badge = document.getElementById('attAdminCountBadge');
       const listEl = document.getElementById('attAdminActiveList');
+      const selEl = document.getElementById('attOtWorkerSel');
+
+      if (selEl && Array.isArray(db.workers)) {
+        const curVal = selEl.value;
+        selEl.innerHTML = db.workers
+          .map(w => `<option value="${w.id}">${w.name}</option>`)
+          .join('');
+        if (curVal && db.workers.some(w => w.id === curVal)) selEl.value = curVal;
+      }
+
       if (!badge || !listEl) return;
 
       const activeIds = Object.keys(shifts).filter(id => shifts[id] && shifts[id].checkInIso);
@@ -233,6 +297,39 @@
         </div>`;
       }).join('');
     }
+  }
+
+  function handleAdminAddOvertime() {
+    const db = getDb();
+    if (!db || !Array.isArray(db.workers)) return;
+    const workerId = document.getElementById('attOtWorkerSel').value;
+    const hours = Number(document.getElementById('attOtHoursInp').value || 0);
+    const noteRaw = (document.getElementById('attOtNoteInp').value || '').trim();
+    if (!workerId || hours <= 0) {
+      toast('اختر العامل وأدخل عدد الساعات الإضافية');
+      return;
+    }
+    const worker = db.workers.find(x => x.id === workerId);
+    if (!worker) return;
+
+    const rates = computeRates(worker);
+    const otRate = rates.hourRate * OVERTIME_MULTIPLIER;
+    const earned = rates.weekly > 0 ? Number((hours * otRate).toFixed(2)) : 0;
+
+    if (!Array.isArray(worker.logs)) worker.logs = [];
+    worker.logs.unshift({
+      id: 'WL-OT-' + Date.now(),
+      date: getTodayIso(),
+      type: 'hours',
+      hours: hours,
+      amountUsd: earned,
+      note: `⏰ إضافي يدوي (${hours} ساعة)${noteRaw ? ' — ' + noteRaw : ''}`
+    });
+
+    document.getElementById('attOtHoursInp').value = '';
+    document.getElementById('attOtNoteInp').value = '';
+    saveDbAndRender();
+    toast(`✓ تم تسجيل ${hours} ساعة إضافية لـ ${worker.name}`);
   }
 
   function setMsg(text, isError) {
@@ -280,29 +377,75 @@
           return;
         }
 
+        const today = getTodayIso();
+        // حماية إضافية عند الانصراف
+        if (cur.date && cur.date < today) {
+          if (!Array.isArray(worker.logs)) worker.logs = [];
+          worker.logs.unshift({
+            id: 'WL-MISS-' + Date.now(),
+            date: cur.date,
+            type: 'hours',
+            hours: 0,
+            startTime: cur.checkInTime || '',
+            endTime: '—',
+            amountUsd: 0,
+            note: `⚠️ نسي تسجيل انصراف (دخول ${cur.checkInTime || ''}) — يرجى المراجعة من الإدارة`
+          });
+          delete shifts[workerId];
+          saveShifts(shifts);
+          saveDbAndRender();
+          setMsg('⚠️ تم إغلاق الدوام القديم بدون حساب ساعات لتغيّر اليوم. يمكنك الآن تسجيل دخول جديد.', true);
+          toast('تم إغلاق الشفت القديم للمراجعة');
+          updateAttendanceUi();
+          return;
+        }
+
         const now = new Date();
         const start = new Date(cur.checkInIso);
-        const diffHours = Math.max(0.1, Number(((now - start) / (1000 * 60 * 60)).toFixed(2)));
+        const totalHours = Math.max(0.1, Number(((now - start) / (1000 * 60 * 60)).toFixed(2)));
         const rates = computeRates(worker);
-        const earned = rates.weekly > 0 ? Number((diffHours * rates.hourRate).toFixed(2)) : 0;
+        const regularCap = rates.hours; // ساعات الدوام الرسمي للعامل
+
+        const regularHours = Number(Math.min(totalHours, regularCap).toFixed(2));
+        const overtimeHours = Number(Math.max(0, totalHours - regularCap).toFixed(2));
+
+        const regularEarned = rates.weekly > 0 ? Number((regularHours * rates.hourRate).toFixed(2)) : 0;
+        const overtimeEarned = rates.weekly > 0 ? Number((overtimeHours * rates.hourRate * OVERTIME_MULTIPLIER).toFixed(2)) : 0;
 
         if (!Array.isArray(worker.logs)) worker.logs = [];
+
+        // سطر الدوام الرسمي
         worker.logs.unshift({
           id: 'WL-GPS-' + Date.now(),
-          date: cur.date || getTodayIso(),
+          date: cur.date || today,
           type: 'hours',
-          hours: diffHours,
+          hours: regularHours,
           startTime: cur.checkInTime,
           endTime: formatTimeHHMM(now),
-          amountUsd: earned,
-          note: `حضور وانصراف (GPS) من ${cur.checkInTime} إلى ${formatTimeHHMM(now)}`
+          amountUsd: regularEarned,
+          note: `حضور وانصراف (GPS) من ${cur.checkInTime} إلى ${formatTimeHHMM(now)}${overtimeHours > 0 ? ' (دوام رسمي)' : ''}`
         });
+
+        // سطر الإضافي منفصل تلقائياً بنفس سعر الساعة العادية
+        if (overtimeHours > 0) {
+          worker.logs.unshift({
+            id: 'WL-OT-' + (Date.now() + 1),
+            date: cur.date || today,
+            type: 'hours',
+            hours: overtimeHours,
+            startTime: cur.checkInTime,
+            endTime: formatTimeHHMM(now),
+            amountUsd: overtimeEarned,
+            note: `⏰ إضافي تلقائي (GPS): ${overtimeHours} ساعة فوق الدوام الرسمي (بنفس سعر الساعة)`
+          });
+        }
 
         delete shifts[workerId];
         saveShifts(shifts);
         saveDbAndRender();
-        setMsg(`✓ تم تسجيل الانصراف بنجاح — مدة العمل: ${diffHours} ساعة.`, false);
-        toast(`✓ تم تسجيل انصرافك (${diffHours} ساعة)`);
+        const otText = overtimeHours > 0 ? ` (منها ${overtimeHours} ساعة إضافي)` : '';
+        setMsg(`✓ تم تسجيل الانصراف — المجموع: ${totalHours} ساعة${otText}.`, false);
+        toast(`✓ تم تسجيل انصرافك (${totalHours} ساعة${otText})`);
         updateAttendanceUi();
       },
       errMsg => {
