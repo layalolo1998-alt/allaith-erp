@@ -1,5 +1,5 @@
 /**
- * محرك المزامنة المستقل لمعمل الليث لتصنيع المفروشات (النسخة النهائية)
+ * محرك المزامنة المستقل لمعمل الليث لتصنيع المفروشات (النسخة النهائية مع الترحيل التلقائي)
  * يربط التطبيق مباشرةً بالـ 9 جداول المنفصلة في Supabase
  * يمنع مسح البيانات أو تعارض تعديلات العمال والمدير بنفس الوقت
  */
@@ -206,4 +206,20 @@
   };
 
   window.LaithSync = LaithSync;
+
+  // تشغيل الترحيل التلقائي لمرة واحدة فقط بدون كيبورد أو Console
+  window.addEventListener('load', () => {
+    if (!localStorage.getItem('laith_migrated_v1')) {
+      setTimeout(() => {
+        LaithSync.migrateLocalToTables()
+          .then(res => {
+            localStorage.setItem('laith_migrated_v1', 'true');
+            alert('✅ تم نقل البيانات الحالية بنجاح إلى الجداول الجديدة! (' + res.migrated + ' سجل)');
+          })
+          .catch(err => {
+            console.error('خطأ في الترحيل التلقائي:', err);
+          });
+      }, 2000);
+    }
+  });
 })();
