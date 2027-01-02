@@ -697,12 +697,100 @@
     );
   }
 
+
+  // ===== ربط الإشعار مباشرةً بزر «أدوات الإدارة» العلوي + نافذة تأكيد سريعة من أي شاشة =====
+  function ensureAdminToolsModal() {
+    let modal = document.getElementById('laithAttQuickModalBackdrop');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'laithAttQuickModalBackdrop';
+    modal.className = 'modal-backdrop hidden';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(3,5,10,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;';
+    modal.innerHTML = `
+      <div class="panel panel-gold modal-card stack-sm" style="width:100%;max-width:640px;max-height:88vh;overflow-y:auto;padding:18px;border:1.5px solid #10b981;background:#0b1220;">
+        <div class="flex-between" style="padding-bottom:8px;border-bottom:1px solid #1e293b;">
+          <strong style="font-size:15px;color:#34d399;">📍 تأكيدات الحضور والانصراف (أدوات الإدارة)</strong>
+          <button type="button" id="closeLaithAttQuickModalBtn" class="btn btn-xs btn-ghost">✕ إغلاق</button>
+        </div>
+        <div id="laithAttQuickModalBody" class="stack-sm"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.querySelector('#closeLaithAttQuickModalBtn').onclick = () => modal.classList.add('hidden');
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+    return modal;
+  }
+
+  function openAdminToolsAttendanceModal() {
+    const modal = ensureAdminToolsModal();
+    const body = modal.querySelector('#laithAttQuickModalBody');
+    body.innerHTML = buildAdminAttendanceHtml('mdl');
+    bindAdminActions(body);
+    modal.classList.remove('hidden');
+  }
+
+  function syncAdminToolsHeaderButton() {
+    const session = getSession();
+    if (!session || session.type !== 'admin') return;
+
+    const { total } = getPendingCounts();
+    const buttons = Array.from(document.querySelectorAll('#topHeader button, header button'));
+    const adminToolsBtn = buttons.find(b => b.textContent && b.textContent.includes('أدوات الإدارة'));
+
+    // تحديث شارة العدد على زر «أدوات الإدارة» نفسه
+    if (adminToolsBtn) {
+      let badge = adminToolsBtn.querySelector('.laith-att-tools-badge');
+      if (total > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'laith-att-tools-badge';
+          badge.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-right:5px;border-radius:999px;background:#e11d48;color:#fff;font-size:10px;font-weight:900;';
+          adminToolsBtn.appendChild(badge);
+        }
+        badge.textContent = total;
+      } else if (badge) {
+        badge.remove();
+      }
+
+      // إضافة زر سريع «📍 الحضور» جنب زر «أدوات الإدارة» ليفتح نافذة التأكيد فوراً من أي صفحة
+      if (!document.getElementById('laithQuickAttTopBtn') && adminToolsBtn.parentElement) {
+        const qBtn = document.createElement('button');
+        qBtn.id = 'laithQuickAttTopBtn';
+        qBtn.type = 'button';
+        qBtn.className = 'btn btn-sm btn-emerald';
+        qBtn.style.cssText = 'display:inline-flex;align-items:center;gap:5px;';
+        qBtn.innerHTML = `📍 الحضور <span id="laithQuickAttTopBadge" class="${total > 0 ? '' : 'hidden'}" style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#e11d48;color:#fff;font-size:10px;font-weight:900;">${total}</span>`;
+        qBtn.onclick = openAdminToolsAttendanceModal;
+        adminToolsBtn.insertAdjacentElement('afterend', qBtn);
+      } else {
+        const topBadge = document.getElementById('laithQuickAttTopBadge');
+        if (topBadge) {
+          topBadge.textContent = total;
+          topBadge.classList.toggle('hidden', total <= 0);
+        }
+      }
+    }
+
+    // تحديث جسم المودال إذا كان مفتوحاً
+    const modal = document.getElementById('laithAttQuickModalBackdrop');
+    if (modal && !modal.classList.contains('hidden')) {
+      const body = modal.querySelector('#laithAttQuickModalBody');
+      if (body) {
+        body.innerHTML = buildAdminAttendanceHtml('mdl');
+        bindAdminActions(body);
+      }
+    }
+  }
+
   function tick() {
     cleanupStaleShifts();
     check6PmReminder();
     mountPayrollBox();
     mountAdminHubBox();
     updateLauncherBadge();
+    syncAdminToolsHeaderButton();
   }
 
   setInterval(tick, 1500);
