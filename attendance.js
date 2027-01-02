@@ -18,6 +18,18 @@
   const PENDING_OUT_KEY = 'laith_pending_checkout_reqs';
   const REMINDER_SENT_KEY = 'laith_att_6pm_notified_date';
 
+  function ensureDbAttendance() {
+    const db = getDb();
+    if (!db) return null;
+    if (!db.attendance || typeof db.attendance !== 'object') {
+      db.attendance = { shifts: {}, pendingIn: {}, pendingOut: {} };
+    }
+    if (!db.attendance.shifts || typeof db.attendance.shifts !== 'object') db.attendance.shifts = {};
+    if (!db.attendance.pendingIn || typeof db.attendance.pendingIn !== 'object') db.attendance.pendingIn = {};
+    if (!db.attendance.pendingOut || typeof db.attendance.pendingOut !== 'object') db.attendance.pendingOut = {};
+    return db.attendance;
+  }
+
   function loadJson(key) {
     try {
       return JSON.parse(localStorage.getItem(key) || '{}') || {};
@@ -31,12 +43,45 @@
     } catch (_) {}
   }
 
-  function loadShifts() { return loadJson(ACTIVE_SHIFTS_KEY); }
-  function saveShifts(o) { saveJson(ACTIVE_SHIFTS_KEY, o); }
-  function loadPendingIn() { return loadJson(PENDING_IN_KEY); }
-  function savePendingIn(o) { saveJson(PENDING_IN_KEY, o); }
-  function loadPendingOut() { return loadJson(PENDING_OUT_KEY); }
-  function savePendingOut(o) { saveJson(PENDING_OUT_KEY, o); }
+  function syncCloud() {
+    const core = getCore();
+    if (core && typeof core.saveDb === 'function') core.saveDb();
+    else if (typeof window.saveDb === 'function') window.saveDb();
+    if (typeof window.pushCloudNow === 'function') {
+      setTimeout(() => { try { window.pushCloudNow(); } catch (_) {} }, 150);
+    }
+  }
+
+  function loadShifts() {
+    const att = ensureDbAttendance();
+    if (att) return att.shifts;
+    return loadJson(ACTIVE_SHIFTS_KEY);
+  }
+  function saveShifts(o) {
+    saveJson(ACTIVE_SHIFTS_KEY, o);
+    const att = ensureDbAttendance();
+    if (att) { att.shifts = o; syncCloud(); }
+  }
+  function loadPendingIn() {
+    const att = ensureDbAttendance();
+    if (att) return att.pendingIn;
+    return loadJson(PENDING_IN_KEY);
+  }
+  function savePendingIn(o) {
+    saveJson(PENDING_IN_KEY, o);
+    const att = ensureDbAttendance();
+    if (att) { att.pendingIn = o; syncCloud(); }
+  }
+  function loadPendingOut() {
+    const att = ensureDbAttendance();
+    if (att) return att.pendingOut;
+    return loadJson(PENDING_OUT_KEY);
+  }
+  function savePendingOut(o) {
+    saveJson(PENDING_OUT_KEY, o);
+    const att = ensureDbAttendance();
+    if (att) { att.pendingOut = o; syncCloud(); }
+  }
 
   function getCore() { return window.LAITH_CORE || null; }
   function getDb() {
