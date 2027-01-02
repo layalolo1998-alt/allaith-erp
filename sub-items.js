@@ -1,4 +1,4 @@
-/* === نظام القطع الفرعية المتكامل (مرتبط بجدول المتابعة والمواعيد + مزامنة سحابية عبر db) === */
+/* === نظام القطع الفرعية المتكامل (مزامنة سحابية + سحب المحولين قبل + عرض داخل كل قسم) === */
 (function () {
   'use strict';
 
@@ -6,6 +6,14 @@
   const ORDERS_TRACK_KEY = 'laith_orders_delivery_tracker';
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
+
+  // ربط اسم القسم بمفتاح الشاشة في التطبيق
+  const DEPT_TO_WS = {
+    'قسم التنجيد': 'upholstery',
+    'نجارة الطقومة': 'sofa_carpentry',
+    'نجارة غرف ونجارة عامة': 'room_carpentry',
+    'دهان / بخ': 'inv_ready'
+  };
 
   function getCore() { return window.LAITH_CORE || null; }
   function getDb() {
@@ -23,13 +31,57 @@
     }
   }
 
+  // دمج القطع القديمة الموجودة محلياً مع السحابة تلقائياً حتى لا يضيع أي تحويل سابق
+  function mergeAndMigrateLegacy(key, cloudArr, localArr) {
+    const map = new Map();
+    const cList = Array.isArray(cloudArr) ? cloudArr : [];
+    const lList = Array.isArray(localArr) ? localArr : [];
+    cList.forEach(item => {
+      if (item && (item.id || item.code || item.subCode)) {
+        map.set(item.id || item.subCode || item.code, item);
+      }
+    });
+    let addedFromLocal = false;
+    lList.forEach(item => {
+      const k = item && (item.id || item.subCode || item.code);
+      if (k && !map.has(k)) {
+        map.set(k, item);
+        addedFromLocal = true;
+      }
+    });
+    return { merged: Array.from(map.values()), addedFromLocal };
+  }
+
+  function loadLocalOnly(k, fb) {
+    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
+  }
+
   function loadJson(k, fb) {
     const db = getDb();
+    const localArr = loadLocalOnly(k, []);
     if (db) {
-      if (k === SUB_ITEMS_KEY && Array.isArray(db.subItems)) return db.subItems;
-      if (k === ORDERS_TRACK_KEY && Array.isArray(db.deliveryTracker)) return db.deliveryTracker;
+      if (k === SUB_ITEMS_KEY) {
+        if (!Array.isArray(db.subItems)) db.subItems = [];
+        const { merged, addedFromLocal } = mergeAndMigrateLegacy(k, db.subItems, localArr);
+        if (addedFromLocal) {
+          db.subItems = merged;
+          try { localStorage.setItem(k, JSON.stringify(merged)); } catch (_) {}
+          syncCloudNow();
+        }
+        return merged;
+      }
+      if (k === ORDERS_TRACK_KEY) {
+        if (!Array.isArray(db.deliveryTracker)) db.deliveryTracker = [];
+        const { merged, addedFromLocal } = mergeAndMigrateLegacy(k, db.deliveryTracker, localArr);
+        if (addedFromLocal) {
+          db.deliveryTracker = merged;
+          try { localStorage.setItem(k, JSON.stringify(merged)); } catch (_) {}
+          syncCloudNow();
+        }
+        return merged;
+      }
     }
-    try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
+    return Array.isArray(localArr) ? localArr : fb;
   }
 
   function saveJson(k, v) {
@@ -73,6 +125,11 @@
     const found = orders.find(o => o.code && o.code.toUpperCase() === parentCode.toUpperCase());
     if (found && found.customer && found.customer !== 'زبون' && !found.customer.includes('#')) {
       return found.customer;
+    }
+    const db = getDb();
+    if (db && Array.isArray(db.orders)) {
+      const ord = db.orders.find(o => o.id && o.id.toUpperCase() === parentCode.toUpperCase());
+      if (ord && ord.customerName) return ord.customerName;
     }
     return 'زبون';
   }
@@ -143,6 +200,101 @@
     if (diff === 0) return `<span style="padding:3px 9px;border-radius:999px;background:#450a0a;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:bold;white-space:nowrap;">التسليم اليوم</span>`;
     if (diff <= 4) return `<span style="padding:3px 9px;border-radius:999px;background:#422006;border:1px solid #f59e0b;color:#fde68a;font-size:11px;font-weight:bold;white-space:nowrap;">⚠️ باقي ${diff} يوم</span>`;
     return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ باقي ${diff} يوم</span>`;
+  }
+
+  // ===== عرض القطع الفرعية المحوّلة مباشرةً داخل كل قسم (مثلاً داخل قسم التنجيد) =====
+  function renderDeptIncomingSubItems() {
+    const wsView = document.getElementById('workspaceView');
+    if (!wsView || wsView.classList.contains('hidden')) {
+      const oldBox = document.getElementById('laithDeptIncomingSubsBox');
+      if (oldBox) oldBox.remove();
+      return;
+    }
+
+    const core = getCore();
+    const wsKey = core && typeof core.getActiveWorkspace === 'function'
+      ? core.getActiveWorkspace()
+      : '';
+
+    const allSubs = loadJson(SUB_ITEMS_KEY, []);
+    const myDeptSubs = allSubs.filter(s => DEPT_TO_WS[s.dept] === wsKey);
+
+    let box = document.getElementById('laithDeptIncomingSubsBox');
+    if (!myDeptSubs.length) {
+      if (box) box.remove();
+      return;
+    }
+
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'laithDeptIncomingSubsBox';
+      box.className = 'panel panel-gold stack-sm';
+      box.style.cssText = 'padding:14px;margin-bottom:14px;border:1.5px solid #38bdf8;background:#0b1220;';
+      const ordersGrid = document.getElementById('workspaceOrdersGrid');
+      if (ordersGrid && ordersGrid.parentElement) {
+        ordersGrid.parentElement.insertBefore(box, ordersGrid);
+      } else {
+        wsView.appendChild(box);
+      }
+    }
+
+    const pendingCount = myDeptSubs.filter(s => s.status !== 'done').length;
+    box.innerHTML = `
+      <div class="flex-between">
+        <div>
+          <h3 style="margin:0;font-size:15px;font-weight:900;color:#7dd3fc;">🧩 قطع فرعية محوّلة لهذا القسم</h3>
+          <p class="xs muted" style="margin:2px 0 0;">هذه القطع مرتبطة بغرف/طلبيات أم ولا تتكرر في عداد الطلبيات الرئيسي</p>
+        </div>
+        <span class="badge ${pendingCount > 0 ? 'badge-gold' : 'badge-emerald'}">${myDeptSubs.length} قطعة (${pendingCount} قيد التنفيذ)</span>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        ${myDeptSubs.map(item => {
+          const done = item.status === 'done';
+          const custName = item.customerName && item.customerName !== 'زبون'
+            ? item.customerName
+            : getCustomerNameForParent(item.parentCode);
+          return `
+            <div style="padding:12px;border-radius:12px;background:#020617;border:1.5px solid ${done ? '#10b981' : '#f59e0b'};display:flex;flex-direction:column;gap:6px;">
+              <div class="flex-between">
+                <strong style="color:#fbbf24;font-size:13px;">${item.subCode}</strong>
+                ${daysBadgeHtml(item.dueDate, done)}
+              </div>
+              <div class="xs">👤 الزبون: <strong>${custName}</strong></div>
+              <div class="xs">🧩 القطعة: <strong>${item.partName}</strong> • غرفة الأم: <strong style="color:#7dd3fc;">${item.parentCode}</strong></div>
+              ${item.dueDate ? `<div class="xs muted">📅 التسليم: ${item.dueDate}</div>` : ''}
+              ${item.notes ? `<div class="xs" style="color:#e2e8f0;background:#0f172a;padding:6px 8px;border-radius:8px;">📝 ${item.notes}</div>` : ''}
+              <div style="display:flex;gap:6px;margin-top:4px;">
+                <button type="button" data-dept-sub-toggle="${item.id}" class="btn btn-xs ${done ? 'btn-gold' : 'btn-emerald'}" style="flex:1;">
+                  ${done ? '↩️ إعادة لقيد التنفيذ' : '✅ جاهز / تم الإنجاز'}
+                </button>
+                <button type="button" data-dept-sub-open="${item.id}" class="btn btn-xs btn-sky">👁️ تفاصيل</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    box.querySelectorAll('[data-dept-sub-toggle]').forEach(btn => {
+      btn.onclick = () => {
+        const fresh = loadJson(SUB_ITEMS_KEY, []);
+        const idx = fresh.findIndex(x => x.id === btn.dataset.deptSubToggle);
+        if (idx >= 0) {
+          fresh[idx].status = fresh[idx].status === 'done' ? 'pending' : 'done';
+          saveJson(SUB_ITEMS_KEY, fresh);
+          syncSubItemsToAdminTable();
+          renderDeptIncomingSubItems();
+          renderSubBarsOnCards();
+        }
+      };
+    });
+
+    box.querySelectorAll('[data-dept-sub-open]').forEach(btn => {
+      btn.onclick = () => openSubDetailModal(btn.dataset.deptSubOpen, () => {
+        renderDeptIncomingSubItems();
+        renderSubBarsOnCards();
+      });
+    });
   }
 
   function openCreateOrEditSubModal(parentCode, existingItem, onDone) {
@@ -236,6 +388,7 @@
       ov.remove();
       if (onDone) onDone();
       renderSubBarsOnCards();
+      renderDeptIncomingSubItems();
     };
   }
 
@@ -309,6 +462,7 @@
         saveJson(SUB_ITEMS_KEY, fresh);
         syncSubItemsToAdminTable();
         openSubDetailModal(item.id, onRefresh);
+        renderDeptIncomingSubItems();
         if (onRefresh) onRefresh();
       }
     };
@@ -329,6 +483,7 @@
         saveJson(SUB_ITEMS_KEY, fresh);
         syncSubItemsToAdminTable();
         ov.remove();
+        renderDeptIncomingSubItems();
         if (onRefresh) onRefresh();
       };
     }
@@ -476,16 +631,14 @@
     });
   }
 
-  setInterval(() => {
+  function tick() {
     hideAdminButtonsForWorkers();
     syncSubItemsToAdminTable();
     ensureToolbarButton();
     renderSubBarsOnCards();
-  }, 1500);
-  setTimeout(() => {
-    hideAdminButtonsForWorkers();
-    syncSubItemsToAdminTable();
-    ensureToolbarButton();
-    renderSubBarsOnCards();
-  }, 400);
+    renderDeptIncomingSubItems();
+  }
+
+  setInterval(tick, 1500);
+  setTimeout(tick, 400);
 })();
