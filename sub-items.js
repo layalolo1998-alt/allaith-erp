@@ -1,4 +1,4 @@
-/* === نظام القطع الفرعية المتكامل (مرتبط بجدول المتابعة والمواعيد بدون تكرار عشوائي في db.orders) === */
+/* === نظام القطع الفرعية المتكامل (مرتبط بجدول المتابعة والمواعيد + مزامنة سحابية عبر db) === */
 (function () {
   'use strict';
 
@@ -7,12 +7,38 @@
   const ADMIN_WA_NUMBER = '963936501473';
   const DEPARTMENTS = ['قسم التنجيد', 'نجارة الطقومة', 'نجارة غرف ونجارة عامة', 'دهان / بخ'];
 
+  function getCore() { return window.LAITH_CORE || null; }
+  function getDb() {
+    const core = getCore();
+    if (core && typeof core.getDb === 'function') return core.getDb();
+    return window.db || null;
+  }
+
+  function syncCloudNow() {
+    const core = getCore();
+    if (core && typeof core.saveDb === 'function') core.saveDb();
+    else if (typeof window.saveDb === 'function') window.saveDb();
+    if (typeof window.pushCloudNow === 'function') {
+      setTimeout(() => { try { window.pushCloudNow(); } catch (_) {} }, 150);
+    }
+  }
+
   function loadJson(k, fb) {
+    const db = getDb();
+    if (db) {
+      if (k === SUB_ITEMS_KEY && Array.isArray(db.subItems)) return db.subItems;
+      if (k === ORDERS_TRACK_KEY && Array.isArray(db.deliveryTracker)) return db.deliveryTracker;
+    }
     try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; }
   }
 
   function saveJson(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+    const db = getDb();
+    if (db) {
+      if (k === SUB_ITEMS_KEY) { db.subItems = v; syncCloudNow(); }
+      else if (k === ORDERS_TRACK_KEY) { db.deliveryTracker = v; syncCloudNow(); }
+    }
   }
 
   function isAdmin() {
