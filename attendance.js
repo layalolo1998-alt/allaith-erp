@@ -8,7 +8,7 @@
   // إحداثيات المعمل (F8WR+FWJ، دمشق - جرمانا)
   const WORKSHOP_LAT = 33.49621;
   const WORKSHOP_LNG = 36.34229;
-  const ALLOWED_RADIUS_METERS = 150; // النطاق المسموح حول المعمل بالمتر
+  const ALLOWED_RADIUS_METERS = 60; // النطاق المسموح حول المعمل بالمتر
 
   const ACTIVE_SHIFTS_KEY = 'laith_active_attendance_shifts';
 
