@@ -1,4 +1,4 @@
-/* === نظام القطع الفرعية المتكامل (مزامنة سحابية + سحب المحولين قبل + عرض داخل كل قسم) === */
+/* === نظام القطع الفرعية المتكامل (مزامنة سحابية + سحب المحولين قبل + خصم مواد وتفصيل تكلفة داخل كل قسم) === */
 (function () {
   'use strict';
 
@@ -29,6 +29,12 @@
     if (typeof window.pushCloudNow === 'function') {
       setTimeout(() => { try { window.pushCloudNow(); } catch (_) {} }, 150);
     }
+  }
+
+  function toast(msg) {
+    const core = getCore();
+    if (core && typeof core.showToast === 'function') core.showToast(msg);
+    else alert(msg);
   }
 
   // دمج القطع القديمة الموجودة محلياً مع السحابة تلقائياً حتى لا يضيع أي تحويل سابق
@@ -134,6 +140,42 @@
     return 'زبون';
   }
 
+  function isAllowedInWorkshopLocal(mat, wsKey) {
+    if (!mat) return false;
+    const cat = String(mat.category || '').trim();
+    const txt = `${mat.name || ''} ${mat.unit || ''} ${cat}`.toLowerCase();
+    if (wsKey === 'sofa_carpentry') {
+      return cat === 'wood' || cat === 'general' || txt.includes('سويد') || txt.includes('شوح') || txt.includes('زان') || txt.includes('خشب');
+    }
+    if (wsKey === 'room_carpentry') {
+      return cat === 'board' || cat === 'wood' || cat === 'hardware' || cat === 'general' || txt.includes('لامايكا') || txt.includes('لاتيه') || txt.includes('mdf') || txt.includes('سويد');
+    }
+    if (wsKey === 'upholstery') {
+      return cat === 'upholstery' || cat === 'general' || txt.includes('إسفنج') || txt.includes('اسفنج') || txt.includes('قماش') || txt.includes('داكرون') || txt.includes('سوفت') || txt.includes('سوبر');
+    }
+    return true;
+  }
+
+  function fmtCost(val) {
+    const db = getDb();
+    const num = Number(val || 0);
+    if (db && db.admin && db.admin.currency === 'SYP') {
+      const rate = Math.max(1, Number(db.admin.fxRate || 15000));
+      return Math.round(num * rate).toLocaleString('en-US') + ' ل.س';
+    }
+    return '$' + (Number.isInteger(num) ? num.toLocaleString('en-US') : num.toFixed(2));
+  }
+
+  function calcItemMaterialsCost(item) {
+    return Number((item.materials || []).reduce((sum, m) => sum + Number(m.cost || 0), 0).toFixed(2));
+  }
+
+  function calcItemTotal(item) {
+    const labor = Number(item.labor || 0);
+    const mats = calcItemMaterialsCost(item);
+    return Number((labor + mats).toFixed(2));
+  }
+
   function syncSubItemsToAdminTable() {
     const subs = loadJson(SUB_ITEMS_KEY, []);
     let orders = loadJson(ORDERS_TRACK_KEY, []);
@@ -179,12 +221,6 @@
     if (changed) saveJson(ORDERS_TRACK_KEY, orders);
   }
 
-  function calcItemTotal(item) {
-    const labor = Number(item.labor || 0);
-    const mats = (item.materials || []).reduce((sum, m) => sum + Number(m.cost || 0), 0);
-    return labor + mats;
-  }
-
   function daysBadgeHtml(dueDate, isDone) {
     if (isDone) {
       return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ جاهزة</span>`;
@@ -202,7 +238,7 @@
     return `<span style="padding:3px 9px;border-radius:999px;background:#052e16;border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:bold;white-space:nowrap;">✓ باقي ${diff} يوم</span>`;
   }
 
-  // ===== عرض القطع الفرعية المحوّلة مباشرةً داخل كل قسم (مثلاً داخل قسم التنجيد) =====
+  // ===== عرض القطع الفرعية المحوّلة مباشرةً داخل كل قسم (مع خصم المواد وتفصيل التكلفة مثل باقي الطلبات) =====
   function renderDeptIncomingSubItems() {
     const wsView = document.getElementById('workspaceView');
     if (!wsView || wsView.classList.contains('hidden')) {
@@ -238,12 +274,18 @@
       }
     }
 
+    const db = getDb();
+    const admin = isAdmin();
+    const invList = (db && Array.isArray(db.inventory)) ? db.inventory : [];
+    const allowedMats = invList.filter(m => isAllowedInWorkshopLocal(m, wsKey));
+    const matOptions = allowedMats.map(m => `<option value="${m.id}">${m.name} (${m.qty} ${m.unit})</option>`).join('');
+
     const pendingCount = myDeptSubs.filter(s => s.status !== 'done').length;
     box.innerHTML = `
       <div class="flex-between">
         <div>
           <h3 style="margin:0;font-size:15px;font-weight:900;color:#7dd3fc;">🧩 قطع فرعية محوّلة لهذا القسم</h3>
-          <p class="xs muted" style="margin:2px 0 0;">هذه القطع مرتبطة بغرف/طلبيات أم ولا تتكرر في عداد الطلبيات الرئيسي</p>
+          <p class="xs muted" style="margin:2px 0 0;">مرتبطة بغرف/طلبيات أم • مع خصم المواد وحساب التكلفة مثل باقي القطع</p>
         </div>
         <span class="badge ${pendingCount > 0 ? 'badge-gold' : 'badge-emerald'}">${myDeptSubs.length} قطعة (${pendingCount} قيد التنفيذ)</span>
       </div>
@@ -253,6 +295,31 @@
           const custName = item.customerName && item.customerName !== 'زبون'
             ? item.customerName
             : getCustomerNameForParent(item.parentCode);
+          const mats = Array.isArray(item.materials) ? item.materials : [];
+          const matsCost = calcItemMaterialsCost(item);
+          const totalCost = calcItemTotal(item);
+
+          const consumedHtml = mats.length === 0
+            ? `<div class="xs muted">لم تُخصم مواد بعد</div>`
+            : `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
+                ${mats.map((m, idx) => `
+                  <span class="badge badge-gold">
+                    <span>${m.name}: ${m.qty} ${m.unit || ''}</span>
+                    ${admin ? `<button type="button" data-dept-sub-undo-mat="${item.id}" data-midx="${idx}" style="background:none;border:none;color:#fda4af;font-weight:900;cursor:pointer;padding:0 2px;">✕</button>` : ''}
+                  </span>
+                `).join('')}
+              </div>`;
+
+          const costHtml = admin ? `
+            <div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:#080b11;border:1px solid rgba(251,191,36,0.35);font-size:11px;display:flex;flex-direction:column;gap:4px;">
+              <div style="display:flex;justify-content:space-between;"><span>🧱 تكلفة المواد:</span><strong>${fmtCost(matsCost)}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>💵 أجرة الفني:</span><strong>${fmtCost(item.labor || 0)}</strong></div>
+              <div style="display:flex;justify-content:space-between;padding-top:4px;border-top:1px solid #1e293b;color:#fda4af;">
+                <strong>الإجمالي:</strong><strong>${fmtCost(totalCost)}</strong>
+              </div>
+            </div>
+          ` : '';
+
           return `
             <div style="padding:12px;border-radius:12px;background:#020617;border:1.5px solid ${done ? '#10b981' : '#f59e0b'};display:flex;flex-direction:column;gap:6px;">
               <div class="flex-between">
@@ -263,6 +330,19 @@
               <div class="xs">🧩 القطعة: <strong>${item.partName}</strong> • غرفة الأم: <strong style="color:#7dd3fc;">${item.parentCode}</strong></div>
               ${item.dueDate ? `<div class="xs muted">📅 التسليم: ${item.dueDate}</div>` : ''}
               ${item.notes ? `<div class="xs" style="color:#e2e8f0;background:#0f172a;padding:6px 8px;border-radius:8px;">📝 ${item.notes}</div>` : ''}
+
+              ${costHtml}
+
+              <div style="margin-top:4px;padding:8px;border-radius:10px;background:#080b11;border:1px solid rgba(245,158,11,0.28);">
+                <div class="xs bold" style="color:var(--gold-300);margin-bottom:6px;">خصم مواد من المستودع:</div>
+                <div style="display:flex;gap:5px;">
+                  <select id="subMatSel-${item.id}" class="sel" style="padding:5px 7px;font-size:11px;">${matOptions}</select>
+                  <input id="subMatQty-${item.id}" type="number" min="0.5" step="any" placeholder="العدد" class="inp ltr" style="width:68px;padding:5px;font-size:11px;text-align:center;" />
+                  <button type="button" data-dept-sub-consume="${item.id}" class="btn btn-xs btn-gold">خصم</button>
+                </div>
+                ${consumedHtml}
+              </div>
+
               <div style="display:flex;gap:6px;margin-top:4px;">
                 <button type="button" data-dept-sub-toggle="${item.id}" class="btn btn-xs ${done ? 'btn-gold' : 'btn-emerald'}" style="flex:1;">
                   ${done ? '↩️ إعادة لقيد التنفيذ' : '✅ جاهز / تم الإنجاز'}
@@ -274,6 +354,73 @@
         }).join('')}
       </div>
     `;
+
+    // ربط زر خصم المواد من المستودع للقطعة الفرعية
+    box.querySelectorAll('[data-dept-sub-consume]').forEach(btn => {
+      btn.onclick = () => {
+        const subId = btn.dataset.deptSubConsume;
+        const dbNow = getDb();
+        if (!dbNow || !Array.isArray(dbNow.inventory)) return;
+        const selEl = document.getElementById(`subMatSel-${subId}`);
+        const qtyEl = document.getElementById(`subMatQty-${subId}`);
+        const qty = Number((qtyEl && qtyEl.value) || 0);
+        const mat = dbNow.inventory.find(m => m.id === (selEl && selEl.value));
+        if (!mat || qty <= 0) {
+          toast('اختر المادة وأدخل الكمية أولاً');
+          return;
+        }
+        const unitPrice = Number(mat.unitPrice || 0);
+        const cost = Number((qty * unitPrice).toFixed(2));
+        const fresh = loadJson(SUB_ITEMS_KEY, []);
+        const idx = fresh.findIndex(x => x.id === subId);
+        if (idx < 0) return;
+        if (!Array.isArray(fresh[idx].materials)) fresh[idx].materials = [];
+        const ex = fresh[idx].materials.find(c => c.matId === mat.id);
+        if (ex) {
+          ex.qty = Number((Number(ex.qty) + qty).toFixed(2));
+          ex.cost = Number((ex.qty * unitPrice).toFixed(2));
+        } else {
+          fresh[idx].materials.push({
+            matId: mat.id,
+            name: mat.name,
+            unit: mat.unit,
+            qty,
+            unitPrice,
+            cost
+          });
+        }
+        mat.qty = Math.max(0, Number((Number(mat.qty || 0) - qty).toFixed(2)));
+        saveJson(SUB_ITEMS_KEY, fresh);
+        syncCloudNow();
+        toast(`✓ تم خصم ${qty} ${mat.unit} من المستودع وتسجيلها على القطعة`);
+        renderDeptIncomingSubItems();
+        renderSubBarsOnCards();
+      };
+    });
+
+    // ربط زر التراجع عن خصم مادة (للإدارة فقط)
+    box.querySelectorAll('[data-dept-sub-undo-mat]').forEach(btn => {
+      btn.onclick = () => {
+        if (!isAdmin()) return;
+        if (!confirm('تأكيد التراجع عن خصم هذه المادة وإرجاعها للمستودع؟')) return;
+        const subId = btn.dataset.deptSubUndoMat;
+        const mIdx = Number(btn.dataset.midx);
+        const dbNow = getDb();
+        const fresh = loadJson(SUB_ITEMS_KEY, []);
+        const idx = fresh.findIndex(x => x.id === subId);
+        if (idx >= 0 && Array.isArray(fresh[idx].materials) && fresh[idx].materials[mIdx]) {
+          const rem = fresh[idx].materials.splice(mIdx, 1)[0];
+          if (dbNow && Array.isArray(dbNow.inventory)) {
+            const mat = dbNow.inventory.find(m => m.id === rem.matId || m.name === rem.name);
+            if (mat) mat.qty = Number((Number(mat.qty || 0) + Number(rem.qty || 0)).toFixed(2));
+          }
+          saveJson(SUB_ITEMS_KEY, fresh);
+          syncCloudNow();
+          renderDeptIncomingSubItems();
+          renderSubBarsOnCards();
+        }
+      };
+    });
 
     box.querySelectorAll('[data-dept-sub-toggle]').forEach(btn => {
       btn.onclick = () => {
@@ -404,6 +551,8 @@
     const custName = item.customerName && item.customerName !== 'زبون'
       ? item.customerName
       : getCustomerNameForParent(item.parentCode);
+    const matsCost = calcItemMaterialsCost(item);
+    const totalCost = calcItemTotal(item);
 
     const ov = document.createElement('div');
     ov.id = 'laithSubDetailModal';
@@ -429,8 +578,9 @@
 
         ${admin ? `
           <div style="display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:#1e1b0b;border:1px dashed #f59e0b;color:#fde68a;font-size:12px;margin-bottom:10px;">
-            <span>💵 الأجرة: <strong>${item.labor || 0}</strong></span>
-            <span>🧮 إجمالي القطعة: <strong>${calcItemTotal(item)}</strong></span>
+            <span>🧱 المواد: <strong>${fmtCost(matsCost)}</strong></span>
+            <span>💵 الأجرة: <strong>${fmtCost(item.labor || 0)}</strong></span>
+            <span>🧮 الإجمالي: <strong>${fmtCost(totalCost)}</strong></span>
           </div>
         ` : ''}
 
@@ -620,7 +770,7 @@
             ${admin ? `<button type="button" class="ls-add-btn" style="padding:4px 8px;border-radius:6px;border:none;background:#f59e0b;color:#020617;font-size:10px;font-weight:bold;cursor:pointer;">➕ إرسال قطعة لقسم</button>` : ''}
           </div>
         </div>
-        ${admin && mySubs.length ? `<div style="font-size:11px;color:#fde68a;">🧮 إجمالي تكلفة القطع المحوّلة (${parentCode}): <strong>${totalSubCost}</strong></div>` : ''}
+        ${admin && mySubs.length ? `<div style="font-size:11px;color:#fde68a;">🧮 إجمالي تكلفة القطع المحوّلة (${parentCode}): <strong>${fmtCost(totalSubCost)}</strong></div>` : ''}
       `;
 
       const openBtn = subBar.querySelector('.ls-open-btn');
