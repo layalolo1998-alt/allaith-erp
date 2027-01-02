@@ -1,4 +1,4 @@
-/* === نظام الحضور والانصراف الذكي (GPS) + الإضافي + حماية نسيان الانصراف ===
+/* === نظام الحضور والانصراف الذكي (GPS) + الإضافي + حماية نسيان الانصراف + تذكير 6 المسا (إشعار + واتساب) ===
  * معمل الليث لتصنيع المفروشات - دمشق، جرمانا (F8WR+FWJ)
  * النطاق المسموح: 60 متر
  * ساعة الإضافي: بنفس سعر الساعة العادية (×1)
@@ -11,8 +11,10 @@
   const WORKSHOP_LNG = 36.34229;
   const ALLOWED_RADIUS_METERS = 60; // النطاق المسموح حول المعمل بالمتر
   const OVERTIME_MULTIPLIER = 1.0; // سعر ساعة الإضافي = نفس سعر الساعة العادية (×1)
+  const REMINDER_HOUR = 18; // الساعة 6:00 مساءً (بنظام 24 ساعة)
 
   const ACTIVE_SHIFTS_KEY = 'laith_active_attendance_shifts';
+  const REMINDER_SENT_KEY = 'laith_att_6pm_notified_date';
 
   function loadShifts() {
     try {
@@ -57,6 +59,64 @@
     const core = getCore();
     if (core && typeof core.showToast === 'function') core.showToast(msg);
     else alert(msg);
+  }
+
+  function normalizeSyriaWa(phone) {
+    let d = String(phone || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('09') && d.length === 10) return '963' + d.slice(1);
+    if (d.startsWith('00')) return d.slice(2);
+    return d;
+  }
+
+  function openWhatsappReminder(worker) {
+    if (!worker) return;
+    const phone = normalizeSyriaWa(worker.whatsapp);
+    if (!phone) {
+      toast('لا يوجد رقم واتساب مسجّل لهذا العامل');
+      return;
+    }
+    const msg = `يعطيك العافية ${worker.name}، الساعة صارت 6:00 المسا — لا تنسَ تكبس «تسجيل انصراف» على بوابة العمال في معمل الليث حتى تنزل يوميتك.`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  // طلب صلاحية إشعارات المتصفح للعامل
+  function requestNotificationPermission() {
+    try {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    } catch (_) {}
+  }
+
+  // فحص الساعة 6:00 المسا وإرسال إشعار المتصفح تلقائياً للعامل إن كان لسا داخل الدوام
+  function check6PmReminder() {
+    const session = getSession();
+    const now = new Date();
+    if (now.getHours() < REMINDER_HOUR) return;
+
+    const today = getTodayIso();
+    const shifts = loadShifts();
+
+    if (session && session.type === 'worker') {
+      const cur = shifts[session.workerId];
+      if (!cur || !cur.checkInIso || cur.date !== today) return;
+
+      const lastNotified = localStorage.getItem(REMINDER_SENT_KEY + '_' + session.workerId);
+      if (lastNotified !== today) {
+        localStorage.setItem(REMINDER_SENT_KEY + '_' + session.workerId, today);
+        const text = '⏰ الساعة صارت 6:00 المسا — لا تنسَ تضغط «تسجيل انصراف» لتثبيت يوميتك!';
+        toast(text);
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('معمل الليث لتصنيع المفروشات', {
+              body: text,
+              tag: 'laith-6pm-checkout'
+            });
+          }
+        } catch (_) {}
+      }
+    }
   }
 
   // حساب المسافة بالمتر بين نقطتين (Haversine formula)
@@ -164,8 +224,8 @@
     const db = getDb();
     if (!session || !db || !Array.isArray(db.workers)) return;
 
-    // فحص الشفتات القديمة أولاً
     cleanupStaleShifts();
+    check6PmReminder();
 
     const existing = document.getElementById('laithAttendanceBox');
     if (existing) {
@@ -187,6 +247,9 @@
           </div>
           <span id="attStatusBadge" class="badge badge-gold">غير مسجّل دخول</span>
         </div>
+        <div id="att6pmBanner" class="hidden" style="padding:8px 10px;border-radius:10px;background:rgba(225,29,72,0.2);border:1px solid #fb7185;color:#fecdd3;font-size:12px;font-weight:900;">
+          ⏰ الساعة صارت 6:00 المسا — لا تنسَ الضغط على «تسجيل انصراف» لتثبيت يوميتك!
+        </div>
         <div id="attActiveInfo" class="xs bold" style="color:#fbbf24;"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
           <button id="attCheckInBtn" type="button" class="btn btn-emerald" style="flex:1;min-width:140px;padding:12px;font-size:14px;">🟢 تسجيل دخول (بدء الدوام)</button>
@@ -199,7 +262,7 @@
         <div class="flex-between">
           <div>
             <h3 style="margin:0;font-size:15px;font-weight:900;color:#34d399;">📍 متابعة الحضور والانصراف + الإضافي (GPS)</h3>
-            <p class="xs muted" style="margin:3px 0 0;">جرمانا (F8WR+FWJ) • النطاق: ${ALLOWED_RADIUS_METERS} متر • الإضافي: بنفس سعر الساعة العادية</p>
+            <p class="xs muted" style="margin:3px 0 0;">جرمانا (F8WR+FWJ) • النطاق: ${ALLOWED_RADIUS_METERS} متر • تذكير الانصراف: 6:00 م</p>
           </div>
           <span id="attAdminCountBadge" class="badge badge-emerald">0 متواجدون حالياً</span>
         </div>
@@ -240,10 +303,13 @@
     if (!session || !db) return;
 
     const shifts = loadShifts();
+    const now = new Date();
+    const isAfter6 = now.getHours() >= REMINDER_HOUR;
 
     if (session.type === 'worker') {
       const badge = document.getElementById('attStatusBadge');
       const info = document.getElementById('attActiveInfo');
+      const banner = document.getElementById('att6pmBanner');
       const inBtn = document.getElementById('attCheckInBtn');
       const outBtn = document.getElementById('attCheckOutBtn');
       if (!badge || !info || !inBtn || !outBtn) return;
@@ -253,6 +319,7 @@
         badge.className = 'badge badge-emerald';
         badge.textContent = '🟢 داخل الدوام';
         info.textContent = `وقت الدخول اليوم: ${cur.checkInTime} (${cur.date})`;
+        if (banner) banner.classList.toggle('hidden', !isAfter6);
         inBtn.disabled = true;
         inBtn.style.opacity = '0.5';
         outBtn.disabled = false;
@@ -261,6 +328,7 @@
         badge.className = 'badge badge-gold';
         badge.textContent = 'غير مسجّل دخول';
         info.textContent = '';
+        if (banner) banner.classList.add('hidden');
         inBtn.disabled = false;
         inBtn.style.opacity = '1';
         outBtn.disabled = true;
@@ -291,11 +359,18 @@
         const w = (db.workers || []).find(x => x.id === id);
         const s = shifts[id];
         const name = w ? w.name : id;
-        return `<div style="padding:7px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;">
-          <span>🟢 <strong>${name}</strong></span>
-          <span style="color:#fbbf24;">دخول: ${s.checkInTime} (${s.date})</span>
+        return `<div style="padding:7px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>🟢 <strong>${name}</strong> — <span style="color:#fbbf24;">دخول: ${s.checkInTime}</span></span>
+          <button type="button" data-att-wa-remind="${id}" class="btn btn-xs btn-emerald">📲 تذكير واتساب</button>
         </div>`;
       }).join('');
+
+      listEl.querySelectorAll('[data-att-wa-remind]').forEach(btn => {
+        btn.onclick = () => {
+          const w = (db.workers || []).find(x => x.id === btn.dataset.attWaRemind);
+          openWhatsappReminder(w);
+        };
+      });
     }
   }
 
@@ -340,6 +415,7 @@
   }
 
   function handleCheckIn(workerId) {
+    requestNotificationPermission();
     setMsg('⏳ جاري التحقق من الموقع (GPS)...', false);
     verifyLocation(
       dist => {
@@ -378,7 +454,6 @@
         }
 
         const today = getTodayIso();
-        // حماية إضافية عند الانصراف
         if (cur.date && cur.date < today) {
           if (!Array.isArray(worker.logs)) worker.logs = [];
           worker.logs.unshift({
@@ -404,7 +479,7 @@
         const start = new Date(cur.checkInIso);
         const totalHours = Math.max(0.1, Number(((now - start) / (1000 * 60 * 60)).toFixed(2)));
         const rates = computeRates(worker);
-        const regularCap = rates.hours; // ساعات الدوام الرسمي للعامل
+        const regularCap = rates.hours;
 
         const regularHours = Number(Math.min(totalHours, regularCap).toFixed(2));
         const overtimeHours = Number(Math.max(0, totalHours - regularCap).toFixed(2));
@@ -414,7 +489,6 @@
 
         if (!Array.isArray(worker.logs)) worker.logs = [];
 
-        // سطر الدوام الرسمي
         worker.logs.unshift({
           id: 'WL-GPS-' + Date.now(),
           date: cur.date || today,
@@ -426,7 +500,6 @@
           note: `حضور وانصراف (GPS) من ${cur.checkInTime} إلى ${formatTimeHHMM(now)}${overtimeHours > 0 ? ' (دوام رسمي)' : ''}`
         });
 
-        // سطر الإضافي منفصل تلقائياً بنفس سعر الساعة العادية
         if (overtimeHours > 0) {
           worker.logs.unshift({
             id: 'WL-OT-' + (Date.now() + 1),
