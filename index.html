@@ -3126,7 +3126,7 @@
                   </div>
                 </div>
                 <h4 style="margin:6px 0 2px;font-size:16px;font-weight:900;color:#fff;">${order.model}</h4>
-                <div class="xs muted">${order.customerName} • <span class="ltr">${order.phone}</span></div>
+                <div class="xs muted">${order.customerName}${isAdminUser() ? ` • <span class="ltr">${order.phone}</span>` : ''}</div>
                 <div class="xs" style="color:#cbd5e1;margin-top:6px;line-height:1.55;">${order.specs}</div>
                 ${renderDepartmentNotesHtml(order)}
                 ${renderCostBreakdownHtml(order)}
