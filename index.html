@@ -3727,6 +3727,7 @@
         document.getElementById('cancelQuickWorkerEditBtn').addEventListener('click', () => document.getElementById('quickWorkerEditBackdrop').classList.add('hidden'));
         document.getElementById('quickWorkerEditForm').addEventListener('submit', (e) => {
           e.preventDefault();
+          if (!isAdminUser()) { showToast('⛔ هذه الصلاحية للمدير فقط'); return; }
           const w = db.workers.find(x => x.id === document.getElementById('qwIdHidden').value);
           if (!w) return;
           w.name = document.getElementById('qwNameInput').value.trim();
@@ -3745,6 +3746,7 @@
         document.getElementById('cancelQuickAdvanceBtn').addEventListener('click', () => document.getElementById('quickAdvanceBackdrop').classList.add('hidden'));
         document.getElementById('quickAdvanceForm').addEventListener('submit', (e) => {
           e.preventDefault();
+          if (!isAdminUser()) { showToast('⛔ هذه الصلاحية للمدير فقط'); return; }
           const w = db.workers.find(x => x.id === document.getElementById('qaWorkerIdHidden').value);
           if (!w) return;
           const amountUsd = Math.max(0, Number(document.getElementById('qaAmountInput').value || 0));
@@ -4144,6 +4146,7 @@
 
         document.getElementById('payrollActionForm').addEventListener('submit', (e) => {
           e.preventDefault();
+          if (!isAdminUser()) { showToast('⛔ هذه الصلاحية للمدير فقط'); return; }
           const w = db.workers.find(x => x.id === document.getElementById('paWorkerSelect').value);
           if (!w) return;
           const type = document.getElementById('paTypeSelect').value;
@@ -4168,6 +4171,7 @@
         });
 
         document.getElementById('postTodayFullForAllBtn').addEventListener('click', () => {
+          if (!isAdminUser()) { showToast('⛔ هذه الصلاحية للمدير فقط'); return; }
           const today = dateOffset(0);
           if (isFridayDateStr(today)) { showToast('اليوم جمعة (عطلة)'); return; }
           if (!confirm(`تأكيد ترحيل دوام يوم كامل للجميع بتاريخ ${today}؟`)) return;
@@ -4184,6 +4188,7 @@
         });
 
         document.getElementById('newWeekResetBtn').addEventListener('click', () => {
+          if (!isAdminUser()) { showToast('⛔ هذه الصلاحية للمدير فقط'); return; }
           if (!confirm('هل أنت متأكد من تصفير سجلات جميع العمال (شاملاً القطع المعتمدة) وبدء أسبوع جديد؟')) return;
           db.workers.forEach(w => { w.logs = []; });
           (db.orders || []).forEach(o => {
